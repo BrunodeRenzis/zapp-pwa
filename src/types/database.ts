@@ -1,0 +1,216 @@
+// ─── Enums ───────────────────────────────────────────────────────────────────
+
+export type UserRole = 'client' | 'professional'
+export type JobStatus = 'open' | 'quoted' | 'accepted' | 'in_progress' | 'completed' | 'cancelled'
+export type QuoteStatus = 'pending' | 'accepted' | 'rejected' | 'withdrawn'
+export type SubscriptionStatus = 'active' | 'inactive' | 'cancelled' | 'expired'
+export type JobUrgency = 'urgente' | 'esta_semana' | 'flexible'
+
+// ─── Entities ────────────────────────────────────────────────────────────────
+
+export interface Profile {
+  id: string
+  role: UserRole
+  full_name: string
+  email: string
+  phone: string | null
+  avatar_url: string | null
+  description: string | null
+  address: string | null
+  city: string | null
+  province: string | null
+  latitude: number | null
+  longitude: number | null
+  rating_avg: number
+  rating_count: number
+  cancelled_jobs_count: number
+  professional_title: string | null
+  professional_gallery: string[] | null
+  license_url: string | null
+  has_ads: boolean | null
+  boosted_until: string | null
+  is_active: boolean
+  // NOTE: Add `dni varchar` column to profiles table in Supabase
+  dni: string | null
+  created_at: string
+  updated_at: string
+}
+
+export interface ServiceCategory {
+  id: string
+  name: string
+  description: string | null
+  is_active: boolean
+  created_at: string
+}
+
+export interface Job {
+  id: string
+  client_id: string
+  category_id: string
+  title: string
+  description: string
+  urgency: JobUrgency
+  address: string | null
+  city: string | null
+  province: string | null
+  latitude: number | null
+  longitude: number | null
+  status: JobStatus
+  selected_professional_id: string | null
+  accepted_quote_id: string | null
+  cancelled_by: string | null
+  cancellation_reason: string | null
+  created_at: string
+  updated_at: string
+  // Joined
+  category?: ServiceCategory
+  client?: Profile
+  quotes?: JobQuote[]
+}
+
+export interface JobQuote {
+  id: string
+  job_id: string
+  professional_id: string
+  amount: number
+  message: string | null
+  estimated_start_date: string | null
+  estimated_duration: string | null
+  status: QuoteStatus
+  created_at: string
+  updated_at: string
+  // Joined
+  professional?: Profile
+  job?: Job
+}
+
+export interface Conversation {
+  id: string
+  job_id: string
+  client_id: string
+  professional_id: string
+  created_at: string
+  // Joined
+  job?: Job
+  client?: Profile
+  professional?: Profile
+  last_message?: Message
+  unread_count?: number
+}
+
+export interface Message {
+  id: string
+  conversation_id: string
+  sender_id: string
+  body: string
+  is_read: boolean
+  created_at: string
+}
+
+export interface Review {
+  id: string
+  job_id: string
+  reviewer_id: string
+  reviewed_id: string
+  rating: number
+  comment: string | null
+  created_at: string
+}
+
+export interface ProfessionalService {
+  id: string
+  professional_id: string
+  category_id: string
+  created_at: string
+  category?: ServiceCategory
+}
+
+export interface Plan {
+  id: string
+  name: string
+  description: string | null
+  price: number
+  max_client_conversations: number
+  max_professional_categories: number
+  removes_ads: boolean
+  includes_boost: boolean
+  is_active: boolean
+}
+
+export interface UserSubscription {
+  id: string
+  user_id: string
+  plan_id: string
+  status: SubscriptionStatus
+  starts_at: string
+  ends_at: string | null
+  created_at: string
+}
+
+// ─── Supabase Database type ───────────────────────────────────────────────────
+
+export type Database = {
+  public: {
+    Tables: {
+      profiles: {
+        Row: Profile
+        Insert: Omit<Profile, 'rating_avg' | 'rating_count' | 'cancelled_jobs_count' | 'created_at' | 'updated_at'>
+        Update: Partial<Omit<Profile, 'id' | 'created_at'>>
+      }
+      service_categories: {
+        Row: ServiceCategory
+        Insert: Omit<ServiceCategory, 'id' | 'created_at'>
+        Update: Partial<Omit<ServiceCategory, 'id' | 'created_at'>>
+      }
+      jobs: {
+        Row: Job
+        Insert: Omit<Job, 'id' | 'status' | 'selected_professional_id' | 'accepted_quote_id' | 'cancelled_by' | 'cancellation_reason' | 'created_at' | 'updated_at' | 'category' | 'client' | 'quotes'>
+        Update: Partial<Omit<Job, 'id' | 'created_at' | 'category' | 'client' | 'quotes'>>
+      }
+      job_quotes: {
+        Row: JobQuote
+        Insert: Omit<JobQuote, 'id' | 'status' | 'created_at' | 'updated_at' | 'professional' | 'job'>
+        Update: Partial<Omit<JobQuote, 'id' | 'created_at' | 'professional' | 'job'>>
+      }
+      conversations: {
+        Row: Conversation
+        Insert: Omit<Conversation, 'id' | 'created_at' | 'job' | 'client' | 'professional' | 'last_message' | 'unread_count'>
+        Update: Partial<Omit<Conversation, 'id' | 'created_at'>>
+      }
+      messages: {
+        Row: Message
+        Insert: Omit<Message, 'id' | 'is_read' | 'created_at'>
+        Update: Partial<Omit<Message, 'id' | 'created_at'>>
+      }
+      reviews: {
+        Row: Review
+        Insert: Omit<Review, 'id' | 'created_at'>
+        Update: Partial<Omit<Review, 'id' | 'created_at'>>
+      }
+      professional_services: {
+        Row: ProfessionalService
+        Insert: Omit<ProfessionalService, 'id' | 'created_at' | 'category'>
+        Update: Partial<Omit<ProfessionalService, 'id' | 'created_at'>>
+      }
+      plans: {
+        Row: Plan
+        Insert: Omit<Plan, 'id'>
+        Update: Partial<Plan>
+      }
+      user_subscriptions: {
+        Row: UserSubscription
+        Insert: Omit<UserSubscription, 'id' | 'created_at'>
+        Update: Partial<Omit<UserSubscription, 'id' | 'created_at'>>
+      }
+    }
+    Views: Record<string, never>
+    Functions: Record<string, never>
+    Enums: {
+      user_role: UserRole
+      job_status: JobStatus
+      quote_status: QuoteStatus
+      subscription_status: SubscriptionStatus
+    }
+  }
+}

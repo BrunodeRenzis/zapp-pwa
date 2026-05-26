@@ -1,0 +1,100 @@
+import { supabase } from '@/lib/supabase'
+import { useAuthStore } from '@/modules/auth/store/auth.store'
+import { useToast } from '@/shared/composables/useToast'
+import { useRouter } from 'vue-router'
+import type { RegisterBaseForm, RegisterLocationForm, RegisterProfessionalForm } from '@/modules/auth/types'
+
+export function useAuth() {
+  const auth = useAuthStore()
+  const toast = useToast()
+  const router = useRouter()
+
+  async function login(email: string, password: string) {
+    try {
+      await auth.login(email, password)
+      router.push(auth.dashboardRoute)
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Error al iniciar sesión'
+      toast.error(msg)
+    }
+  }
+
+  async function registerClient(base: RegisterBaseForm, location: RegisterLocationForm) {
+    const { data, error } = await supabase.auth.signUp({
+      email: base.email,
+      password: base.password
+    })
+    if (error) throw new Error(error.message)
+    if (!data.user) throw new Error('Error al crear el usuario')
+
+    const { error: profileError } = await supabase.from('profiles').insert({
+      id: data.user.id,
+      role: 'client',
+      full_name: base.full_name,
+      email: base.email,
+      phone: base.phone || null,
+      dni: base.dni,
+      city: location.city || null,
+      province: location.province || null,
+      address: location.address || null,
+      latitude: location.latitude,
+      longitude: location.longitude,
+      is_active: true
+    })
+    if (profileError) throw new Error(profileError.message)
+  }
+
+  async function registerProfessional(
+    base: RegisterBaseForm,
+    location: RegisterLocationForm,
+    professional: RegisterProfessionalForm
+  ) {
+    const { data, error } = await supabase.auth.signUp({
+      email: base.email,
+      password: base.password
+    })
+    if (error) throw new Error(error.message)
+    if (!data.user) throw new Error('Error al crear el usuario')
+
+    const { error: profileError } = await supabase.from('profiles').insert({
+      id: data.user.id,
+      role: 'professional',
+      full_name: base.full_name,
+      email: base.email,
+      phone: base.phone || null,
+      dni: base.dni,
+      city: location.city || null,
+      province: location.province || null,
+      address: location.address || null,
+      latitude: location.latitude,
+      longitude: location.longitude,
+      professional_title: professional.professional_title,
+      description: professional.description || null,
+      is_active: true
+    })
+    if (profileError) throw new Error(profileError.message)
+
+    // Link categories
+    if (professional.category_ids.length > 0) {
+      const services = professional.category_ids.map(cat_id => ({
+        professional_id: data.user!.id,
+        category_id: cat_id
+      }))
+      await supabase.from('professional_services').insert(services)
+    }
+  }
+
+  async function logout() {
+    await auth.logout()
+    router.push('/auth/login')
+  }
+
+  async function requestPasswordReset(email: string) {
+    const { error } = await supabase.auth.resetPasswordForEmail(email, {
+      redirectTo: `${window.location.origin}/#/auth/reset-password`
+    })
+    if (error) throw new Error(error.message)
+  }
+
+  return { login, registerClient, registerProfessional, logout, requestPasswordReset }
+}

@@ -1,0 +1,44 @@
+<script setup lang="ts">
+import { useToast } from '@/shared/composables/useToast'
+
+const { toasts, remove } = useToast()
+
+const icons: Record<string, string> = {
+  success: '✓',
+  error: '✕',
+  warning: '⚠',
+  info: 'ℹ'
+}
+
+const colors: Record<string, string> = {
+  success: 'bg-green-600 text-white',
+  error: 'bg-red-500 text-white',
+  warning: 'bg-amarillo text-dark',
+  info: 'bg-azul-acero text-white'
+}
+</script>
+
+<template>
+  <Teleport to="body">
+    <div class="fixed top-4 right-4 left-4 sm:left-auto sm:w-80 z-50 flex flex-col gap-2 pointer-events-none">
+      <TransitionGroup
+        enter-active-class="transition duration-300 ease-out"
+        enter-from-class="opacity-0 translate-y-2 scale-95"
+        enter-to-class="opacity-100 translate-y-0 scale-100"
+        leave-active-class="transition duration-200 ease-in"
+        leave-from-class="opacity-100"
+        leave-to-class="opacity-0 scale-95"
+      >
+        <div
+          v-for="toast in toasts"
+          :key="toast.id"
+          :class="['flex items-start gap-3 rounded-xl px-4 py-3 shadow-lg pointer-events-auto cursor-pointer', colors[toast.type]]"
+          @click="remove(toast.id)"
+        >
+          <span class="text-base font-bold shrink-0 mt-px">{{ icons[toast.type] }}</span>
+          <p class="text-sm leading-snug">{{ toast.message }}</p>
+        </div>
+      </TransitionGroup>
+    </div>
+  </Teleport>
+</template>

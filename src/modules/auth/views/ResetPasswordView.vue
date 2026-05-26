@@ -1,0 +1,113 @@
+<script setup lang="ts">
+import { ref, onMounted } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { supabase } from '@/lib/supabase'
+import { useToast } from '@/shared/composables/useToast'
+import AppButton from '@/shared/components/AppButton.vue'
+import AppInput from '@/shared/components/AppInput.vue'
+import AppCard from '@/shared/components/AppCard.vue'
+
+const route = useRoute()
+const router = useRouter()
+const toast = useToast()
+
+const password = ref('')
+const confirmPassword = ref('')
+const loading = ref(false)
+const error = ref('')
+const isValidLink = ref(false)
+
+onMounted(async () => {
+  const code = route.query.code as string
+  if (!code) {
+    error.value = 'Link inválido o expirado'
+    return
+  }
+
+  try {
+    const { error: err } = await supabase.auth.exchangeCodeForSession(code)
+    if (err) {
+      error.value = err.message || 'Link inválido o expirado'
+      return
+    }
+    isValidLink.value = true
+  } catch (err) {
+    error.value = 'Error al procesar el link'
+  }
+})
+
+async function handleResetPassword() {
+  if (!password.value || !confirmPassword.value) {
+    toast.error('Completá todos los campos')
+    return
+  }
+
+  if (password.value !== confirmPassword.value) {
+    toast.error('Las contraseñas no coinciden')
+    return
+  }
+
+  if (password.value.length < 6) {
+    toast.error('La contraseña debe tener al menos 6 caracteres')
+    return
+  }
+
+  loading.value = true
+  try {
+    const { error: err } = await supabase.auth.updateUser({ password: password.value })
+    if (err) throw new Error(err.message)
+
+    toast.success('¡Contraseña actualizada!')
+    setTimeout(() => router.push('/auth/login'), 1500)
+  } catch (err: unknown) {
+    toast.error(err instanceof Error ? err.message : 'Error al actualizar contraseña')
+  } finally {
+    loading.value = false
+  }
+}
+</script>
+
+<template>
+  <div>
+    <h1 class="text-2xl font-bold text-dark mb-2">Recuperar contraseña</h1>
+    <p class="text-sm text-azul-gris mb-6">Ingresá tu nueva contraseña</p>
+
+    <template v-if="error">
+      <AppCard class="mb-4 border-l-4 border-red-500">
+        <p class="text-sm text-red-600">{{ error }}</p>
+      </AppCard>
+      <AppButton variant="secondary" full @click="router.push('/auth/login')">
+        Volver al login
+      </AppButton>
+    </template>
+
+    <form v-else-if="isValidLink" class="flex flex-col gap-4" @submit.prevent="handleResetPassword">
+      <AppInput
+        v-model="password"
+        label="Nueva contraseña"
+        type="password"
+        placeholder="••••••••"
+        required
+      />
+      <AppInput
+        v-model="confirmPassword"
+        label="Confirmar contraseña"
+        type="password"
+        placeholder="••••••••"
+        required
+      />
+      <AppButton type="submit" full size="lg" :loading="loading" :disabled="!password || !confirmPassword">
+        Actualizar contraseña
+      </AppButton>
+    </form>
+
+    <div v-else class="flex items-center justify-center py-12">
+      <div class="text-center">
+        <div class="inline-block w-12 h-12 rounded-full bg-amarillo/10 flex items-center justify-center mb-4">
+          <span class="text-2xl">⏳</span>
+        </div>
+        <p class="text-sm text-azul-gris">Verificando link...</p>
+      </div>
+    </div>
+  </div>
+</template>
