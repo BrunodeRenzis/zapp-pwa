@@ -148,6 +148,27 @@ export interface UserSubscription {
   created_at: string
 }
 
+export interface PortfolioItem {
+  id: string
+  professional_id: string
+  job_id: string | null
+  before_photos: string[]
+  after_photos: string[]
+  is_visible: boolean
+  created_at: string
+  // Joined
+  job?: {
+    id: string
+    title: string
+    category?: { name: string }
+    client?: { full_name: string }
+  }
+  review?: {
+    rating: number
+    comment: string | null
+  } | null
+}
+
 // ─── Supabase Database type ───────────────────────────────────────────────────
 
 export type Database = {
@@ -202,6 +223,11 @@ export type Database = {
         Row: UserSubscription
         Insert: Omit<UserSubscription, 'id' | 'created_at'>
         Update: Partial<Omit<UserSubscription, 'id' | 'created_at'>>
+      }
+      portfolio_items: {
+        Row: PortfolioItem
+        Insert: Omit<PortfolioItem, 'id' | 'created_at' | 'job' | 'review'>
+        Update: Partial<Omit<PortfolioItem, 'id' | 'created_at' | 'job' | 'review'>>
       }
     }
     Views: Record<string, never>

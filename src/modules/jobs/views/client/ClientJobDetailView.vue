@@ -123,11 +123,21 @@ async function acceptQuote(quoteId: string, professionalId: string) {
         <div v-else class="flex flex-col gap-3 mb-4">
           <AppCard v-for="quote in pendingQuotes" :key="quote.id">
             <div class="flex items-start gap-3">
-              <div class="w-10 h-10 rounded-full bg-terracota/15 flex items-center justify-center font-bold text-terracota shrink-0">
+              <button
+                type="button"
+                class="w-10 h-10 rounded-full bg-terracota/15 flex items-center justify-center font-bold text-terracota shrink-0 active:scale-95 transition-transform"
+                @click="router.push(`/client/professionals/${quote.professional_id}`)"
+              >
                 {{ quote.professional?.full_name?.charAt(0) }}
-              </div>
+              </button>
               <div class="flex-1 min-w-0">
-                <p class="font-semibold text-dark text-sm">{{ quote.professional?.full_name }}</p>
+                <button
+                  type="button"
+                  class="font-semibold text-dark text-sm hover:text-azul-acero transition-colors text-left"
+                  @click="router.push(`/client/professionals/${quote.professional_id}`)"
+                >
+                  {{ quote.professional?.full_name }}
+                </button>
                 <p class="text-xs text-azul-gris">{{ quote.professional?.professional_title }}</p>
                 <div class="flex items-center gap-1 text-xs mt-0.5">
                   <span class="text-amarillo">⭐</span>
