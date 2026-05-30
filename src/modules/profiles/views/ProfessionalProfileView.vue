@@ -21,6 +21,7 @@ const router = useRouter()
 const loading = ref(false)
 const loadingCats = ref(true)
 const loadingPortfolio = ref(true)
+const togglingId = ref<string | null>(null)
 const allCategories = ref<ServiceCategory[]>([])
 const myCategories = ref<string[]>([])
 const portfolioItems = ref<PortfolioItem[]>([])
@@ -124,6 +125,24 @@ function portfolioThumb(item: PortfolioItem): string | null {
 function goToDetail(item: PortfolioItem) {
   router.push(`/professional/professionals/${auth.user!.id}/portfolio/${item.id}`)
 }
+
+async function toggleVisibility(item: PortfolioItem) {
+  if (!auth.isPremium) {
+    gate('Ocultá los trabajos que no querés mostrar o sus comentarios. Esta función está disponible en el plan Premium.')
+    return
+  }
+  togglingId.value = item.id
+  const newValue = !item.is_visible
+  const { error } = await supabase
+    .from('portfolio_items')
+    .update({ is_visible: newValue })
+    .eq('id', item.id)
+  if (!error) {
+    const idx = portfolioItems.value.findIndex(p => p.id === item.id)
+    if (idx !== -1) portfolioItems.value[idx] = { ...portfolioItems.value[idx], is_visible: newValue }
+  }
+  togglingId.value = null
+}
 </script>
 
 <template>
@@ -218,45 +237,84 @@ function goToDetail(item: PortfolioItem) {
       </div>
 
       <div v-else class="flex flex-col gap-3">
-        <button
+        <div
           v-for="item in portfolioItems"
           :key="item.id"
-          type="button"
-          class="flex items-center gap-3 bg-white rounded-xl border border-azul-medio/20 p-3 text-left active:scale-[0.99] transition-all w-full"
-          @click="goToDetail(item)"
+          :class="[
+            'flex items-center gap-3 bg-white rounded-xl border p-3 transition-all',
+            item.is_visible ? 'border-azul-medio/20' : 'border-azul-medio/10 opacity-60'
+          ]"
         >
-          <!-- Thumbnail -->
-          <div class="w-16 h-16 rounded-lg overflow-hidden shrink-0 bg-crema">
-            <img
-              v-if="portfolioThumb(item)"
-              :src="portfolioThumb(item)!"
-              class="w-full h-full object-cover"
-              :alt="portfolioTitle(item)"
-            />
-            <div v-else class="w-full h-full flex items-center justify-center text-azul-medio/40 text-xl">
-              📷
+          <!-- Zona clickeable → detalle -->
+          <button
+            type="button"
+            class="flex items-center gap-3 flex-1 min-w-0 text-left active:scale-[0.98] transition-transform"
+            @click="goToDetail(item)"
+          >
+            <!-- Thumbnail -->
+            <div class="w-16 h-16 rounded-lg overflow-hidden shrink-0 bg-crema">
+              <img
+                v-if="portfolioThumb(item)"
+                :src="portfolioThumb(item)!"
+                class="w-full h-full object-cover"
+                :alt="portfolioTitle(item)"
+              />
+              <div v-else class="w-full h-full flex items-center justify-center text-azul-medio/40 text-xl">
+                📷
+              </div>
             </div>
-          </div>
 
-          <!-- Info -->
-          <div class="flex-1 min-w-0">
-            <p class="font-semibold text-dark text-sm leading-tight truncate">
-              {{ portfolioTitle(item) }}
-            </p>
-            <p class="text-xs text-azul-medio mt-0.5">
-              {{ item.before_photos.length + item.after_photos.length }}
-              foto{{ item.before_photos.length + item.after_photos.length !== 1 ? 's' : '' }}
-            </p>
-            <span
-              v-if="!item.is_visible"
-              class="text-[10px] font-semibold text-azul-medio/60 bg-azul-medio/10 px-2 py-0.5 rounded-full"
-            >
-              Oculto
-            </span>
-          </div>
+            <!-- Info -->
+            <div class="flex-1 min-w-0">
+              <p :class="['font-semibold text-sm leading-tight truncate', item.is_visible ? 'text-dark' : 'text-azul-medio/60 line-through']">
+                {{ portfolioTitle(item) }}
+              </p>
+              <p class="text-xs text-azul-medio mt-0.5">
+                {{ item.before_photos.length + item.after_photos.length }}
+                foto{{ item.before_photos.length + item.after_photos.length !== 1 ? 's' : '' }}
+              </p>
+              <span
+                v-if="!item.is_visible"
+                class="inline-block text-[10px] font-semibold text-azul-medio/70 bg-azul-medio/10 px-2 py-0.5 rounded-full mt-0.5"
+              >
+                Oculto
+              </span>
+            </div>
+          </button>
 
-          <span class="text-azul-medio/50 text-lg shrink-0">›</span>
-        </button>
+          <!-- Toggle visibilidad (Premium) -->
+          <button
+            type="button"
+            :disabled="togglingId === item.id"
+            :title="item.is_visible ? 'Ocultar trabajo' : 'Mostrar trabajo'"
+            :class="[
+              'shrink-0 p-2 rounded-lg transition-colors',
+              item.is_visible
+                ? 'text-azul-medio/50 hover:text-azul-medio hover:bg-azul-medio/8'
+                : 'text-terracota/60 hover:text-terracota hover:bg-terracota/8'
+            ]"
+            @click="toggleVisibility(item)"
+          >
+            <svg v-if="togglingId === item.id" class="w-4 h-4 animate-spin" viewBox="0 0 24 24" fill="none">
+              <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/>
+              <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z"/>
+            </svg>
+            <!-- Ojo abierto -->
+            <svg v-else-if="item.is_visible" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+              <circle cx="12" cy="12" r="3"/>
+            </svg>
+            <!-- Ojo tachado -->
+            <svg v-else class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/>
+              <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/>
+              <line x1="1" y1="1" x2="23" y2="23"/>
+            </svg>
+          </button>
+
+          <!-- Flecha detalle -->
+          <span class="text-azul-medio/40 text-lg shrink-0 pointer-events-none">›</span>
+        </div>
       </div>
     </div>
 
