@@ -1,0 +1,77 @@
+<script setup lang="ts">
+import { ref } from 'vue'
+import StarRating from './StarRating.vue'
+import AppButton from './AppButton.vue'
+
+defineProps<{
+  professionalName: string
+  loading?: boolean
+}>()
+
+const emit = defineEmits<{
+  submit: [payload: { rating: number; comment: string }]
+  skip: []
+}>()
+
+const rating = ref(0)
+const comment = ref('')
+
+function handleSubmit() {
+  if (!rating.value) return
+  emit('submit', { rating: rating.value, comment: comment.value.trim() })
+}
+</script>
+
+<template>
+  <!-- Overlay -->
+  <div class="fixed inset-0 z-50 flex items-end justify-center bg-black/40 backdrop-blur-sm">
+    <div class="w-full max-w-lg bg-white rounded-t-2xl px-5 pt-5 pb-10 animate-slide-up">
+      <!-- Handle -->
+      <div class="w-10 h-1 bg-azul-medio/25 rounded-full mx-auto mb-5" />
+
+      <h2 class="text-lg font-bold text-dark text-center mb-1">¿Cómo fue el trabajo?</h2>
+      <p class="text-sm text-azul-medio text-center mb-6">
+        Calificá a <span class="font-semibold text-dark">{{ professionalName }}</span>
+      </p>
+
+      <!-- Stars -->
+      <div class="flex justify-center mb-6">
+        <StarRating v-model="rating" size="lg" />
+      </div>
+
+      <!-- Comment -->
+      <textarea
+        v-model="comment"
+        rows="3"
+        placeholder="Contá cómo fue la experiencia (opcional)..."
+        class="w-full rounded-xl border border-azul-medio/25 bg-crema px-4 py-3 text-sm text-dark placeholder:text-azul-medio/50 focus:outline-none focus:ring-2 focus:ring-azul-acero resize-none mb-4"
+      />
+
+      <AppButton
+        full
+        size="lg"
+        :loading="loading"
+        :disabled="!rating"
+        @click="handleSubmit"
+      >
+        Enviar calificación
+      </AppButton>
+
+      <button
+        type="button"
+        class="w-full text-center text-sm text-azul-medio mt-3 py-2"
+        @click="emit('skip')"
+      >
+        Ahora no
+      </button>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+@keyframes slide-up {
+  from { transform: translateY(100%); }
+  to   { transform: translateY(0); }
+}
+.animate-slide-up { animation: slide-up 0.25s ease-out; }
+</style>

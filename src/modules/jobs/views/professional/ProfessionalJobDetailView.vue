@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { ref, onMounted, computed } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useJobsStore } from '@/modules/jobs/store/jobs.store'
 import { useAuthStore } from '@/modules/auth/store/auth.store'
 import { useToast } from '@/shared/composables/useToast'
+import { usePlatformFee } from '@/shared/composables/usePlatformFee'
 import { supabase } from '@/lib/supabase'
 import { urgencyLabel, urgencyColor, jobStatusLabel, jobStatusColor, formatCurrency, timeAgo } from '@/shared/utils/formatters'
 import AppSpinner from '@/shared/components/AppSpinner.vue'
@@ -17,17 +18,23 @@ const router = useRouter()
 const jobsStore = useJobsStore()
 const auth = useAuthStore()
 const toast = useToast()
+const { feePercent, loadFee, breakdown } = usePlatformFee()
 
 const showQuoteForm = ref(false)
 const submitting = ref(false)
 const quoteForm = ref({ amount: '', message: '', estimated_start_date: '', estimated_duration: '' })
 
-onMounted(() => jobsStore.fetchJob(props.id))
+onMounted(async () => {
+  await Promise.all([jobsStore.fetchJob(props.id), loadFee()])
+})
 
 const job = computed(() => jobsStore.currentJob)
 const myQuote = computed(() =>
   job.value?.quotes?.find(q => q.professional_id === auth.user?.id)
 )
+
+const quoteAmount = computed(() => parseFloat(quoteForm.value.amount) || 0)
+const feeBreakdown = computed(() => quoteAmount.value > 0 ? breakdown(quoteAmount.value) : null)
 
 async function submitQuote() {
   if (!job.value || !auth.user?.id) return
@@ -36,7 +43,7 @@ async function submitQuote() {
     const { error } = await supabase.from('job_quotes').insert({
       job_id: job.value.id,
       professional_id: auth.user.id,
-      amount: parseFloat(quoteForm.value.amount),
+      amount: quoteAmount.value,
       message: quoteForm.value.message || null,
       estimated_start_date: quoteForm.value.estimated_start_date || null,
       estimated_duration: quoteForm.value.estimated_duration || null
@@ -55,7 +62,7 @@ async function submitQuote() {
 
 <template>
   <div class="px-4 py-6">
-    <button class="flex items-center gap-1 text-azul-gris text-sm mb-5" @click="router.back()">
+    <button class="flex items-center gap-1 text-azul-medio text-sm mb-5" @click="router.back()">
       ← Volver
     </button>
 
@@ -75,32 +82,34 @@ async function submitQuote() {
           <span :class="['text-xs px-2 py-0.5 rounded-full', urgencyColor(job.urgency)]">{{ urgencyLabel(job.urgency) }}</span>
         </div>
         <p class="text-sm text-dark leading-relaxed mb-3">{{ job.description }}</p>
-        <div class="flex items-center gap-1 text-xs text-azul-gris mb-2">
+        <div class="flex items-center gap-1 text-xs text-azul-medio mb-2">
           <span>📍</span>
           <span>{{ [job.address, job.city, job.province].filter(Boolean).join(', ') }}</span>
         </div>
-        <!-- Client info -->
-        <div v-if="job.client" class="flex items-center gap-2 pt-3 border-t border-azul-gris/10">
-          <div class="w-7 h-7 rounded-full bg-crema-dark flex items-center justify-center text-xs font-bold">
+        <div v-if="job.client" class="flex items-center gap-2 pt-3 border-t border-azul-medio/15">
+          <div class="w-7 h-7 rounded-full bg-crema-dark flex items-center justify-center text-xs font-bold text-dark">
             {{ job.client.full_name?.charAt(0) }}
           </div>
-          <span class="text-xs text-azul-gris">{{ job.client.full_name }}</span>
-          <span class="text-xs text-azul-gris/50">· {{ timeAgo(job.created_at) }}</span>
+          <span class="text-xs text-azul-medio">{{ job.client.full_name }}</span>
+          <span class="text-xs text-azul-medio/50">· {{ timeAgo(job.created_at) }}</span>
         </div>
       </AppCard>
 
-      <!-- Already quoted -->
+      <!-- Presupuesto enviado -->
       <AppCard v-if="myQuote" class="mb-4 border-l-4 border-terracota">
         <p class="text-sm font-semibold text-dark mb-1">Tu presupuesto</p>
         <p class="text-xl font-bold text-azul-acero">{{ formatCurrency(myQuote.amount) }}</p>
-        <p v-if="myQuote.message" class="text-sm text-azul-gris mt-2">{{ myQuote.message }}</p>
-        <p class="text-xs text-azul-gris/60 mt-2">Estado: {{ myQuote.status === 'accepted' ? '✅ Aceptado' : myQuote.status === 'rejected' ? '❌ Rechazado' : '⏳ Pendiente' }}</p>
-        <AppButton v-if="myQuote.status === 'accepted'" variant="secondary" full class="mt-3" @click="router.push(`/professional/chat`)">
+        <p v-if="myQuote.message" class="text-sm text-azul-medio mt-2">{{ myQuote.message }}</p>
+        <p class="text-xs text-azul-medio mt-2">
+          Estado:
+          {{ myQuote.status === 'accepted' ? '✅ Aceptado' : myQuote.status === 'rejected' ? '❌ Rechazado' : '⏳ Pendiente' }}
+        </p>
+        <AppButton v-if="myQuote.status === 'accepted'" variant="secondary" full class="mt-3" @click="router.push('/professional/chat')">
           💬 Ir al chat
         </AppButton>
       </AppCard>
 
-      <!-- Quote form -->
+      <!-- Formulario de presupuesto -->
       <template v-else-if="job.status === 'open' || job.status === 'quoted'">
         <template v-if="!showQuoteForm">
           <AppButton full size="lg" @click="showQuoteForm = true">
@@ -120,23 +129,38 @@ async function submitQuote() {
                 required
                 icon="$"
               />
+
+              <!-- Disclaimer de fee -->
+              <div v-if="feeBreakdown" class="rounded-xl bg-azul-acero/8 border border-azul-acero/20 px-4 py-3 text-sm">
+                <p class="font-semibold text-dark mb-1">Desglose del presupuesto</p>
+                <div class="flex justify-between text-azul-medio">
+                  <span>Fee de la plataforma ({{ feePercent }}%)</span>
+                  <span class="text-terracota font-medium">- {{ formatCurrency(feeBreakdown.fee) }}</span>
+                </div>
+                <div class="flex justify-between font-bold text-dark border-t border-azul-acero/15 mt-2 pt-2">
+                  <span>Vos recibís</span>
+                  <span class="text-azul-acero">{{ formatCurrency(feeBreakdown.net) }}</span>
+                </div>
+              </div>
+
               <div>
-                <label class="text-sm font-medium text-azul-gris block mb-1">Mensaje (opcional)</label>
+                <label class="text-sm font-medium text-azul-medio block mb-1">Mensaje (opcional)</label>
                 <textarea
                   v-model="quoteForm.message"
                   rows="3"
                   placeholder="Describí brevemente cómo encarás el trabajo..."
-                  class="w-full rounded-md border border-azul-gris/25 bg-white px-3 py-2.5 text-sm text-dark placeholder:text-azul-gris/40 focus:outline-none focus:ring-2 focus:ring-azul-acero resize-none"
+                  class="w-full rounded-md border border-azul-medio/25 bg-white px-3 py-2.5 text-sm text-dark placeholder:text-azul-medio/40 focus:outline-none focus:ring-2 focus:ring-azul-acero resize-none"
                 />
               </div>
               <AppInput v-model="quoteForm.estimated_start_date" label="Fecha estimada de inicio" type="date" />
               <AppInput v-model="quoteForm.estimated_duration" label="Duración estimada" placeholder="Ej: 2 días" />
             </div>
           </AppCard>
+
           <div class="flex gap-3">
             <AppButton variant="ghost" type="button" @click="showQuoteForm = false">Cancelar</AppButton>
             <AppButton type="submit" :loading="submitting" :disabled="!quoteForm.amount" full>
-              Enviar presupuesto
+              Confirmar y enviar
             </AppButton>
           </div>
         </form>

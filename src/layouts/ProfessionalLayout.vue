@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import { useAuthStore } from '@/modules/auth/store/auth.store'
 import AppToast from '@/shared/components/AppToast.vue'
+import PremiumGateModal from '@/shared/components/PremiumGateModal.vue'
 
 const route = useRoute()
 const auth = useAuthStore()
@@ -10,6 +11,7 @@ const auth = useAuthStore()
 const navItems = [
   { name: 'professional-feed', to: '/professional/feed', icon: '🔍', label: 'Buscar' },
   { name: 'professional-quotes', to: '/professional/quotes', icon: '📋', label: 'Presupuestos' },
+  { name: 'professional-objectives', to: '/professional/objectives', icon: '🎯', label: 'Objetivos' },
   { name: 'professional-chat', to: '/professional/chat', icon: '💬', label: 'Chat' },
   { name: 'professional-profile', to: '/professional/profile', icon: '👤', label: 'Perfil' }
 ]
@@ -18,6 +20,7 @@ const activeNav = computed(() => {
   const name = String(route.name ?? '')
   if (name.includes('chat')) return 'professional-chat'
   if (name.includes('profile')) return 'professional-profile'
+  if (name.includes('objective')) return 'professional-objectives'
   if (name.includes('quote')) return 'professional-quotes'
   return 'professional-feed'
 })
@@ -66,5 +69,6 @@ const activeNav = computed(() => {
     </nav>
 
     <AppToast />
+    <PremiumGateModal />
   </div>
 </template>

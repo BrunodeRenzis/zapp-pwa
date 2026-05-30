@@ -3,6 +3,7 @@ import { ref, watch } from 'vue'
 import { useAuthStore } from '@/modules/auth/store/auth.store'
 import { useProfiles } from '@/modules/profiles/composables/useProfiles'
 import { useAuth } from '@/modules/auth/composables/useAuth'
+import { useRouter } from 'vue-router'
 import AppInput from '@/shared/components/AppInput.vue'
 import AppButton from '@/shared/components/AppButton.vue'
 import AppCard from '@/shared/components/AppCard.vue'
@@ -10,6 +11,7 @@ import AppCard from '@/shared/components/AppCard.vue'
 const auth = useAuthStore()
 const { updateProfile } = useProfiles()
 const { logout } = useAuth()
+const router = useRouter()
 
 const loading = ref(false)
 const form = ref({
@@ -78,7 +80,26 @@ async function save() {
       <AppButton type="submit" :loading="loading" full>Guardar cambios</AppButton>
     </form>
 
-    <AppButton variant="danger" full class="mt-6" @click="logout">
+    <!-- Mi plan -->
+    <AppCard class="mt-6 mb-2">
+      <div class="flex items-center justify-between">
+        <div>
+          <p class="text-sm font-semibold text-dark">Mi plan</p>
+          <p class="text-xs text-azul-medio mt-0.5">
+            {{ auth.isPremium ? '⚡ Premium activo' : 'Gratuito' }}
+          </p>
+        </div>
+        <button
+          type="button"
+          class="text-xs font-semibold text-azul-acero hover:underline"
+          @click="router.push('/client/plans')"
+        >
+          {{ auth.isPremium ? 'Ver plan' : 'Upgradear →' }}
+        </button>
+      </div>
+    </AppCard>
+
+    <AppButton variant="danger" full class="mt-4" @click="logout">
       Cerrar sesión
     </AppButton>
   </div>

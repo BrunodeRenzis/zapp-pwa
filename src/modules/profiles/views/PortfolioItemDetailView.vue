@@ -74,7 +74,7 @@ const stars = computed(() => {
   <div class="pb-8">
     <!-- Back -->
     <div class="px-4 py-4">
-      <button class="flex items-center gap-1 text-azul-gris text-sm" @click="router.back()">
+      <button class="flex items-center gap-1 text-azul-medio text-sm" @click="router.back()">
         ← Volver
       </button>
     </div>
@@ -87,7 +87,7 @@ const stars = computed(() => {
         <PortfolioCarousel v-if="photos.length" :photos="photos" />
         <div
           v-else
-          class="h-64 rounded-xl bg-crema flex flex-col items-center justify-center gap-2 text-azul-gris/50"
+          class="h-64 rounded-xl bg-crema flex flex-col items-center justify-center gap-2 text-azul-medio"
         >
           <span class="text-4xl">📷</span>
           <p class="text-sm">Sin fotos cargadas</p>
@@ -103,7 +103,7 @@ const stars = computed(() => {
       <div class="px-4">
         <h2 class="text-sm font-semibold text-dark mb-3">Calificación del cliente</h2>
 
-        <div v-if="review" class="bg-white rounded-xl border border-azul-gris/15 p-4">
+        <div v-if="review" class="bg-white rounded-xl border border-azul-medio/20 p-4">
           <!-- Reviewer -->
           <div class="flex items-center gap-3 mb-3">
             <div class="w-9 h-9 rounded-full bg-azul-acero/15 flex items-center justify-center font-bold text-azul-acero text-sm shrink-0">
@@ -117,25 +117,25 @@ const stars = computed(() => {
             <span
               v-for="(filled, i) in stars"
               :key="i"
-              :class="filled ? 'text-amarillo' : 'text-azul-gris/20'"
+              :class="filled ? 'text-amarillo' : 'text-azul-medio/30'"
               class="text-xl leading-none"
             >★</span>
           </div>
 
           <!-- Comment -->
-          <p v-if="review.comment" class="text-sm text-azul-gris leading-relaxed italic">
+          <p v-if="review.comment" class="text-sm text-azul-medio leading-relaxed italic">
             "{{ review.comment }}"
           </p>
-          <p v-else class="text-sm text-azul-gris/40 italic">Sin comentario escrito</p>
+          <p v-else class="text-sm text-azul-medio/60 italic">Sin comentario escrito</p>
         </div>
 
-        <div v-else class="text-sm text-azul-gris/50 text-center py-6 bg-crema/60 rounded-xl">
+        <div v-else class="text-sm text-azul-medio text-center py-6 bg-crema/60 rounded-xl">
           Este trabajo aún no tiene calificación
         </div>
       </div>
     </template>
 
-    <div v-else class="text-center py-16 text-azul-gris/60 text-sm px-4">
+    <div v-else class="text-center py-16 text-azul-medio text-sm px-4">
       No se encontró el trabajo
     </div>
   </div>

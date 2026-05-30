@@ -133,9 +133,48 @@ export interface Plan {
   price: number
   max_client_conversations: number
   max_professional_categories: number
+  max_active_jobs: number
   removes_ads: boolean
   includes_boost: boolean
+  allows_urgency: boolean
   is_active: boolean
+  features: string[]
+}
+
+export interface PlatformSettings {
+  id: string
+  platform_fee_percent: number
+  updated_at: string
+  updated_by: string | null
+}
+
+export interface ProfessionalObjective {
+  id: string
+  title: string
+  description: string | null
+  category_id: string | null
+  target_jobs_count: number
+  target_min_rating: number
+  reward_type: 'premium_week' | 'boost_week' | 'custom'
+  reward_days: number
+  reward_description: string | null
+  is_active: boolean
+  week_start: string
+  week_end: string
+  created_at: string
+}
+
+export interface ObjectiveProgress {
+  id: string
+  professional_id: string
+  objective_id: string
+  completed_jobs: number
+  current_avg_rating: number
+  is_completed: boolean
+  reward_granted: boolean
+  updated_at: string
+  created_at: string
+  objective?: ProfessionalObjective
 }
 
 export interface UserSubscription {

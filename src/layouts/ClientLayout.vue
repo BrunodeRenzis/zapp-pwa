@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import { useAuthStore } from '@/modules/auth/store/auth.store'
 import AppToast from '@/shared/components/AppToast.vue'
+import PremiumGateModal from '@/shared/components/PremiumGateModal.vue'
 
 const route = useRoute()
 const auth = useAuthStore()
@@ -63,5 +64,6 @@ const activeNav = computed(() => {
     </nav>
 
     <AppToast />
+    <PremiumGateModal />
   </div>
 </template>

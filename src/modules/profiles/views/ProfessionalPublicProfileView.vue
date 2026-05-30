@@ -86,7 +86,7 @@ function goToDetail(item: PortfolioItem) {
 
 <template>
   <div class="px-4 py-6">
-    <button class="flex items-center gap-1 text-azul-gris text-sm mb-5" @click="router.back()">
+    <button class="flex items-center gap-1 text-azul-medio text-sm mb-5" @click="router.back()">
       ← Volver
     </button>
 
@@ -107,8 +107,8 @@ function goToDetail(item: PortfolioItem) {
         </div>
         <div>
           <h1 class="text-xl font-bold text-dark leading-tight">{{ profile.full_name }}</h1>
-          <p class="text-sm text-azul-gris">{{ profile.professional_title }}</p>
-          <p v-if="profile.city" class="text-xs text-azul-gris/60 mt-0.5">
+          <p class="text-sm text-azul-medio">{{ profile.professional_title }}</p>
+          <p v-if="profile.city" class="text-xs text-azul-medio mt-0.5">
             📍 {{ [profile.city, profile.province].filter(Boolean).join(', ') }}
           </p>
         </div>
@@ -116,18 +116,18 @@ function goToDetail(item: PortfolioItem) {
 
       <!-- Stats -->
       <AppCard class="mb-5">
-        <div class="grid grid-cols-3 divide-x divide-azul-gris/10 text-center">
+        <div class="grid grid-cols-3 divide-x divide-azul-medio/20 text-center">
           <div>
             <p class="text-xl font-bold text-dark">⭐ {{ Number(profile.rating_avg ?? 0).toFixed(1) }}</p>
-            <p class="text-xs text-azul-gris mt-0.5">Calificación</p>
+            <p class="text-xs text-azul-medio mt-0.5">Calificación</p>
           </div>
           <div>
             <p class="text-xl font-bold text-dark">{{ profile.rating_count ?? 0 }}</p>
-            <p class="text-xs text-azul-gris mt-0.5">Reseñas</p>
+            <p class="text-xs text-azul-medio mt-0.5">Reseñas</p>
           </div>
           <div>
             <p class="text-xl font-bold text-dark">{{ profile.cancelled_jobs_count ?? 0 }}</p>
-            <p class="text-xs text-azul-gris mt-0.5">Cancelados</p>
+            <p class="text-xs text-azul-medio mt-0.5">Cancelados</p>
           </div>
         </div>
       </AppCard>
@@ -135,7 +135,7 @@ function goToDetail(item: PortfolioItem) {
       <!-- Descripción -->
       <div v-if="profile.description" class="mb-5">
         <h2 class="text-sm font-semibold text-dark mb-2">Sobre mí</h2>
-        <p class="text-sm text-azul-gris leading-relaxed">{{ profile.description }}</p>
+        <p class="text-sm text-azul-medio leading-relaxed">{{ profile.description }}</p>
       </div>
 
       <!-- Categorías -->
@@ -159,13 +159,13 @@ function goToDetail(item: PortfolioItem) {
         <!-- Empty state -->
         <div
           v-if="!portfolioItems.length"
-          class="text-center py-12 text-azul-gris/60 bg-crema/60 rounded-xl"
+          class="text-center py-12 bg-crema/60 rounded-xl"
         >
           <span class="text-4xl block mb-3">🗂️</span>
           <p class="font-medium text-sm text-dark">
             {{ profile.full_name }} no tiene trabajos cargados aún en la galería
           </p>
-          <p class="text-xs mt-1 text-azul-gris/50">
+          <p class="text-xs mt-1 text-azul-medio">
             Los trabajos aparecerán aquí una vez que sean publicados
           </p>
         </div>
@@ -176,7 +176,7 @@ function goToDetail(item: PortfolioItem) {
             v-for="item in portfolioItems"
             :key="item.id"
             type="button"
-            class="flex items-center gap-3 bg-white rounded-xl border border-azul-gris/15 p-3 text-left active:scale-[0.99] transition-all w-full"
+            class="flex items-center gap-3 bg-white rounded-xl border border-azul-medio/20 p-3 text-left active:scale-[0.99] transition-all w-full"
             @click="goToDetail(item)"
           >
             <!-- Thumbnail -->
@@ -187,7 +187,7 @@ function goToDetail(item: PortfolioItem) {
                 class="w-full h-full object-cover"
                 :alt="portfolioTitle(item)"
               />
-              <div v-else class="w-full h-full flex items-center justify-center text-azul-gris/30 text-xl">
+              <div v-else class="w-full h-full flex items-center justify-center text-azul-medio/40 text-xl">
                 📷
               </div>
             </div>
@@ -197,19 +197,19 @@ function goToDetail(item: PortfolioItem) {
               <p class="font-semibold text-dark text-sm leading-tight truncate">
                 {{ portfolioTitle(item) }}
               </p>
-              <p class="text-xs text-azul-gris/60 mt-0.5">
+              <p class="text-xs text-azul-medio mt-0.5">
                 {{ item.before_photos.length + item.after_photos.length }} foto{{ item.before_photos.length + item.after_photos.length !== 1 ? 's' : '' }}
               </p>
             </div>
 
             <!-- Arrow -->
-            <span class="text-azul-gris/30 text-lg shrink-0">›</span>
+            <span class="text-azul-medio/50 text-lg shrink-0">›</span>
           </button>
         </div>
       </div>
     </template>
 
-    <div v-else class="text-center py-16 text-azul-gris/60 text-sm">
+    <div v-else class="text-center py-16 text-azul-medio text-sm">
       No se encontró el perfil del profesional
     </div>
   </div>
