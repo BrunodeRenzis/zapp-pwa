@@ -21,7 +21,7 @@ const wizard = ref<RegisterWizardState>({
   step: 0,
   base: { role: 'client', full_name: '', email: '', password: '', password_confirm: '', dni: '', phone: '' },
   location: { city: '', province: '', address: '', latitude: null, longitude: null },
-  professional: { professional_title: '', category_ids: [], description: '' }
+  professional: { professional_title: '', category_ids: [], description: '', license_file: null }
 })
 
 const totalSteps = ref(3)
@@ -67,8 +67,7 @@ async function next() {
     } else {
       await registerProfessional(base, wizard.value.location, wizard.value.professional)
     }
-    toast.success('¡Cuenta creada! Revisá tu email para confirmar.')
-    router.push('/auth/login')
+    router.replace('/auth/success')
   } catch (err: unknown) {
     toast.error(err instanceof Error ? err.message : 'Error al registrarse')
   } finally {
@@ -78,18 +77,20 @@ async function next() {
 </script>
 
 <template>
-  <div class="py-4">
-    <!-- Progress dots -->
-    <div class="flex items-center gap-2 mb-8">
-      <button
-        v-for="i in totalSteps"
-        :key="i"
-        :class="[
-          'h-2 rounded-full transition-all',
-          wizard.step >= i - 1 ? 'bg-amarillo' : 'bg-azul-gris/20',
-          wizard.step === i - 1 ? 'w-6' : 'w-2'
-        ]"
-      />
+  <div class="pt-1">
+    <!-- Stepper de línea conectada -->
+    <div class="flex items-center mb-7 px-1">
+      <template v-for="i in totalSteps" :key="i">
+        <span
+          class="w-3 h-3 rounded-full shrink-0 transition-colors"
+          :class="wizard.step >= i - 1 ? 'bg-azul-acero' : 'bg-[#B1B7BF]'"
+        />
+        <span
+          v-if="i < totalSteps"
+          class="flex-1 h-0.5 transition-colors"
+          :class="wizard.step >= i ? 'bg-azul-acero' : 'bg-[#B1B7BF]'"
+        />
+      </template>
     </div>
 
     <form @submit.prevent="next" class="flex flex-col gap-6">
@@ -119,26 +120,27 @@ async function next() {
       />
 
       <!-- Nav buttons -->
-      <div class="flex gap-3 pt-2">
-        <AppButton v-if="wizard.step > 0" variant="ghost" type="button" @click="prev">
-          ← Atrás
+      <div class="flex gap-3">
+        <AppButton v-if="wizard.step > 0" variant="terracota" type="button" @click="prev">
+          ‹ Atrás
         </AppButton>
         <AppButton
           type="submit"
+          variant="secondary"
           :loading="loading"
           :disabled="!canProceed()"
           full
           size="lg"
         >
-          {{ wizard.step === totalSteps - 1 ? 'Crear cuenta' : 'Continuar →' }}
+          {{ wizard.step === totalSteps - 1 ? 'Crear cuenta ✓' : 'Continuar ›' }}
         </AppButton>
       </div>
     </form>
 
-    <p class="text-center text-sm text-azul-gris mt-6">
+    <p class="text-center text-sm text-azul-medio mt-5">
       ¿Ya tenés cuenta?
-      <RouterLink to="/auth/login" class="text-azul-acero font-semibold hover:underline ml-1">
-        Ingresá
+      <RouterLink to="/auth/login" class="text-terracota font-semibold hover:underline ml-1">
+        Iniciá sesión
       </RouterLink>
     </p>
   </div>

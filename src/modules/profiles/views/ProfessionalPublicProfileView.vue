@@ -1,211 +1,233 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
+import { ref, computed, onMounted } from 'vue'
+import { useRouter, useRoute } from 'vue-router'
 import { supabase } from '@/lib/supabase'
+import { useAuthStore } from '@/modules/auth/store/auth.store'
+import { useToast } from '@/shared/composables/useToast'
+import { usePremiumGate } from '@/shared/composables/usePremiumGate'
+import { timeAgo, formatCurrency } from '@/shared/utils/formatters'
 import type { Profile, PortfolioItem } from '@/types/database'
 import AppSpinner from '@/shared/components/AppSpinner.vue'
-import AppCard from '@/shared/components/AppCard.vue'
+
+interface ReviewRow {
+  rating: number
+  comment: string | null
+  created_at: string
+  reviewer?: { full_name: string }
+}
 
 const props = defineProps<{ id: string }>()
 const router = useRouter()
+const route = useRoute()
+const auth = useAuthStore()
+const toast = useToast()
+const { gate } = usePremiumGate()
 
 const profile = ref<Profile | null>(null)
 const portfolioItems = ref<PortfolioItem[]>([])
 const categories = ref<string[]>([])
+const reviews = ref<ReviewRow[]>([])
 const loading = ref(true)
 
+// Presupuesto activo (llegó desde "Ver perfil" de un presupuesto)
+const fromJob = computed(() => route.query.fromJob as string | undefined)
+const quoteId = computed(() => route.query.q as string | undefined)
+const activeQuoteAmount = ref<number | null>(null)
+
+const isClientView = computed(() => router.currentRoute.value.path.startsWith('/client'))
+
 onMounted(async () => {
-  const [profileRes, portfolioRes, catsRes] = await Promise.all([
+  const [profileRes, portfolioRes, catsRes, reviewsRes] = await Promise.all([
     supabase.from('profiles').select('*').eq('id', props.id).single(),
     supabase
       .from('portfolio_items')
-      .select(`
-        *,
-        job:jobs(
-          id, title,
-          category:service_categories(name),
-          client:profiles!jobs_client_id_fkey(full_name)
-        )
-      `)
+      .select('*, job:jobs(id, title, category:service_categories(name), client:profiles!jobs_client_id_fkey(full_name))')
       .eq('professional_id', props.id)
       .eq('is_visible', true)
       .order('created_at', { ascending: false }),
     supabase
       .from('professional_services')
       .select('category:service_categories(name)')
-      .eq('professional_id', props.id)
+      .eq('professional_id', props.id),
+    supabase
+      .from('reviews')
+      .select('rating, comment, created_at, reviewer:profiles!reviews_reviewer_id_fkey(full_name)')
+      .eq('reviewed_id', props.id)
+      .order('created_at', { ascending: false })
+      .limit(10)
   ])
 
   profile.value = profileRes.data as Profile
+  portfolioItems.value = (portfolioRes.data ?? []) as PortfolioItem[]
+  categories.value = (catsRes.data ?? []).map((s: any) => s.category?.name).filter(Boolean)
+  reviews.value = ((reviewsRes.data ?? []) as any[]).map(r => ({
+    rating: r.rating,
+    comment: r.comment,
+    created_at: r.created_at,
+    reviewer: Array.isArray(r.reviewer) ? r.reviewer[0] : r.reviewer
+  }))
 
-  const items = (portfolioRes.data ?? []) as PortfolioItem[]
-  const jobIds = items.map(i => i.job_id).filter(Boolean) as string[]
-
-  if (jobIds.length) {
-    const { data: reviews } = await supabase
-      .from('reviews')
-      .select('job_id, rating, comment')
-      .eq('reviewed_id', props.id)
-      .in('job_id', jobIds)
-
-    const reviewMap = Object.fromEntries((reviews ?? []).map(r => [r.job_id, r]))
-    portfolioItems.value = items.map(item => ({
-      ...item,
-      review: item.job_id ? reviewMap[item.job_id] ?? null : null
-    }))
-  } else {
-    portfolioItems.value = items
+  // Si vengo desde un presupuesto, traigo el monto para el banner
+  if (quoteId.value) {
+    const { data: q } = await supabase.from('job_quotes').select('amount').eq('id', quoteId.value).maybeSingle()
+    activeQuoteAmount.value = q?.amount ?? null
   }
-
-  categories.value = (catsRes.data ?? [])
-    .map((s: any) => s.category?.name)
-    .filter(Boolean)
-
   loading.value = false
 })
+
+function continueToPayment() {
+  if (fromJob.value && quoteId.value) {
+    router.push(`/client/jobs/${fromJob.value}/confirm/${quoteId.value}`)
+  }
+}
 
 function portfolioTitle(item: PortfolioItem): string {
   const d = item as any
   const category = d.job?.category?.name ?? ''
   const client = d.job?.client?.full_name ?? ''
   if (category && client) return `${category} — ${client}`
-  return category || d.job?.title || 'Trabajo sin título'
+  return category || d.job?.title || 'Trabajo'
 }
-
 function portfolioThumb(item: PortfolioItem): string | null {
   return item.before_photos[0] ?? item.after_photos[0] ?? null
 }
-
 function goToDetail(item: PortfolioItem) {
-  const base = router.currentRoute.value.path.startsWith('/professional')
-    ? `/professional/professionals/${props.id}/portfolio/${item.id}`
-    : `/client/professionals/${props.id}/portfolio/${item.id}`
-  router.push(base)
+  const base = isClientView.value ? '/client' : '/professional'
+  router.push(`${base}/professionals/${props.id}/portfolio/${item.id}`)
+}
+
+function contactDirect() {
+  if (!auth.isPremium) {
+    gate('El contacto directo te permite pedirle un presupuesto a este profesional sin publicar el trabajo. Es una función Premium.')
+    return
+  }
+  if (!profile.value?.is_premium) {
+    toast.error('Este profesional todavía no acepta solicitudes directas.')
+    return
+  }
+  router.push(`/client/professionals/${props.id}/request`)
 }
 </script>
 
 <template>
-  <div class="px-4 py-6">
-    <button class="flex items-center gap-1 text-azul-medio text-sm mb-5" @click="router.back()">
-      ← Volver
+  <div class="relative min-h-full">
+    <button class="flex items-center gap-1.5 text-azul-medio text-sm font-medium px-4 pt-4" @click="router.back()">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6" /></svg>
+      Volver
     </button>
 
     <AppSpinner v-if="loading" class="py-16" />
 
     <template v-else-if="profile">
-      <!-- Header -->
-      <div class="flex items-center gap-4 mb-5">
-        <div class="w-16 h-16 rounded-full bg-terracota/20 flex items-center justify-center text-2xl font-bold text-terracota shrink-0">
-          {{ profile.avatar_url
-            ? ''
-            : profile.full_name?.charAt(0)?.toUpperCase() ?? '?' }}
-          <img
-            v-if="profile.avatar_url"
-            :src="profile.avatar_url"
-            class="w-full h-full object-cover rounded-full"
-          />
-        </div>
-        <div>
-          <h1 class="text-xl font-bold text-dark leading-tight">{{ profile.full_name }}</h1>
-          <p class="text-sm text-azul-medio">{{ profile.professional_title }}</p>
-          <p v-if="profile.city" class="text-xs text-azul-medio mt-0.5">
-            📍 {{ [profile.city, profile.province].filter(Boolean).join(', ') }}
-          </p>
-        </div>
-      </div>
-
-      <!-- Stats -->
-      <AppCard class="mb-5">
-        <div class="grid grid-cols-3 divide-x divide-azul-medio/20 text-center">
-          <div>
-            <p class="text-xl font-bold text-dark">⭐ {{ Number(profile.rating_avg ?? 0).toFixed(1) }}</p>
-            <p class="text-xs text-azul-medio mt-0.5">Calificación</p>
+      <div class="px-4 pt-4 pb-28">
+        <!-- Header -->
+        <div class="flex items-center gap-4 mb-4">
+          <div class="w-16 h-16 rounded-full bg-azul-medio/10 flex items-center justify-center shrink-0 overflow-hidden">
+            <img v-if="profile.avatar_url" :src="profile.avatar_url" class="w-full h-full object-cover" alt="" />
+            <span v-else class="text-2xl font-bold text-azul-medio">{{ profile.full_name?.charAt(0)?.toUpperCase() ?? '?' }}</span>
           </div>
-          <div>
-            <p class="text-xl font-bold text-dark">{{ profile.rating_count ?? 0 }}</p>
-            <p class="text-xs text-azul-medio mt-0.5">Reseñas</p>
-          </div>
-          <div>
-            <p class="text-xl font-bold text-dark">{{ profile.cancelled_jobs_count ?? 0 }}</p>
-            <p class="text-xs text-azul-medio mt-0.5">Cancelados</p>
+          <div class="min-w-0">
+            <div class="flex items-center gap-2">
+              <h1 class="text-xl font-bold text-dark leading-tight">{{ profile.full_name }}</h1>
+              <span v-if="profile.is_premium" class="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-amarillo/20 text-amarillo-dark">★ PRO</span>
+            </div>
+            <p class="text-sm text-azul-medio">
+              {{ profile.professional_title }}<span v-if="profile.city"> · {{ profile.city }}</span>
+            </p>
+            <div class="flex items-center gap-1 text-sm mt-0.5">
+              <span class="text-amarillo">★</span>
+              <span class="font-semibold text-dark">{{ Number(profile.rating_avg ?? 0).toFixed(1) }}</span>
+              <span class="text-azul-medio text-xs">· {{ profile.rating_count ?? 0 }} reseñas</span>
+            </div>
           </div>
         </div>
-      </AppCard>
 
-      <!-- Descripción -->
-      <div v-if="profile.description" class="mb-5">
-        <h2 class="text-sm font-semibold text-dark mb-2">Sobre mí</h2>
-        <p class="text-sm text-azul-medio leading-relaxed">{{ profile.description }}</p>
-      </div>
-
-      <!-- Categorías -->
-      <div v-if="categories.length" class="mb-6">
-        <h2 class="text-sm font-semibold text-dark mb-2">Rubros</h2>
-        <div class="flex flex-wrap gap-2">
+        <!-- Rubros -->
+        <div v-if="categories.length" class="flex flex-wrap gap-2 mb-4">
           <span
             v-for="cat in categories"
             :key="cat"
-            class="px-3 py-1.5 rounded-full text-xs font-medium bg-terracota/10 text-terracota border border-terracota/20"
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-azul-medio/15 text-xs font-medium text-dark"
           >
+            <span class="w-1.5 h-1.5 rounded-full bg-terracota" />
             {{ cat }}
           </span>
         </div>
-      </div>
 
-      <!-- Galería de trabajos -->
-      <div>
-        <h2 class="text-base font-semibold text-dark mb-3">Trabajos realizados</h2>
+        <!-- Descripción -->
+        <p v-if="profile.description" class="text-sm text-azul-medio leading-relaxed mb-6">
+          {{ profile.description }}
+        </p>
 
-        <!-- Empty state -->
-        <div
-          v-if="!portfolioItems.length"
-          class="text-center py-12 bg-crema/60 rounded-xl"
-        >
-          <span class="text-4xl block mb-3">🗂️</span>
-          <p class="font-medium text-sm text-dark">
-            {{ profile.full_name }} no tiene trabajos cargados aún en la galería
-          </p>
-          <p class="text-xs mt-1 text-azul-medio">
-            Los trabajos aparecerán aquí una vez que sean publicados
-          </p>
+        <!-- Galería -->
+        <h2 class="text-[11px] font-semibold uppercase tracking-wide text-azul-medio mb-2">Galería de trabajos</h2>
+        <div v-if="!portfolioItems.length" class="text-sm text-azul-medio/70 bg-crema/60 rounded-xl py-6 text-center mb-6">
+          {{ profile.full_name }} todavía no tiene trabajos en su galería.
         </div>
-
-        <!-- Lista de trabajos -->
-        <div v-else class="flex flex-col gap-3">
+        <div v-else class="flex gap-3 overflow-x-auto scrollbar-hide pb-1 mb-6">
           <button
             v-for="item in portfolioItems"
             :key="item.id"
             type="button"
-            class="flex items-center gap-3 bg-white rounded-xl border border-azul-medio/20 p-3 text-left active:scale-[0.99] transition-all w-full"
+            class="shrink-0 w-32 text-left active:scale-[0.98] transition-transform"
             @click="goToDetail(item)"
           >
-            <!-- Thumbnail -->
-            <div class="w-16 h-16 rounded-lg overflow-hidden shrink-0 bg-crema">
-              <img
-                v-if="portfolioThumb(item)"
-                :src="portfolioThumb(item)!"
-                class="w-full h-full object-cover"
-                :alt="portfolioTitle(item)"
-              />
-              <div v-else class="w-full h-full flex items-center justify-center text-azul-medio/40 text-xl">
-                📷
-              </div>
+            <div class="w-32 h-28 rounded-xl overflow-hidden bg-crema border border-azul-medio/15">
+              <img v-if="portfolioThumb(item)" :src="portfolioThumb(item)!" class="w-full h-full object-cover" alt="" />
+              <div v-else class="w-full h-full flex items-center justify-center text-azul-medio/40 text-2xl">📷</div>
             </div>
-
-            <!-- Info -->
-            <div class="flex-1 min-w-0">
-              <p class="font-semibold text-dark text-sm leading-tight truncate">
-                {{ portfolioTitle(item) }}
-              </p>
-              <p class="text-xs text-azul-medio mt-0.5">
-                {{ item.before_photos.length + item.after_photos.length }} foto{{ item.before_photos.length + item.after_photos.length !== 1 ? 's' : '' }}
-              </p>
-            </div>
-
-            <!-- Arrow -->
-            <span class="text-azul-medio/50 text-lg shrink-0">›</span>
+            <p class="text-xs text-dark font-medium mt-1.5 leading-tight truncate">{{ portfolioTitle(item) }}</p>
           </button>
         </div>
+
+        <!-- Reseñas -->
+        <h2 class="text-[11px] font-semibold uppercase tracking-wide text-azul-medio mb-2">Reseñas</h2>
+        <div v-if="!reviews.length" class="text-sm text-azul-medio/70 bg-crema/60 rounded-xl py-6 text-center">
+          Todavía no tiene reseñas.
+        </div>
+        <div v-else class="flex flex-col gap-2.5">
+          <div
+            v-for="(r, i) in reviews"
+            :key="i"
+            class="bg-white rounded-xl border border-azul-medio/10 p-3.5 shadow-[0_1px_3px_rgba(30,42,53,0.06)]"
+          >
+            <div class="flex items-center justify-between mb-1">
+              <p class="font-semibold text-dark text-sm">{{ r.reviewer?.full_name ?? 'Cliente' }}</p>
+              <span class="text-xs font-semibold text-dark"><span class="text-amarillo">★</span> {{ r.rating.toFixed(1) }}</span>
+            </div>
+            <p v-if="r.comment" class="text-sm text-azul-medio leading-relaxed">"{{ r.comment }}"</p>
+            <p class="text-[10px] text-azul-medio/50 mt-1">{{ timeAgo(r.created_at) }}</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Banner: presupuesto activo (vine desde un presupuesto) -->
+      <div v-if="isClientView && quoteId" class="fixed bottom-[60px] left-0 right-0 px-4 py-3 bg-terracota text-white flex items-center gap-3">
+        <div class="flex-1 min-w-0">
+          <p class="text-xs/none opacity-90">Presupuesto de {{ profile.full_name }}</p>
+          <p class="font-bold text-lg leading-tight">
+            {{ activeQuoteAmount != null ? formatCurrency(activeQuoteAmount) : '' }}
+          </p>
+        </div>
+        <button
+          class="shrink-0 bg-white text-azul-acero font-semibold px-5 py-2.5 rounded-xl active:scale-95 transition-transform"
+          @click="continueToPayment"
+        >
+          Continuar
+        </button>
+      </div>
+
+      <!-- Botón contactar (cliente, sin presupuesto activo) -->
+      <div v-else-if="isClientView" class="fixed bottom-[60px] left-0 right-0 px-4 py-3 bg-crema/95 backdrop-blur border-t border-azul-medio/10">
+        <button
+          class="w-full bg-azul-acero hover:bg-azul-acero-dark text-white font-semibold py-3.5 rounded-xl transition-colors active:scale-[0.99] flex items-center justify-center gap-2"
+          @click="contactDirect"
+        >
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+          </svg>
+          Contactar / Pedir presupuesto
+        </button>
       </div>
     </template>
 

@@ -7,41 +7,51 @@ defineEmits<{ 'update:modelValue': [role: UserRole] }>()
 
 <template>
   <div>
-    <h2 class="text-xl font-bold text-dark mb-1">¿Cómo vas a usar Zapp?</h2>
-    <p class="text-sm text-azul-gris mb-6">Elegí el tipo de cuenta que necesitás</p>
+    <h2 class="text-xl font-bold text-dark text-center mb-1">¿Cómo vas a usar Zapp?</h2>
+    <p class="text-sm text-azul-medio text-center mb-6">Elegí el tipo de cuenta que necesitás</p>
 
     <div class="grid grid-cols-2 gap-3">
+      <!-- Cliente -->
       <button
         type="button"
         :class="[
-          'flex flex-col items-center gap-3 p-5 rounded-xl border-2 transition-all',
+          'flex flex-col items-center gap-2.5 p-5 rounded-2xl border-2 transition-all',
           modelValue === 'client'
-            ? 'border-amarillo bg-yellow-50 shadow-sm'
-            : 'border-azul-gris/20 bg-white hover:border-amarillo/50'
+            ? 'bg-azul-acero border-azul-acero text-white shadow-md'
+            : 'bg-white border-azul-medio/20 text-dark hover:border-azul-acero/50'
         ]"
         @click="$emit('update:modelValue', 'client')"
       >
-        <span class="text-4xl">🏠</span>
+        <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 9.5L12 3l9 6.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1V9.5z" />
+        </svg>
         <div class="text-center">
-          <p class="font-semibold text-dark">Cliente</p>
-          <p class="text-xs text-azul-gris mt-0.5">Necesito contratar un servicio</p>
+          <p class="font-bold text-sm">Cliente</p>
+          <p class="text-[11px] mt-0.5" :class="modelValue === 'client' ? 'text-white/70' : 'text-azul-medio'">
+            Necesito contratar un servicio
+          </p>
         </div>
       </button>
 
+      <!-- Profesional -->
       <button
         type="button"
         :class="[
-          'flex flex-col items-center gap-3 p-5 rounded-xl border-2 transition-all',
+          'flex flex-col items-center gap-2.5 p-5 rounded-2xl border-2 transition-all',
           modelValue === 'professional'
-            ? 'border-terracota bg-orange-50 shadow-sm'
-            : 'border-azul-gris/20 bg-white hover:border-terracota/50'
+            ? 'bg-azul-acero border-azul-acero text-white shadow-md'
+            : 'bg-white border-azul-medio/20 text-dark hover:border-terracota/50'
         ]"
         @click="$emit('update:modelValue', 'professional')"
       >
-        <span class="text-4xl">🔧</span>
+        <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M14.7 6.3a4 4 0 0 0-5.4 5.4l-6 6a1.4 1.4 0 0 0 2 2l6-6a4 4 0 0 0 5.4-5.4l-2.3 2.3-2-2 2.3-2.3z" />
+        </svg>
         <div class="text-center">
-          <p class="font-semibold text-dark">Profesional</p>
-          <p class="text-xs text-azul-gris mt-0.5">Ofrezco mis servicios</p>
+          <p class="font-bold text-sm">Profesional</p>
+          <p class="text-[11px] mt-0.5" :class="modelValue === 'professional' ? 'text-white/70' : 'text-azul-medio'">
+            Ofrezco mis servicios
+          </p>
         </div>
       </button>
     </div>

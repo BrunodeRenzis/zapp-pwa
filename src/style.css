@@ -14,7 +14,8 @@
   --color-azul-acero-dark: #2B4870;
   --color-dark: #1E2A35;
 
-  --font-sans: 'Inter', 'Segoe UI', system-ui, sans-serif;
+  --font-sans: 'Montserrat', 'Segoe UI', system-ui, sans-serif;
+  --font-display: 'Arvo', Georgia, serif;
 
   --radius-sm: 0.375rem;
   --radius-md: 0.625rem;
@@ -24,6 +25,11 @@
 
 * {
   -webkit-tap-highlight-color: transparent;
+}
+
+/* Títulos en Arvo (slab serif), cuerpo en Inter */
+h1, h2, h3, .font-display {
+  font-family: var(--font-display);
 }
 
 html, body {

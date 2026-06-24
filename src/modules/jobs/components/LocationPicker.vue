@@ -11,6 +11,8 @@ const emit = defineEmits<{ 'update:modelValue': [v: CreateJobForm] }>()
 const { getCurrentPosition, reverseGeocode, loading: geoLoading } = useGeolocation()
 const mapContainer = ref<HTMLDivElement | null>(null)
 const mapError = ref('')
+// Los campos de dirección aparecen recién al tocar "Usar mi ubicación actual"
+const revealed = ref(false)
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 let leafletMap: any = null
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -60,6 +62,7 @@ async function initMap(lat: number, lng: number) {
 
 async function useGPS() {
   mapError.value = ''
+  revealed.value = true
   const coords = await getCurrentPosition()
   if (!coords) { mapError.value = 'No se pudo obtener la ubicación.'; return }
   const geo = await reverseGeocode(coords.latitude, coords.longitude)
@@ -89,12 +92,14 @@ onUnmounted(() => { if (leafletMap) { leafletMap.remove(); leafletMap = null } }
     </AppButton>
     <p v-if="mapError" class="text-xs text-red-500">{{ mapError }}</p>
 
-    <div v-if="modelValue.latitude" ref="mapContainer" class="w-full h-40 rounded-xl overflow-hidden border border-azul-gris/20" />
+    <div v-if="modelValue.latitude" ref="mapContainer" class="w-full h-40 rounded-xl overflow-hidden border border-azul-medio/20" />
 
-    <div class="grid grid-cols-2 gap-3">
-      <AppInput :model-value="modelValue.city" label="Ciudad" placeholder="Buenos Aires" required @update:model-value="update('city', $event)" />
-      <AppInput :model-value="modelValue.province" label="Provincia" placeholder="Buenos Aires" required @update:model-value="update('province', $event)" />
-    </div>
-    <AppInput :model-value="modelValue.address" label="Dirección" placeholder="Av. Corrientes 1234" @update:model-value="update('address', $event)" />
+    <template v-if="revealed">
+      <div class="grid grid-cols-2 gap-3">
+        <AppInput :model-value="modelValue.city" label="Ciudad" placeholder="Buenos Aires" required @update:model-value="update('city', $event)" />
+        <AppInput :model-value="modelValue.province" label="Provincia" placeholder="Buenos Aires" required @update:model-value="update('province', $event)" />
+      </div>
+      <AppInput :model-value="modelValue.address" label="Dirección" placeholder="Av. Corrientes 1234" @update:model-value="update('address', $event)" />
+    </template>
   </div>
 </template>

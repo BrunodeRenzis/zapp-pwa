@@ -27,6 +27,7 @@ export interface RegisterProfessionalForm {
   professional_title: string
   category_ids: string[]
   description: string
+  license_file: File | null
 }
 
 export interface RegisterWizardState {

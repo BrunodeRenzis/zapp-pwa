@@ -55,6 +55,50 @@ export function jobStatusColor(status: string): string {
   return map[status] ?? ''
 }
 
+// Estado del trabajo para el cliente (badge resumido)
+export function jobEstadoLabel(status: string): string {
+  const map: Record<string, string> = {
+    open: 'Pendiente',
+    quoted: 'Pendiente',
+    accepted: 'En proceso',
+    in_progress: 'En proceso',
+    completed: 'Finalizado',
+    cancelled: 'Cancelado'
+  }
+  return map[status] ?? status
+}
+
+export function jobEstadoBadge(status: string): string {
+  const map: Record<string, string> = {
+    open: 'bg-dark text-white',
+    quoted: 'bg-dark text-white',
+    accepted: 'bg-azul-acero text-white',
+    in_progress: 'bg-azul-acero text-white',
+    completed: 'bg-green-600 text-white',
+    cancelled: 'bg-red-500 text-white'
+  }
+  return map[status] ?? 'bg-dark text-white'
+}
+
+// Urgencia: punto + texto de color (pill blanca con borde)
+export function urgencyDotColor(urgency: string): string {
+  const map: Record<string, string> = {
+    urgente: 'bg-terracota',
+    esta_semana: 'bg-amber-500',
+    flexible: 'bg-green-500'
+  }
+  return map[urgency] ?? 'bg-azul-medio/50'
+}
+
+export function urgencyTextColor(urgency: string): string {
+  const map: Record<string, string> = {
+    urgente: 'text-terracota',
+    esta_semana: 'text-amber-600',
+    flexible: 'text-green-600'
+  }
+  return map[urgency] ?? 'text-azul-medio'
+}
+
 export function quoteStatusLabel(status: string): string {
   const map: Record<string, string> = {
     pending: 'Pendiente',

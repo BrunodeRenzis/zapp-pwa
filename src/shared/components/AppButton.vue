@@ -1,5 +1,5 @@
 <script setup lang="ts">
-type Variant = 'primary' | 'secondary' | 'ghost' | 'danger'
+type Variant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'terracota'
 type Size = 'sm' | 'md' | 'lg'
 
 const props = withDefaults(defineProps<{
@@ -26,7 +26,8 @@ const props = withDefaults(defineProps<{
       {
         'bg-amarillo hover:bg-amarillo-dark text-dark focus-visible:ring-amarillo rounded-md': variant === 'primary',
         'bg-azul-acero hover:bg-azul-acero-dark text-white focus-visible:ring-azul-acero rounded-md': variant === 'secondary',
-        'bg-transparent hover:bg-crema-dark text-azul-gris focus-visible:ring-azul-gris rounded-md border border-current': variant === 'ghost',
+        'bg-terracota hover:bg-terracota-dark text-white focus-visible:ring-terracota rounded-md': variant === 'terracota',
+        'bg-transparent hover:bg-crema-dark text-azul-medio focus-visible:ring-azul-medio rounded-md border border-current': variant === 'ghost',
         'bg-red-500 hover:bg-red-600 text-white focus-visible:ring-red-500 rounded-md': variant === 'danger',
         'px-3 py-1.5 text-sm': size === 'sm',
         'px-4 py-2.5 text-sm': size === 'md',

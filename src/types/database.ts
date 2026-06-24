@@ -30,6 +30,12 @@ export interface Profile {
   has_ads: boolean | null
   boosted_until: string | null
   is_active: boolean
+  is_premium: boolean
+  is_blocked: boolean
+  block_reason: string | null
+  blocked_at: string | null
+  blocked_by: string | null
+  last_seen_at: string | null
   // NOTE: Add `dni varchar` column to profiles table in Supabase
   dni: string | null
   created_at: string
@@ -61,6 +67,10 @@ export interface Job {
   accepted_quote_id: string | null
   cancelled_by: string | null
   cancellation_reason: string | null
+  photos: string[]
+  is_direct: boolean
+  completion_photos: string[]
+  completion_message: string | null
   created_at: string
   updated_at: string
   // Joined

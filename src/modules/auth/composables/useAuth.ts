@@ -56,6 +56,21 @@ export function useAuth() {
     if (error) throw new Error(error.message)
     if (!data.user) throw new Error('Error al crear el usuario')
 
+    // Subir certificado de matrícula (opcional, best-effort)
+    let licenseUrl: string | null = null
+    if (professional.license_file) {
+      const ext = professional.license_file.name.split('.').pop() ?? 'jpg'
+      const path = `${data.user.id}/certificate.${ext}`
+      const { error: upErr } = await supabase.storage
+        .from('licenses')
+        .upload(path, professional.license_file, { upsert: true })
+      if (!upErr) {
+        licenseUrl = supabase.storage.from('licenses').getPublicUrl(path).data.publicUrl
+      } else {
+        console.error('License upload error:', upErr)
+      }
+    }
+
     const { error: profileError } = await supabase.from('profiles').insert({
       id: data.user.id,
       role: 'professional',
@@ -70,6 +85,7 @@ export function useAuth() {
       longitude: location.longitude,
       professional_title: professional.professional_title,
       description: professional.description || null,
+      license_url: licenseUrl,
       is_active: true
     })
     if (profileError) throw new Error(profileError.message)

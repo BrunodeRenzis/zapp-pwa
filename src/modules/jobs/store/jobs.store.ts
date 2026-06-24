@@ -22,7 +22,7 @@ export const useJobsStore = defineStore('jobs', () => {
     loading.value = true
     const { data } = await supabase
       .from('jobs')
-      .select('*, category:service_categories(*)')
+      .select('*, category:service_categories(*), quotes:job_quotes!job_quotes_job_id_fkey(id, status)')
       .eq('client_id', clientId)
       .order('created_at', { ascending: false })
     jobs.value = (data as Job[]) ?? []
@@ -34,12 +34,59 @@ export const useJobsStore = defineStore('jobs', () => {
     loading.value = true
     const { data } = await supabase
       .from('jobs')
-      .select('*, category:service_categories(*), client:profiles!jobs_client_id_fkey(full_name, city, rating_avg)')
+      .select('*, category:service_categories(*), client:profiles!jobs_client_id_fkey(full_name, city, rating_avg), quotes:job_quotes!job_quotes_job_id_fkey(id, status)')
       .in('category_id', categoryIds)
       .in('status', ['open', 'quoted'])
+      .eq('is_direct', false)
       .order('created_at', { ascending: false })
     jobs.value = (data as Job[]) ?? []
     loading.value = false
+  }
+
+  // Solicitudes directas asignadas a un profesional
+  async function fetchDirectRequests(professionalId: string) {
+    const { data } = await supabase
+      .from('jobs')
+      .select('*, category:service_categories(*), client:profiles!jobs_client_id_fkey(full_name, city, rating_avg)')
+      .eq('is_direct', true)
+      .eq('selected_professional_id', professionalId)
+      .in('status', ['open', 'quoted'])
+      .order('created_at', { ascending: false })
+    return (data as Job[]) ?? []
+  }
+
+  // Crear solicitud directa (privada, pre-asignada a un profesional)
+  async function createDirectRequest(payload: {
+    client_id: string
+    professional_id: string
+    category_id: string
+    description: string
+    urgency: Job['urgency']
+    city: string | null
+    province: string | null
+    address: string | null
+    latitude: number | null
+    longitude: number | null
+    photos: string[]
+    title: string
+  }) {
+    const { data, error } = await supabase.from('jobs').insert({
+      client_id: payload.client_id,
+      selected_professional_id: payload.professional_id,
+      category_id: payload.category_id,
+      title: payload.title,
+      description: payload.description,
+      urgency: payload.urgency,
+      city: payload.city,
+      province: payload.province,
+      address: payload.address,
+      latitude: payload.latitude,
+      longitude: payload.longitude,
+      photos: payload.photos,
+      is_direct: true
+    }).select().single()
+    if (error) throw new Error(error.message)
+    return data as Job
   }
 
   async function fetchJob(id: string) {
@@ -50,7 +97,7 @@ export const useJobsStore = defineStore('jobs', () => {
         *,
         category:service_categories(*),
         client:profiles!jobs_client_id_fkey(id, full_name, city, rating_avg, avatar_url),
-        quotes:job_quotes!job_quotes_job_id_fkey(*, professional:profiles!job_quotes_professional_id_fkey(id, full_name, rating_avg, rating_count, professional_title, avatar_url, boosted_until))
+        quotes:job_quotes!job_quotes_job_id_fkey(*, professional:profiles!job_quotes_professional_id_fkey(id, full_name, rating_avg, rating_count, professional_title, avatar_url, boosted_until, latitude, longitude))
       `)
       .eq('id', id)
       .single()
@@ -59,7 +106,7 @@ export const useJobsStore = defineStore('jobs', () => {
     return currentJob.value
   }
 
-  async function createJob(payload: Omit<Job, 'id' | 'status' | 'selected_professional_id' | 'accepted_quote_id' | 'cancelled_by' | 'cancellation_reason' | 'created_at' | 'updated_at' | 'category' | 'client' | 'quotes'>) {
+  async function createJob(payload: Omit<Job, 'id' | 'status' | 'selected_professional_id' | 'accepted_quote_id' | 'cancelled_by' | 'cancellation_reason' | 'is_direct' | 'completion_photos' | 'completion_message' | 'created_at' | 'updated_at' | 'category' | 'client' | 'quotes'>) {
     const { data, error } = await supabase.from('jobs').insert(payload).select().single()
     if (error) throw new Error(error.message)
     jobs.value.unshift(data as Job)
@@ -67,13 +114,18 @@ export const useJobsStore = defineStore('jobs', () => {
   }
 
   async function cancelJob(id: string, reason: string, cancelledBy: string) {
-    const { error } = await supabase
+    const { data, error } = await supabase
       .from('jobs')
       .update({ status: 'cancelled', cancelled_by: cancelledBy, cancellation_reason: reason })
       .eq('id', id)
+      .select('id')
     if (error) throw new Error(error.message)
+    // Si RLS bloquea el update, no devuelve filas: avisamos en vez de simular éxito
+    if (!data || data.length === 0) {
+      throw new Error('No se pudo cancelar el trabajo. Verificá tus permisos o reintentá.')
+    }
     if (currentJob.value?.id === id) currentJob.value.status = 'cancelled'
   }
 
-  return { jobs, currentJob, categories, loading, fetchCategories, fetchClientJobs, fetchProfessionalFeed, fetchJob, createJob, cancelJob }
+  return { jobs, currentJob, categories, loading, fetchCategories, fetchClientJobs, fetchProfessionalFeed, fetchDirectRequests, fetchJob, createJob, createDirectRequest, cancelJob }
 })

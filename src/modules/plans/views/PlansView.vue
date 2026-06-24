@@ -24,8 +24,15 @@ onMounted(async () => {
 })
 
 function isCurrentPlan(plan: Plan): boolean {
-  if (!auth.currentPlan) return plan.price === 0
-  return auth.currentPlan.id === plan.id
+  // Si hay suscripción explícita, es la fuente de verdad
+  if (auth.currentPlan) return auth.currentPlan.id === plan.id
+  // Sin suscripción pero con premium activo (flag): marcar el plan pago, nunca el free
+  if (auth.isPremium) {
+    const cheapestPaid = [...plans.value].filter(p => p.price > 0).sort((a, b) => a.price - b.price)[0]
+    return cheapestPaid ? plan.id === cheapestPaid.id : plan.price > 0
+  }
+  // No premium → el free es el actual
+  return plan.price === 0
 }
 
 function formatPrice(price: number): string {

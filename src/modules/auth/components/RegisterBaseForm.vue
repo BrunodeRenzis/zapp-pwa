@@ -12,7 +12,7 @@ function update(field: keyof RegisterBaseForm, value: string) {
 
 <template>
   <div class="flex flex-col gap-4">
-    <h2 class="text-xl font-bold text-dark">Tus datos</h2>
+    <h2 class="text-xl font-bold text-dark text-center">Ingresá tus datos</h2>
 
     <AppInput
       :model-value="modelValue.full_name"

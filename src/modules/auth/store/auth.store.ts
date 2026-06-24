@@ -19,6 +19,7 @@ export const useAuthStore = defineStore('auth', () => {
   const currentPlan = ref<Plan | null>(null)
   const initialized = ref(false)
   const loading = ref(false)
+  const blockedMessage = ref<string | null>(null)
 
   const isAuthenticated = computed(() => !!user.value)
   const isClient = computed(() => profile.value?.role === 'client')
@@ -37,12 +38,25 @@ export const useAuthStore = defineStore('auth', () => {
       max_client_conversations: currentPlan.value.max_client_conversations
     } : {})
   }))
-  const isPremium = computed(() => !!currentPlan.value && currentPlan.value.price > 0)
+  const isPremium = computed(() =>
+    profile.value?.is_premium === true ||
+    (!!currentPlan.value && currentPlan.value.price > 0)
+  )
 
   async function init() {
     const { data: { session } } = await supabase.auth.getSession()
     user.value = session?.user ?? null
-    if (user.value) await Promise.all([fetchProfile(), fetchPlan()])
+    if (user.value) {
+      await Promise.all([fetchProfile(), fetchPlan()])
+      // Si el usuario fue bloqueado mientras tenía sesión activa, expulsarlo
+      if (profile.value?.is_blocked) {
+        blockedMessage.value = profile.value.block_reason ||
+          'Tu cuenta fue suspendida. Contactá al soporte para más información.'
+        await logout()
+        initialized.value = true
+        return
+      }
+    }
 
     supabase.auth.onAuthStateChange(async (_event: string, session: { user: unknown } | null) => {
       user.value = (session as any)?.user ?? null
@@ -81,8 +95,35 @@ export const useAuthStore = defineStore('auth', () => {
   async function login(email: string, password: string) {
     loading.value = true
     try {
-      const { error } = await supabase.auth.signInWithPassword({ email, password })
+      const { data, error } = await supabase.auth.signInWithPassword({ email, password })
       if (error) throw error
+
+      // Verificar si el usuario está bloqueado
+      const userId = data.user?.id
+      if (userId) {
+        const { data: prof } = await supabase
+          .from('profiles')
+          .select('is_blocked, block_reason')
+          .eq('id', userId)
+          .maybeSingle()
+
+        if (prof?.is_blocked) {
+          await supabase.auth.signOut()
+          user.value = null
+          profile.value = null
+          currentPlan.value = null
+          throw new Error(
+            prof.block_reason ||
+            'Tu cuenta fue suspendida. Contactá al soporte para más información.'
+          )
+        }
+
+        // Registrar última conexión
+        await supabase
+          .from('profiles')
+          .update({ last_seen_at: new Date().toISOString() })
+          .eq('id', userId)
+      }
     } finally {
       loading.value = false
     }
@@ -96,7 +137,7 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   return {
-    user, profile, currentPlan, initialized, loading,
+    user, profile, currentPlan, initialized, loading, blockedMessage,
     isAuthenticated, isClient, isProfessional, dashboardRoute,
     planLimits, isPremium,
     init, login, logout, fetchProfile, fetchPlan

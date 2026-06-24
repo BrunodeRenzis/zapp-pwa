@@ -14,6 +14,18 @@ const profileRoutes: RouteRecordRaw[] = [
     ]
   },
   {
+    path: '/client/search',
+    component: () => import('@/layouts/ClientLayout.vue'),
+    meta: { requiresAuth: true, role: 'client' },
+    children: [
+      {
+        path: '',
+        name: 'client-search',
+        component: () => import('@/modules/profiles/views/SearchView.vue')
+      }
+    ]
+  },
+  {
     path: '/client/professionals/:id',
     component: () => import('@/layouts/ClientLayout.vue'),
     meta: { requiresAuth: true, role: 'client' },

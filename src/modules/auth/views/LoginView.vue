@@ -1,14 +1,20 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, onMounted } from 'vue'
 import { useAuth } from '@/modules/auth/composables/useAuth'
 import { useAuthStore } from '@/modules/auth/store/auth.store'
 import { useToast } from '@/shared/composables/useToast'
 import AppInput from '@/shared/components/AppInput.vue'
-import AppButton from '@/shared/components/AppButton.vue'
 
 const { login, requestPasswordReset } = useAuth()
 const auth = useAuthStore()
 const toast = useToast()
+
+onMounted(() => {
+  if (auth.blockedMessage) {
+    toast.error(auth.blockedMessage)
+    auth.blockedMessage = null
+  }
+})
 
 const email = ref('')
 const password = ref('')
@@ -30,8 +36,7 @@ async function handlePasswordReset() {
     showResetForm.value = false
     resetEmail.value = ''
   } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : 'Error al enviar email'
-    toast.error(msg)
+    toast.error(err instanceof Error ? err.message : 'Error al enviar email')
   } finally {
     resetLoading.value = false
   }
@@ -39,72 +44,63 @@ async function handlePasswordReset() {
 </script>
 
 <template>
-  <div class="py-4">
+  <div class="pt-2">
     <template v-if="!showResetForm">
-      <h1 class="text-2xl font-bold text-dark mb-1">Bienvenido</h1>
-      <p class="text-sm text-azul-gris mb-8">Ingresá a tu cuenta para continuar</p>
+      <h1 class="text-2xl font-bold text-dark text-center mb-1">¡Bienvenido!</h1>
+      <p class="text-sm text-azul-medio text-center mb-8">Ingresá a tu cuenta para continuar</p>
 
       <form @submit.prevent="submit" class="flex flex-col gap-4">
-        <AppInput
-          v-model="email"
-          label="Email"
-          type="email"
-          placeholder="tu@email.com"
-          icon="✉"
-          required
-        />
-        <AppInput
-          v-model="password"
-          label="Contraseña"
-          type="password"
-          placeholder="••••••••"
-          icon="🔒"
-          required
-        />
+        <AppInput v-model="email" label="Email" type="email" placeholder="tu@email.com" required />
+        <AppInput v-model="password" label="Contraseña" type="password" placeholder="••••••••" required />
 
-        <AppButton type="submit" :loading="auth.loading" full size="lg" class="mt-2">
+        <button
+          type="submit"
+          :disabled="auth.loading"
+          class="mt-2 w-full bg-azul-acero hover:bg-azul-acero-dark disabled:opacity-50 text-white font-semibold py-3.5 rounded-xl transition-colors active:scale-[0.99] flex items-center justify-center gap-2"
+        >
+          <svg v-if="auth.loading" class="animate-spin h-4 w-4" viewBox="0 0 24 24" fill="none">
+            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
+            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+          </svg>
           Ingresar
-        </AppButton>
+        </button>
       </form>
 
-      <button
-        type="button"
-        class="text-sm text-azul-gris hover:text-azul-acero mt-4 block"
-        @click="showResetForm = true"
-      >
-        ¿Olvidaste la contraseña?
-      </button>
-
-      <p class="text-center text-sm text-azul-gris mt-6">
-        ¿No tenés cuenta?
-        <RouterLink to="/auth/register" class="text-azul-acero font-semibold hover:underline ml-1">
-          Registrate
-        </RouterLink>
-      </p>
+      <div class="mt-5 text-sm text-azul-medio text-center space-y-1.5">
+        <p>
+          ¿Todavía no tenés cuenta?
+          <RouterLink to="/auth/register" class="text-terracota font-semibold hover:underline">Registrate</RouterLink>.
+        </p>
+        <p>
+          ¿Olvidaste la contraseña?
+          <button type="button" class="text-terracota font-semibold hover:underline" @click="showResetForm = true">Hacé clic acá</button>.
+        </p>
+      </div>
     </template>
 
     <template v-else>
-      <h1 class="text-2xl font-bold text-dark mb-1">Recuperar contraseña</h1>
-      <p class="text-sm text-azul-gris mb-8">Ingresá tu email para recibir un link de recuperación</p>
+      <h1 class="text-2xl font-bold text-dark text-center mb-1">Recuperar contraseña</h1>
+      <p class="text-sm text-azul-medio text-center mb-8">Ingresá tu email para recibir un link de recuperación</p>
 
       <form @submit.prevent="handlePasswordReset" class="flex flex-col gap-4">
-        <AppInput
-          v-model="resetEmail"
-          label="Email"
-          type="email"
-          placeholder="tu@email.com"
-          icon="✉"
-          required
-        />
+        <AppInput v-model="resetEmail" label="Email" type="email" placeholder="tu@email.com" required />
 
-        <AppButton type="submit" full size="lg" :loading="resetLoading" :disabled="!resetEmail">
+        <button
+          type="submit"
+          :disabled="resetLoading || !resetEmail"
+          class="mt-2 w-full bg-azul-acero hover:bg-azul-acero-dark disabled:opacity-50 text-white font-semibold py-3.5 rounded-xl transition-colors active:scale-[0.99] flex items-center justify-center gap-2"
+        >
+          <svg v-if="resetLoading" class="animate-spin h-4 w-4" viewBox="0 0 24 24" fill="none">
+            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
+            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+          </svg>
           Enviar link de recuperación
-        </AppButton>
+        </button>
       </form>
 
       <button
         type="button"
-        class="text-sm text-azul-gris hover:text-azul-acero mt-4 block"
+        class="text-sm text-terracota font-semibold hover:underline mt-5 block mx-auto"
         @click="showResetForm = false"
       >
         ← Volver al login

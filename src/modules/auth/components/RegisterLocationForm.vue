@@ -41,8 +41,8 @@ async function useGPS() {
 
 <template>
   <div class="flex flex-col gap-4">
-    <h2 class="text-xl font-bold text-dark">Tu ubicación</h2>
-    <p class="text-sm text-azul-gris -mt-2">Usamos tu ubicación para conectarte con profesionales cercanos</p>
+    <h2 class="text-xl font-bold text-dark text-center">Tu ubicación</h2>
+    <p class="text-sm text-azul-medio text-center -mt-2">Usamos tu ubicación para mostrarte clientes cercanos</p>
 
     <AppButton variant="ghost" type="button" :loading="geoLoading" @click="useGPS">
       📍 Usar mi ubicación actual

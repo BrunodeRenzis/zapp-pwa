@@ -70,7 +70,7 @@ async function handleResetPassword() {
 <template>
   <div>
     <h1 class="text-2xl font-bold text-dark mb-2">Recuperar contraseña</h1>
-    <p class="text-sm text-azul-gris mb-6">Ingresá tu nueva contraseña</p>
+    <p class="text-sm text-azul-medio mb-6">Ingresá tu nueva contraseña</p>
 
     <template v-if="error">
       <AppCard class="mb-4 border-l-4 border-red-500">
@@ -96,7 +96,7 @@ async function handleResetPassword() {
         placeholder="••••••••"
         required
       />
-      <AppButton type="submit" full size="lg" :loading="loading" :disabled="!password || !confirmPassword">
+      <AppButton type="submit" variant="secondary" full size="lg" :loading="loading" :disabled="!password || !confirmPassword">
         Actualizar contraseña
       </AppButton>
     </form>
@@ -106,7 +106,7 @@ async function handleResetPassword() {
         <div class="inline-block w-12 h-12 rounded-full bg-amarillo/10 flex items-center justify-center mb-4">
           <span class="text-2xl">⏳</span>
         </div>
-        <p class="text-sm text-azul-gris">Verificando link...</p>
+        <p class="text-sm text-azul-medio">Verificando link...</p>
       </div>
     </div>
   </div>

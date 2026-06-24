@@ -1,0 +1,162 @@
+<script setup lang="ts">
+import { ref } from 'vue'
+
+export interface JobFilters {
+  estado: string
+  urgencias: string[]
+  rubros: string[]
+  maxDistance: number | null
+}
+
+const props = defineProps<{
+  categories: { id: string; name: string }[]
+  showEstado?: boolean
+  initial: JobFilters
+}>()
+
+const emit = defineEmits<{ close: []; apply: [filters: JobFilters] }>()
+
+const estado = ref(props.initial.estado)
+const urgencias = ref<string[]>([...props.initial.urgencias])
+const rubros = ref<string[]>([...props.initial.rubros])
+const maxDistance = ref<number | null>(props.initial.maxDistance)
+
+const estadoOpts = [
+  { value: 'todos', label: 'Todos' },
+  { value: 'pendiente', label: 'Pendientes' },
+  { value: 'aceptado', label: 'Aceptados' },
+  { value: 'en_proceso', label: 'En proceso' },
+  { value: 'finalizado', label: 'Finalizados' },
+  { value: 'cancelado', label: 'Cancelados' }
+]
+const urgenciaOpts = [
+  { value: 'urgente', label: 'Urgente' },
+  { value: 'esta_semana', label: 'Esta semana' },
+  { value: 'flexible', label: 'Flexible' }
+]
+const distOpts: { value: number | null; label: string }[] = [
+  { value: null, label: 'Cualquiera' },
+  { value: 5, label: '5 km' },
+  { value: 10, label: '10 km' },
+  { value: 25, label: '25 km' },
+  { value: 50, label: '50 km' }
+]
+
+function toggleUrgencia(v: string) {
+  urgencias.value = urgencias.value.includes(v) ? urgencias.value.filter(x => x !== v) : [...urgencias.value, v]
+}
+function toggleRubro(v: string) {
+  rubros.value = rubros.value.includes(v) ? rubros.value.filter(x => x !== v) : [...rubros.value, v]
+}
+
+function clear() {
+  estado.value = 'todos'
+  urgencias.value = []
+  rubros.value = []
+  maxDistance.value = null
+}
+
+function apply() {
+  emit('apply', {
+    estado: estado.value,
+    urgencias: [...urgencias.value],
+    rubros: [...rubros.value],
+    maxDistance: maxDistance.value
+  })
+}
+
+const pillBase = 'px-3.5 py-1.5 rounded-full text-sm font-medium border transition-all'
+function sel(active: boolean) {
+  return active ? 'bg-azul-acero border-azul-acero text-white' : 'bg-white border-azul-medio/25 text-azul-medio'
+}
+</script>
+
+<template>
+  <Teleport to="body">
+    <div class="fixed inset-0 z-50 flex items-end justify-center bg-black/40 backdrop-blur-sm" @click.self="emit('close')">
+      <div class="w-full max-w-lg bg-white rounded-t-2xl max-h-[88vh] overflow-y-auto px-5 pt-5 pb-8">
+        <div class="flex items-center justify-between mb-5">
+          <h2 class="text-lg font-bold text-dark">Filtros</h2>
+          <button class="text-terracota" @click="emit('close')">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12" /></svg>
+          </button>
+        </div>
+
+        <!-- Estado (solo Presupuestos) -->
+        <template v-if="showEstado">
+          <p class="text-sm font-semibold text-dark mb-2">Estado del trabajo</p>
+          <div class="flex flex-wrap gap-2 mb-5">
+            <button
+              v-for="o in estadoOpts"
+              :key="o.value"
+              type="button"
+              :class="[pillBase, sel(estado === o.value)]"
+              @click="estado = o.value"
+            >
+              {{ o.label }}
+            </button>
+          </div>
+        </template>
+
+        <!-- Urgencia -->
+        <p class="text-sm font-semibold text-dark mb-2">Urgencia del trabajo</p>
+        <div class="flex flex-wrap gap-2 mb-5">
+          <button
+            v-for="o in urgenciaOpts"
+            :key="o.value"
+            type="button"
+            :class="[pillBase, sel(urgencias.includes(o.value))]"
+            @click="toggleUrgencia(o.value)"
+          >
+            {{ o.label }}
+          </button>
+        </div>
+
+        <!-- Rubro -->
+        <template v-if="categories.length">
+          <p class="text-sm font-semibold text-dark mb-2">Rubro</p>
+          <div class="flex flex-wrap gap-2 mb-5">
+            <button
+              v-for="c in categories"
+              :key="c.id"
+              type="button"
+              :class="[pillBase, sel(rubros.includes(c.id))]"
+              @click="toggleRubro(c.id)"
+            >
+              {{ c.name }}
+            </button>
+          </div>
+        </template>
+
+        <!-- Distancia -->
+        <p class="text-sm font-semibold text-dark mb-2">Distancia</p>
+        <div class="flex flex-wrap gap-2 mb-6">
+          <button
+            v-for="o in distOpts"
+            :key="String(o.value)"
+            type="button"
+            :class="[pillBase, sel(maxDistance === o.value)]"
+            @click="maxDistance = o.value"
+          >
+            {{ o.label }}
+          </button>
+        </div>
+
+        <div class="flex gap-3">
+          <button
+            class="px-5 py-3 rounded-xl border border-azul-medio/25 text-azul-medio font-semibold active:scale-95 transition-transform"
+            @click="clear"
+          >
+            Limpiar
+          </button>
+          <button
+            class="flex-1 bg-azul-acero hover:bg-azul-acero-dark text-white font-semibold py-3 rounded-xl transition-colors active:scale-[0.99]"
+            @click="apply"
+          >
+            Aplicar filtros
+          </button>
+        </div>
+      </div>
+    </div>
+  </Teleport>
+</template>

@@ -5,12 +5,14 @@ import { useJobsStore } from '@/modules/jobs/store/jobs.store'
 import { useAuthStore } from '@/modules/auth/store/auth.store'
 import { useToast } from '@/shared/composables/useToast'
 import { supabase } from '@/lib/supabase'
-import { urgencyLabel, urgencyColor, jobStatusLabel, jobStatusColor, formatCurrency, timeAgo } from '@/shared/utils/formatters'
+import { urgencyLabel, formatCurrency, timeAgo, jobEstadoLabel, jobEstadoBadge, urgencyDotColor, urgencyTextColor } from '@/shared/utils/formatters'
 import AppSpinner from '@/shared/components/AppSpinner.vue'
 import AppButton from '@/shared/components/AppButton.vue'
 import AppCard from '@/shared/components/AppCard.vue'
-import AppBadge from '@/shared/components/AppBadge.vue'
 import ReviewModal from '@/shared/components/ReviewModal.vue'
+import JobStatusStepper from '@/modules/jobs/components/JobStatusStepper.vue'
+import SortQuotesModal from '@/modules/jobs/components/SortQuotesModal.vue'
+import type { QuoteSort } from '@/modules/jobs/components/SortQuotesModal.vue'
 
 const props = defineProps<{ id: string }>()
 const router = useRouter()
@@ -20,9 +22,31 @@ const toast = useToast()
 
 const accepting = ref<string | null>(null)
 const completing = ref(false)
+const paying = ref(false)
 const showReviewModal = ref(false)
 const submittingReview = ref(false)
 const existingReview = ref<{ rating: number; comment: string | null } | null>(null)
+const sortBy = ref<QuoteSort>('relevancia')
+const showSortModal = ref(false)
+
+const isDirect = computed(() => job.value?.is_direct === true)
+
+function haversineKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
+  const R = 6371
+  const dLat = (lat2 - lat1) * Math.PI / 180
+  const dLon = (lon2 - lon1) * Math.PI / 180
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLon / 2) ** 2
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
+}
+function distanceOf(quote: any): number | null {
+  const cLat = auth.profile?.latitude, cLng = auth.profile?.longitude
+  const pLat = quote.professional?.latitude, pLng = quote.professional?.longitude
+  if (cLat == null || cLng == null || pLat == null || pLng == null) return null
+  return haversineKm(cLat, cLng, pLat, pLng)
+}
+function verPerfil(quote: any) {
+  router.push({ path: `/client/professionals/${quote.professional_id}`, query: { fromJob: props.id, q: quote.id } })
+}
 
 onMounted(async () => {
   await jobsStore.fetchJob(props.id)
@@ -31,15 +55,25 @@ onMounted(async () => {
 
 const job = computed(() => jobsStore.currentJob)
 
-const pendingQuotes = computed(() =>
-  [...(job.value?.quotes?.filter(q => q.status === 'pending') ?? [])]
-    .sort((a, b) => {
-      const aBoost = isBoosted(a) ? 1 : 0
-      const bBoost = isBoosted(b) ? 1 : 0
-      if (bBoost !== aBoost) return bBoost - aBoost
-      return ((b.professional as any)?.rating_avg ?? 0) - ((a.professional as any)?.rating_avg ?? 0)
-    })
-)
+const pendingQuotes = computed(() => {
+  const list = [...(job.value?.quotes?.filter(q => q.status === 'pending') ?? [])]
+  if (sortBy.value === 'precio') {
+    return list.sort((a, b) => a.amount - b.amount)
+  }
+  if (sortBy.value === 'distancia') {
+    return list.sort((a, b) => (distanceOf(a) ?? Infinity) - (distanceOf(b) ?? Infinity))
+  }
+  if (sortBy.value === 'rating') {
+    return list.sort((a, b) => ((b.professional as any)?.rating_avg ?? 0) - ((a.professional as any)?.rating_avg ?? 0))
+  }
+  // relevancia: boosted primero, luego rating
+  return list.sort((a, b) => {
+    const aBoost = isBoosted(a) ? 1 : 0
+    const bBoost = isBoosted(b) ? 1 : 0
+    if (bBoost !== aBoost) return bBoost - aBoost
+    return ((b.professional as any)?.rating_avg ?? 0) - ((a.professional as any)?.rating_avg ?? 0)
+  })
+})
 
 const acceptedQuote = computed(() =>
   job.value?.quotes?.find(q => q.id === job.value?.accepted_quote_id)
@@ -49,7 +83,6 @@ function isBoosted(quote: any): boolean {
   const until = quote.professional?.boosted_until
   return !!until && new Date(until) > new Date()
 }
-
 function isRecommended(quote: any): boolean {
   return (quote.professional?.rating_avg ?? 0) >= 4.5 && (quote.professional?.rating_count ?? 0) >= 3
 }
@@ -69,6 +102,21 @@ async function acceptQuote(quoteId: string, professionalId: string) {
   if (!job.value) return
   accepting.value = quoteId
   try {
+    // Solicitud directa: aceptar deja el trabajo "aceptado" a la espera del pago,
+    // todavía SIN habilitar el chat.
+    if (isDirect.value) {
+      const { error } = await supabase
+        .from('jobs')
+        .update({ status: 'accepted', selected_professional_id: professionalId, accepted_quote_id: quoteId })
+        .eq('id', job.value.id)
+      if (error) throw new Error(error.message)
+      await supabase.from('job_quotes').update({ status: 'accepted' }).eq('id', quoteId)
+      toast.success('Presupuesto aceptado. Confirmá el pago para empezar.')
+      await jobsStore.fetchJob(props.id)
+      return
+    }
+
+    // Trabajo público: aceptar arranca el trabajo y abre el chat
     const { error } = await supabase
       .from('jobs')
       .update({ status: 'in_progress', selected_professional_id: professionalId, accepted_quote_id: quoteId })
@@ -94,14 +142,38 @@ async function acceptQuote(quoteId: string, professionalId: string) {
   }
 }
 
+// Pago SIMULADO (sin MercadoPago todavía): aprueba el pago, arranca el trabajo y abre el chat
+async function payAndStart() {
+  if (!job.value || !job.value.selected_professional_id) return
+  paying.value = true
+  try {
+    const { error } = await supabase
+      .from('jobs')
+      .update({ status: 'in_progress' })
+      .eq('id', job.value.id)
+    if (error) throw new Error(error.message)
+
+    const { error: convError } = await supabase.from('conversations').insert({
+      job_id: job.value.id,
+      client_id: auth.user!.id,
+      professional_id: job.value.selected_professional_id
+    })
+    if (convError) console.error('Conv error:', convError)
+
+    toast.success('✅ Pago aprobado (simulado). ¡Ya podés chatear!')
+    await jobsStore.fetchJob(props.id)
+  } catch (err: unknown) {
+    toast.error(err instanceof Error ? err.message : 'Error al procesar el pago')
+  } finally {
+    paying.value = false
+  }
+}
+
 async function completeJob() {
   if (!job.value) return
   completing.value = true
   try {
-    const { error } = await supabase
-      .from('jobs')
-      .update({ status: 'completed' })
-      .eq('id', job.value.id)
+    const { error } = await supabase.from('jobs').update({ status: 'completed' }).eq('id', job.value.id)
     if (error) throw new Error(error.message)
     await jobsStore.fetchJob(props.id)
     showReviewModal.value = true
@@ -136,33 +208,61 @@ async function submitReview(payload: { rating: number; comment: string }) {
 </script>
 
 <template>
-  <div class="px-4 py-6">
-    <button class="flex items-center gap-1 text-azul-medio text-sm mb-5" @click="router.back()">
-      ← Volver
+  <div class="px-4 py-5">
+    <button class="flex items-center gap-1.5 text-azul-medio text-sm font-medium mb-4" @click="router.back()">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6" /></svg>
+      Volver
     </button>
 
     <AppSpinner v-if="jobsStore.loading && !job" class="py-16" />
 
     <template v-else-if="job">
-      <div class="flex items-start justify-between gap-2 mb-4">
-        <h1 class="text-xl font-bold text-dark leading-tight flex-1">{{ job.title }}</h1>
-        <span :class="['text-xs px-2.5 py-1 rounded-full font-semibold shrink-0', jobStatusColor(job.status)]">
-          {{ jobStatusLabel(job.status) }}
-        </span>
-      </div>
+      <!-- Card del trabajo -->
+      <div class="bg-white rounded-2xl border border-azul-medio/10 p-4 shadow-[0_1px_3px_rgba(30,42,53,0.06)] mb-5">
+        <!-- Badges: rubro · urgencia · estado -->
+        <div class="flex items-center gap-2 flex-wrap mb-3">
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-azul-medio/15 text-xs font-medium text-dark">
+            <span class="w-1.5 h-1.5 rounded-full bg-azul-medio" />
+            {{ job.category?.name }}
+          </span>
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-azul-medio/15 text-xs font-medium" :class="urgencyTextColor(job.urgency)">
+            <span class="w-1.5 h-1.5 rounded-full" :class="urgencyDotColor(job.urgency)" />
+            {{ urgencyLabel(job.urgency) }}
+          </span>
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold" :class="jobEstadoBadge(job.status)">
+            <span class="w-1.5 h-1.5 rounded-full bg-white/70" />
+            {{ jobEstadoLabel(job.status) }}
+          </span>
+        </div>
 
-      <AppCard class="mb-4">
-        <div class="flex items-center gap-2 mb-3">
-          <AppBadge color="azul-gris">{{ job.category?.name }}</AppBadge>
-          <span :class="['text-xs px-2 py-0.5 rounded-full', urgencyColor(job.urgency)]">{{ urgencyLabel(job.urgency) }}</span>
-        </div>
-        <p class="text-sm text-dark leading-relaxed mb-3">{{ job.description }}</p>
-        <div class="flex items-center gap-1 text-xs text-azul-medio">
-          <span>📍</span>
-          <span>{{ [job.address, job.city, job.province].filter(Boolean).join(', ') }}</span>
-        </div>
-        <p class="text-xs text-azul-medio/60 mt-2">{{ timeAgo(job.created_at) }}</p>
-      </AppCard>
+        <h1 class="text-lg font-bold text-dark leading-snug mb-1">{{ job.title }}</h1>
+        <p class="text-xs text-azul-medio mb-3">
+          {{ [job.city, job.province].filter(Boolean).join(', ') }} · Hace {{ timeAgo(job.created_at) }} · {{ job.quotes?.length ?? 0 }} presupuestos
+        </p>
+
+        <!-- Stepper -->
+        <JobStatusStepper :status="job.status" class="mb-4" />
+
+        <!-- Detalles -->
+        <h2 class="text-sm font-semibold text-azul-acero mb-1">Detalles del trabajo</h2>
+        <p class="text-sm text-dark leading-relaxed">{{ job.description }}</p>
+
+        <!-- Fotos -->
+        <template v-if="job.photos?.length">
+          <h2 class="text-sm font-semibold text-azul-acero mt-4 mb-2">Fotos del trabajo</h2>
+          <div class="flex gap-2 overflow-x-auto scrollbar-hide">
+            <a
+              v-for="(url, i) in job.photos"
+              :key="i"
+              :href="url"
+              target="_blank"
+              class="block w-28 h-28 rounded-xl overflow-hidden border border-azul-medio/15 shrink-0"
+            >
+              <img :src="url" class="w-full h-full object-cover" alt="" />
+            </a>
+          </div>
+        </template>
+      </div>
 
       <!-- En progreso -->
       <template v-if="job.status === 'in_progress'">
@@ -173,12 +273,7 @@ async function submitReview(payload: { rating: number; comment: string }) {
           <AppButton variant="secondary" full class="mb-2" @click="router.push('/client/chat')">
             💬 Ir al chat con el profesional
           </AppButton>
-          <AppButton
-            variant="ghost"
-            full
-            :loading="completing"
-            @click="completeJob"
-          >
+          <AppButton variant="ghost" full :loading="completing" @click="completeJob">
             ✅ Marcar como completado
           </AppButton>
         </AppCard>
@@ -188,97 +283,134 @@ async function submitReview(payload: { rating: number; comment: string }) {
       <template v-if="job.status === 'completed'">
         <AppCard class="mb-4 border-l-4 border-green-400">
           <p class="font-semibold text-green-700 mb-2">✅ Trabajo completado</p>
-
-          <!-- Ya calificado -->
           <div v-if="existingReview" class="mt-2 p-3 bg-crema rounded-lg">
             <p class="text-xs text-azul-medio mb-1">Tu calificación</p>
             <div class="flex gap-0.5">
-              <span
-                v-for="n in 5"
-                :key="n"
-                :class="n <= existingReview.rating ? 'text-amarillo' : 'text-azul-medio/20'"
-                class="text-lg"
-              >★</span>
+              <span v-for="n in 5" :key="n" :class="n <= existingReview.rating ? 'text-amarillo' : 'text-azul-medio/20'" class="text-lg">★</span>
             </div>
-            <p v-if="existingReview.comment" class="text-xs text-azul-medio mt-1 italic">
-              "{{ existingReview.comment }}"
-            </p>
+            <p v-if="existingReview.comment" class="text-xs text-azul-medio mt-1 italic">"{{ existingReview.comment }}"</p>
           </div>
-
-          <!-- Pendiente de calificar -->
-          <AppButton v-else full @click="showReviewModal = true">
-            ⭐ Calificar al profesional
-          </AppButton>
+          <AppButton v-else full @click="showReviewModal = true">⭐ Calificar al profesional</AppButton>
         </AppCard>
       </template>
 
-      <!-- Presupuestos pendientes -->
-      <template v-if="job.status !== 'in_progress' && job.status !== 'completed' && job.status !== 'cancelled'">
-        <h2 class="text-base font-semibold text-dark mb-3">
-          Presupuestos recibidos
-          <span class="text-azul-medio font-normal text-sm ml-1">({{ pendingQuotes.length }})</span>
-        </h2>
+      <!-- Aceptado (solicitud directa): pendiente de pago -->
+      <template v-if="job.status === 'accepted'">
+        <AppCard class="mb-4">
+          <p class="font-semibold text-dark mb-1">Presupuesto aceptado</p>
+          <p class="text-3xl font-bold text-azul-acero mb-1">{{ formatCurrency(acceptedQuote?.amount ?? 0) }}</p>
+          <p class="text-xs text-azul-medio mb-4">
+            Confirmá el pago para coordinar con
+            <span class="font-medium text-dark">{{ acceptedQuote?.professional?.full_name }}</span>
+            y habilitar el chat.
+          </p>
+          <button
+            class="w-full bg-azul-acero hover:bg-azul-acero-dark disabled:opacity-50 text-white font-semibold py-3.5 rounded-xl transition-colors active:scale-[0.99] flex items-center justify-center gap-2"
+            :disabled="paying"
+            @click="payAndStart"
+          >
+            <svg v-if="paying" class="animate-spin h-4 w-4" viewBox="0 0 24 24" fill="none">
+              <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
+              <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+            </svg>
+            💳 Pagar presupuesto (simulado)
+          </button>
+          <p class="text-[10px] text-azul-medio/60 mt-2 text-center">
+            El pago real con MercadoPago se integrará próximamente.
+          </p>
+        </AppCard>
+      </template>
 
-        <div v-if="!pendingQuotes.length" class="text-center py-8 text-azul-medio text-sm">
-          Todavía no recibiste presupuestos. Los profesionales te contactarán pronto.
+      <!-- Presupuestos -->
+      <template v-if="job.status === 'open' || job.status === 'quoted'">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-base font-bold text-dark">
+            {{ isDirect ? 'Respuesta del profesional' : 'Presupuestos' }}
+          </h2>
+          <button
+            v-if="!isDirect && pendingQuotes.length > 1"
+            class="inline-flex items-center gap-1.5 bg-azul-acero text-white text-xs font-semibold px-3 py-1.5 rounded-full active:scale-95 transition-transform"
+            @click="showSortModal = true"
+          >
+            Ordenar por
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v16M7 4l-3 3M7 4l3 3M17 20V4M17 20l-3-3M17 20l3-3" /></svg>
+          </button>
         </div>
 
-        <div v-else class="flex flex-col gap-3 mb-4">
-          <AppCard v-for="quote in pendingQuotes" :key="quote.id">
-            <!-- Badges de posicionamiento -->
-            <div v-if="isBoosted(quote) || isRecommended(quote)" class="flex gap-2 mb-2">
-              <span v-if="isBoosted(quote)" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amarillo/15 text-amarillo-dark">
-                ⚡ Destacado
-              </span>
-              <span v-if="isRecommended(quote)" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-green-100 text-green-700">
-                ✓ Recomendado
-              </span>
+        <div v-if="!pendingQuotes.length" class="text-center py-10 text-azul-medio text-sm bg-crema/60 rounded-xl">
+          {{ isDirect
+            ? 'Esperando que el profesional responda tu solicitud.'
+            : 'Todavía no recibiste presupuestos. Los profesionales te contactarán pronto.' }}
+        </div>
+
+        <div v-else class="flex flex-col gap-3">
+          <div
+            v-for="quote in pendingQuotes"
+            :key="quote.id"
+            class="bg-white rounded-2xl border border-azul-medio/10 p-4 shadow-[0_1px_3px_rgba(30,42,53,0.06)]"
+          >
+            <!-- Badges -->
+            <div v-if="isBoosted(quote) || isRecommended(quote)" class="flex gap-2 mb-3">
+              <span v-if="isBoosted(quote)" class="text-[10px] font-bold px-2.5 py-1 rounded-full bg-amarillo/15 text-amarillo-dark">⚡ Destacado</span>
+              <span v-if="isRecommended(quote)" class="text-[10px] font-bold px-2.5 py-1 rounded-full bg-green-100 text-green-700">✓ Recomendado</span>
             </div>
 
-            <div class="flex items-start gap-3">
-              <button
-                type="button"
-                class="w-10 h-10 rounded-full bg-terracota/15 flex items-center justify-center font-bold text-terracota shrink-0 active:scale-95 transition-transform"
-                @click="router.push(`/client/professionals/${quote.professional_id}`)"
-              >
-                {{ quote.professional?.full_name?.charAt(0) }}
-              </button>
-              <div class="flex-1 min-w-0">
-                <button
-                  type="button"
-                  class="font-semibold text-dark text-sm hover:text-azul-acero transition-colors text-left"
-                  @click="router.push(`/client/professionals/${quote.professional_id}`)"
-                >
-                  {{ quote.professional?.full_name }}
-                </button>
-                <p class="text-xs text-azul-medio">{{ quote.professional?.professional_title }}</p>
-                <div class="flex items-center gap-1 text-xs mt-0.5">
-                  <span class="text-amarillo">⭐</span>
-                  <span class="text-azul-medio">
-                    {{ Number(quote.professional?.rating_avg ?? 0).toFixed(1) }}
+            <!-- Cabecera: profesional + precio -->
+            <div class="flex items-start justify-between gap-3">
+              <div class="flex items-center gap-3 flex-1 min-w-0">
+                <div class="w-11 h-11 rounded-full bg-terracota/15 flex items-center justify-center font-bold text-terracota shrink-0">
+                  {{ quote.professional?.full_name?.charAt(0) }}
+                </div>
+                <div class="min-w-0">
+                  <p class="font-bold text-dark text-sm leading-tight truncate">{{ quote.professional?.full_name }}</p>
+                  <div class="flex items-center gap-1.5 text-xs text-azul-medio mt-0.5 flex-wrap">
+                    <span class="text-amarillo">★</span>
+                    <span class="font-medium text-dark">{{ Number(quote.professional?.rating_avg ?? 0).toFixed(1) }}</span>
                     <span class="text-azul-medio/60">({{ (quote.professional as any)?.rating_count ?? 0 }})</span>
-                  </span>
+                    <template v-if="distanceOf(quote) != null">
+                      <span class="text-azul-medio/40">·</span>
+                      <span>a {{ distanceOf(quote)! < 1 ? '<1' : distanceOf(quote)!.toFixed(1) }} km</span>
+                    </template>
+                    <template v-if="quote.estimated_start_date">
+                      <span class="text-azul-medio/40">·</span>
+                      <span>Llega {{ quote.estimated_start_date }}</span>
+                    </template>
+                  </div>
                 </div>
               </div>
-              <p class="text-lg font-bold text-azul-acero">{{ formatCurrency(quote.amount) }}</p>
+              <p class="text-lg font-bold text-azul-acero shrink-0">{{ formatCurrency(quote.amount) }}</p>
             </div>
 
-            <div v-if="quote.message" class="mt-3 text-sm text-azul-medio bg-crema rounded-lg p-3">
-              {{ quote.message }}
+            <!-- Mensaje -->
+            <p v-if="quote.message" class="text-sm text-azul-medio leading-relaxed mt-3">
+              "{{ quote.message }}"
+            </p>
+
+            <!-- Acciones -->
+            <div class="flex gap-2.5 mt-4">
+              <!-- Público: ver perfil (lleva el presupuesto activo) -->
+              <button
+                v-if="!isDirect"
+                class="flex-1 py-2.5 rounded-xl bg-azul-acero hover:bg-azul-acero-dark text-white text-sm font-semibold active:scale-[0.99] transition-all"
+                @click="verPerfil(quote)"
+              >
+                Ver perfil
+              </button>
+              <!-- Directo: aceptar -->
+              <button
+                v-else
+                class="flex-1 py-2.5 rounded-xl bg-azul-acero hover:bg-azul-acero-dark text-white text-sm font-semibold active:scale-[0.99] transition-all disabled:opacity-50 flex items-center justify-center gap-2"
+                :disabled="accepting === quote.id"
+                @click="acceptQuote(quote.id, quote.professional_id)"
+              >
+                <svg v-if="accepting === quote.id" class="animate-spin h-4 w-4" viewBox="0 0 24 24" fill="none">
+                  <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
+                  <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                </svg>
+                Aceptar
+              </button>
             </div>
-            <div class="flex items-center gap-3 mt-3 text-xs text-azul-medio">
-              <span v-if="quote.estimated_start_date">🗓 {{ quote.estimated_start_date }}</span>
-              <span v-if="quote.estimated_duration">⏱ {{ quote.estimated_duration }}</span>
-            </div>
-            <AppButton
-              class="mt-3"
-              full
-              :loading="accepting === quote.id"
-              @click="acceptQuote(quote.id, quote.professional_id)"
-            >
-              Aceptar presupuesto
-            </AppButton>
-          </AppCard>
+          </div>
         </div>
       </template>
     </template>
@@ -290,6 +422,14 @@ async function submitReview(payload: { rating: number; comment: string }) {
       :loading="submittingReview"
       @submit="submitReview"
       @skip="showReviewModal = false"
+    />
+
+    <!-- Modal ordenar por -->
+    <SortQuotesModal
+      v-if="showSortModal"
+      :initial="sortBy"
+      @close="showSortModal = false"
+      @apply="(s) => { sortBy = s; showSortModal = false }"
     />
   </div>
 </template>

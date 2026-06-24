@@ -1,0 +1,58 @@
+<script setup lang="ts">
+import { ref } from 'vue'
+
+export type QuoteSort = 'relevancia' | 'precio' | 'distancia' | 'rating'
+
+const props = defineProps<{ initial: QuoteSort }>()
+const emit = defineEmits<{ close: []; apply: [sort: QuoteSort] }>()
+
+const sort = ref<QuoteSort>(props.initial)
+
+const opts: { value: QuoteSort; label: string; hint: string }[] = [
+  { value: 'relevancia', label: 'Relevancia', hint: 'Destacados y mejor puntuados primero' },
+  { value: 'precio', label: 'Menor precio', hint: 'Del más barato al más caro' },
+  { value: 'distancia', label: 'Más cercanos', hint: 'Por distancia a tu ubicación' },
+  { value: 'rating', label: 'Mejor puntuados', hint: 'Por calificación del profesional' }
+]
+</script>
+
+<template>
+  <Teleport to="body">
+    <div class="fixed inset-0 z-50 flex items-end justify-center bg-black/40 backdrop-blur-sm" @click.self="emit('close')">
+      <div class="w-full max-w-lg bg-white rounded-t-2xl px-5 pt-5 pb-8">
+        <div class="flex items-center justify-between mb-4">
+          <h2 class="text-lg font-bold text-dark">Ordenar por</h2>
+          <button class="text-terracota" @click="emit('close')">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12" /></svg>
+          </button>
+        </div>
+
+        <div class="flex flex-col gap-2 mb-5">
+          <button
+            v-for="o in opts"
+            :key="o.value"
+            type="button"
+            class="flex items-center justify-between px-3.5 py-3 rounded-xl border text-left transition-colors"
+            :class="sort === o.value ? 'border-azul-acero bg-azul-acero/5' : 'border-azul-medio/20'"
+            @click="sort = o.value"
+          >
+            <div>
+              <p class="text-sm font-semibold text-dark">{{ o.label }}</p>
+              <p class="text-xs text-azul-medio">{{ o.hint }}</p>
+            </div>
+            <span class="w-4 h-4 rounded-full border-2 shrink-0 flex items-center justify-center" :class="sort === o.value ? 'border-azul-acero' : 'border-azul-medio/30'">
+              <span v-if="sort === o.value" class="w-2 h-2 rounded-full bg-azul-acero" />
+            </span>
+          </button>
+        </div>
+
+        <button
+          class="w-full bg-azul-acero hover:bg-azul-acero-dark text-white font-semibold py-3 rounded-xl transition-colors active:scale-[0.99]"
+          @click="emit('apply', sort)"
+        >
+          Aplicar
+        </button>
+      </div>
+    </div>
+  </Teleport>
+</template>
