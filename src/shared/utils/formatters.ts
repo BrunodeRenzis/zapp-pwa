@@ -9,6 +9,10 @@ export function formatDate(date: string, pattern = 'dd/MM/yyyy'): string {
   return format(new Date(date), pattern, { locale: es })
 }
 
+export function formatHour(date: string): string {
+  return format(new Date(date), "HH:mm'hs'", { locale: es })
+}
+
 export function formatCurrency(amount: number): string {
   return new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 0 }).format(amount)
 }

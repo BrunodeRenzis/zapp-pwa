@@ -28,6 +28,10 @@ const submittingReview = ref(false)
 const existingReview = ref<{ rating: number; comment: string | null } | null>(null)
 const sortBy = ref<QuoteSort>('relevancia')
 const showSortModal = ref(false)
+const expandedQuote = ref<string | null>(null)
+function toggleQuote(id: string) {
+  expandedQuote.value = expandedQuote.value === id ? null : id
+}
 
 const isDirect = computed(() => job.value?.is_direct === true)
 
@@ -381,13 +385,8 @@ async function submitReview(payload: { rating: number; comment: string }) {
               <p class="text-lg font-bold text-azul-acero shrink-0">{{ formatCurrency(quote.amount) }}</p>
             </div>
 
-            <!-- Mensaje -->
-            <p v-if="quote.message" class="text-sm text-azul-medio leading-relaxed mt-3">
-              "{{ quote.message }}"
-            </p>
-
-            <!-- Acciones -->
-            <div class="flex gap-2.5 mt-4">
+            <!-- Footer: acción + chevron -->
+            <div class="flex items-center justify-between gap-2 mt-4">
               <!-- Público: ver perfil (lleva el presupuesto activo) -->
               <button
                 v-if="!isDirect"
@@ -409,6 +408,22 @@ async function submitReview(payload: { rating: number; comment: string }) {
                 </svg>
                 Aceptar
               </button>
+
+              <!-- Chevron: despliega el mensaje del profesional -->
+              <button
+                v-if="quote.message"
+                class="text-azul-medio/50 active:scale-90 transition-transform p-1 shrink-0"
+                @click="toggleQuote(quote.id)"
+              >
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" :class="expandedQuote === quote.id ? 'rotate-180' : ''">
+                  <path d="M6 9l6 6 6-6" />
+                </svg>
+              </button>
+            </div>
+
+            <!-- Expandido: mensaje del profesional -->
+            <div v-if="quote.message && expandedQuote === quote.id" class="mt-3 pt-3 border-t border-azul-medio/10">
+              <p class="text-sm text-azul-medio leading-relaxed">"{{ quote.message }}"</p>
             </div>
           </div>
         </div>

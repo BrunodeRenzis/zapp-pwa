@@ -125,61 +125,54 @@ function onReportSent() {
           {{ [job.city, job.province].filter(Boolean).join(', ') }} · Hace {{ timeAgo(job.created_at) }}
         </p>
 
-        <!-- Stepper -->
-        <JobStatusStepper :status="job.status" class="mb-3" />
-
-        <!-- Acciones base -->
-        <div class="flex items-center gap-2">
-          <button
-            class="px-4 py-2 rounded-xl border border-azul-acero text-azul-acero text-sm font-semibold active:scale-95 transition-transform hover:bg-azul-acero/5"
-            @click="router.push(`/client/jobs/${job.id}`)"
-          >
-            Ver estado
-          </button>
-
-          <!-- Finalizado: puntuar -->
-          <button
-            v-if="job.status === 'completed'"
-            class="px-4 py-2 rounded-xl bg-green-600 hover:bg-green-700 text-white text-sm font-semibold active:scale-95 transition-all"
-            @click="router.push(`/client/jobs/${job.id}`)"
-          >
-            Puntuar al profesional
-          </button>
-
-          <button
-            v-if="job.status === 'in_progress' || job.status === 'accepted'"
-            class="ml-auto text-azul-medio/50 active:scale-90 transition-transform"
-            @click="toggle(job.id)"
-          >
+        <!-- Footer: Ver estado + chat/puntuar + chevron -->
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 flex-wrap">
+            <button
+              class="px-4 py-2 rounded-xl border border-azul-acero text-azul-acero text-sm font-semibold active:scale-95 transition-transform hover:bg-azul-acero/5"
+              @click="router.push(`/client/jobs/${job.id}`)"
+            >
+              Ver estado
+            </button>
+            <button
+              v-if="job.status === 'in_progress' || job.status === 'accepted'"
+              class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-dark/40 text-dark text-sm font-semibold active:scale-95 transition-transform"
+              @click="router.push('/client/chat')"
+            >
+              💬 Ir al chat
+            </button>
+            <button
+              v-if="job.status === 'completed'"
+              class="px-4 py-2 rounded-xl bg-green-600 hover:bg-green-700 text-white text-sm font-semibold active:scale-95 transition-all"
+              @click="router.push(`/client/jobs/${job.id}`)"
+            >
+              Puntuar al profesional
+            </button>
+          </div>
+          <button class="text-azul-medio/50 active:scale-90 transition-transform p-1" @click="toggle(job.id)">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" :class="expandedId === job.id ? 'rotate-180' : ''">
               <path d="M6 9l6 6 6-6" />
             </svg>
           </button>
         </div>
 
-        <!-- Acciones expandidas (en proceso) -->
-        <div
-          v-if="(job.status === 'in_progress' || job.status === 'accepted') && expandedId === job.id"
-          class="mt-3 pt-3 border-t border-azul-medio/10 flex flex-wrap gap-2"
-        >
-          <button
-            class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-dark/40 text-dark text-sm font-semibold active:scale-95 transition-transform"
-            @click="router.push('/client/chat')"
-          >
-            💬 Ir al chat
-          </button>
-          <button
-            class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-terracota text-terracota text-sm font-semibold active:scale-95 transition-transform"
-            @click="denunciar(job)"
-          >
-            🚩 Denunciar
-          </button>
-          <button
-            class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-terracota text-terracota text-sm font-semibold active:scale-95 transition-transform"
-            @click="openCancel(job)"
-          >
-            ✕ Cancelar trabajo
-          </button>
+        <!-- Expandido: stepper + acciones -->
+        <div v-if="expandedId === job.id" class="mt-3 pt-3 border-t border-azul-medio/10">
+          <JobStatusStepper :status="job.status" :class="(job.status === 'in_progress' || job.status === 'accepted') ? 'mb-3' : ''" />
+          <div v-if="job.status === 'in_progress' || job.status === 'accepted'" class="flex flex-wrap gap-2">
+            <button
+              class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-terracota text-terracota text-sm font-semibold active:scale-95 transition-transform"
+              @click="denunciar(job)"
+            >
+              🚩 Denunciar
+            </button>
+            <button
+              class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-terracota text-terracota text-sm font-semibold active:scale-95 transition-transform"
+              @click="openCancel(job)"
+            >
+              ✕ Cancelar trabajo
+            </button>
+          </div>
         </div>
       </div>
     </div>

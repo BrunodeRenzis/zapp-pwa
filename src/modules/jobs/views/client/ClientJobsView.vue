@@ -6,6 +6,7 @@ import { useAuthStore } from '@/modules/auth/store/auth.store'
 import { urgencyLabel, timeAgo, jobEstadoLabel, jobEstadoBadge, urgencyDotColor, urgencyTextColor } from '@/shared/utils/formatters'
 import { usePremiumGate } from '@/shared/composables/usePremiumGate'
 import AppSpinner from '@/shared/components/AppSpinner.vue'
+import JobStatusStepper from '@/modules/jobs/components/JobStatusStepper.vue'
 
 const router = useRouter()
 const jobs = useJobsStore()
@@ -56,6 +57,11 @@ const visibleJobs = computed(() => jobs.jobs.filter(j => matchesFiltro(j.status)
 
 function pendingCount(job: any): number {
   return (job.quotes ?? []).filter((q: any) => q.status === 'pending').length
+}
+
+const expandedId = ref<string | null>(null)
+function toggle(id: string) {
+  expandedId.value = expandedId.value === id ? null : id
 }
 
 function selectFiltro(f: Filtro) {
@@ -149,12 +155,24 @@ function selectFiltro(f: Filtro) {
             {{ [job.city, job.province].filter(Boolean).join(', ') }} · Hace {{ timeAgo(job.created_at) }} · {{ pendingCount(job) }} presupuestos
           </p>
 
-          <button
-            class="px-4 py-2 rounded-xl border border-azul-acero text-azul-acero text-sm font-semibold active:scale-95 transition-transform hover:bg-azul-acero/5"
-            @click="router.push(`/client/jobs/${job.id}`)"
-          >
-            Ver estado
-          </button>
+          <div class="flex items-center justify-between">
+            <button
+              class="px-4 py-2 rounded-xl border border-azul-acero text-azul-acero text-sm font-semibold active:scale-95 transition-transform hover:bg-azul-acero/5"
+              @click="router.push(`/client/jobs/${job.id}`)"
+            >
+              Ver estado
+            </button>
+            <button class="text-azul-medio/50 active:scale-90 transition-transform p-1" @click="toggle(job.id)">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" :class="expandedId === job.id ? 'rotate-180' : ''">
+                <path d="M6 9l6 6 6-6" />
+              </svg>
+            </button>
+          </div>
+
+          <!-- Expandido -->
+          <div v-if="expandedId === job.id" class="mt-3 pt-3 border-t border-azul-medio/10">
+            <JobStatusStepper :status="job.status" />
+          </div>
         </div>
       </div>
     </div>

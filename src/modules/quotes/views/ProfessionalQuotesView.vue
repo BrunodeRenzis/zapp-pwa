@@ -4,17 +4,15 @@ import { useRouter } from 'vue-router'
 import { supabase } from '@/lib/supabase'
 import { useAuthStore } from '@/modules/auth/store/auth.store'
 import { formatCurrency, timeAgo } from '@/shared/utils/formatters'
-import type { Job } from '@/types/database'
 import AppSpinner from '@/shared/components/AppSpinner.vue'
 import JobStatusStepper from '@/modules/jobs/components/JobStatusStepper.vue'
-import CancelJobModal from '@/modules/jobs/components/CancelJobModal.vue'
-import ReportJobModal from '@/modules/jobs/components/ReportJobModal.vue'
 import JobFilterModal from '@/modules/jobs/components/JobFilterModal.vue'
 import type { JobFilters } from '@/modules/jobs/components/JobFilterModal.vue'
 
 const router = useRouter()
 const auth = useAuthStore()
 const quotes = ref<any[]>([])
+const ratedJobs = ref<Set<string>>(new Set())
 const loading = ref(true)
 
 type Filtro = 'todos' | 'pendiente' | 'aceptado' | 'en_proceso' | 'finalizado' | 'cancelado'
@@ -77,6 +75,14 @@ onMounted(async () => {
   quotes.value = [...byJob.values()].sort(
     (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
   )
+
+  // Trabajos donde ya califiqué al cliente
+  const { data: myReviews } = await supabase
+    .from('reviews')
+    .select('job_id')
+    .eq('reviewer_id', me)
+  ratedJobs.value = new Set((myReviews ?? []).map((r: any) => r.job_id))
+
   loading.value = false
 })
 
@@ -126,24 +132,6 @@ function toggle(id: string) {
 // ¿El trabajo está activo (aceptado / en proceso) y es de este profesional?
 function isActiveWork(q: any): boolean {
   return q.status === 'accepted' && ['accepted', 'in_progress'].includes(q.job?.status)
-}
-
-const cancelTarget = ref<Job | null>(null)
-function openCancel(q: any) {
-  cancelTarget.value = q.job as Job
-}
-function onCancelled() {
-  cancelTarget.value = null
-  router.replace('/professional/jobs-cancelled')
-}
-
-const reportTarget = ref<Job | null>(null)
-function openReport(q: any) {
-  reportTarget.value = q.job as Job
-}
-function onReported() {
-  reportTarget.value = null
-  router.replace('/professional/report-sent')
 }
 </script>
 
@@ -207,13 +195,22 @@ function onReported() {
             {{ [(quote as any).job?.city, (quote as any).job?.province].filter(Boolean).join(', ') }} · Hace {{ timeAgo(quote.created_at) }}
           </p>
 
-          <div class="flex items-center justify-between">
-            <button
-              class="px-4 py-2 rounded-xl border border-azul-acero text-azul-acero text-sm font-semibold active:scale-95 transition-transform hover:bg-azul-acero/5"
-              @click="router.push(`/professional/jobs/${quote.job_id}`)"
-            >
-              Ver detalles
-            </button>
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <button
+                class="px-4 py-2 rounded-xl border border-azul-acero text-azul-acero text-sm font-semibold active:scale-95 transition-transform hover:bg-azul-acero/5"
+                @click="router.push(`/professional/jobs/${quote.job_id}`)"
+              >
+                Ver detalles
+              </button>
+              <button
+                v-if="isActiveWork(quote)"
+                class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-dark/40 text-dark text-sm font-semibold active:scale-95 transition-transform"
+                @click="router.push('/professional/chat')"
+              >
+                💬 Ir al chat
+              </button>
+            </div>
             <button class="text-azul-medio/50 active:scale-90 transition-transform p-1" @click="toggle(quote.id)">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" :class="expandedId === quote.id ? 'rotate-180' : ''">
                 <path d="M6 9l6 6 6-6" />
@@ -225,43 +222,28 @@ function onReported() {
           <div v-if="expandedId === quote.id" class="mt-3 pt-3 border-t border-azul-medio/10">
             <JobStatusStepper :status="(quote as any).job?.status" class="mb-3" />
 
-            <div v-if="isActiveWork(quote)" class="flex flex-wrap gap-2">
+            <!-- Finalizado: calificar / ya calificado -->
+            <template v-if="(quote as any).job?.status === 'completed'">
+              <template v-if="ratedJobs.has(quote.job_id)">
+                <p class="text-xs text-azul-medio mb-2">Ya calificaste a este cliente</p>
+                <button
+                  class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-azul-acero/40 text-white text-sm font-semibold cursor-default"
+                  disabled
+                >
+                  ⭐ Calificar al cliente
+                </button>
+              </template>
               <button
-                class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-dark/40 text-dark text-sm font-semibold active:scale-95 transition-transform"
-                @click="router.push('/professional/chat')"
-              >
-                💬 Ir al chat
-              </button>
-              <button
-                class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-terracota text-terracota text-sm font-semibold active:scale-95 transition-transform"
-                @click="openReport(quote)"
-              >
-                🚩 Denunciar
-              </button>
-              <button
-                class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-terracota text-terracota text-sm font-semibold active:scale-95 transition-transform"
-                @click="openCancel(quote)"
-              >
-                ✕ Cancelar trabajo
-              </button>
-              <button
-                class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amarillo hover:bg-amarillo-dark text-dark text-sm font-semibold active:scale-95 transition-all"
-                @click="router.push(`/professional/jobs/${quote.job_id}/finish`)"
-              >
-                ✓ Finalizar trabajo
-              </button>
-            </div>
-
-            <div v-else-if="(quote as any).job?.status === 'completed'">
-              <button
+                v-else
                 class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-azul-acero hover:bg-azul-acero-dark text-white text-sm font-semibold active:scale-95 transition-all"
                 @click="router.push(`/professional/jobs/${quote.job_id}/rate-client`)"
               >
                 ⭐ Calificar al cliente
               </button>
-            </div>
+            </template>
 
             <p v-else-if="(quote as any).job?.status === 'cancelled'" class="text-xs text-red-500">Este trabajo fue cancelado.</p>
+            <p v-else-if="isActiveWork(quote)" class="text-xs text-azul-medio/60">Coordiná con el cliente desde el chat.</p>
             <p v-else-if="quote.message" class="text-sm text-azul-medio">{{ quote.message }}</p>
             <p v-else class="text-xs text-azul-medio/60">Presupuesto pendiente de respuesta del cliente.</p>
           </div>
@@ -270,19 +252,6 @@ function onReported() {
     </template>
 
     <!-- Modales -->
-    <CancelJobModal
-      v-if="cancelTarget"
-      :job="cancelTarget"
-      @close="cancelTarget = null"
-      @cancelled="onCancelled"
-    />
-    <ReportJobModal
-      v-if="reportTarget"
-      :job="reportTarget"
-      target="client"
-      @close="reportTarget = null"
-      @sent="onReported"
-    />
     <JobFilterModal
       v-if="showFilters"
       :categories="rubroOptions"

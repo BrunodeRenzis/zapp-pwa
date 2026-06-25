@@ -123,27 +123,30 @@ function onReported() {
       </button>
 
       <!-- Acciones de trabajo en proceso -->
-      <div v-if="isActiveWork" class="flex gap-3 mt-4">
+      <template v-if="isActiveWork">
+        <!-- Finalizar arriba -->
         <button
-          class="flex-1 bg-terracota hover:bg-terracota-dark text-white font-semibold py-3.5 rounded-xl transition-colors active:scale-[0.99]"
-          @click="showCancelModal = true"
-        >
-          Cancelar trabajo
-        </button>
-        <button
-          class="flex-1 bg-amarillo hover:bg-amarillo-dark text-dark font-semibold py-3.5 rounded-xl transition-colors active:scale-[0.99]"
+          class="w-full bg-amarillo hover:bg-amarillo-dark text-dark font-semibold py-3.5 rounded-xl transition-colors active:scale-[0.99] mt-4"
           @click="router.push(`/professional/jobs/${job.id}/finish`)"
         >
           Finalizar trabajo
         </button>
-      </div>
-      <button
-        v-if="isActiveWork"
-        class="w-full border border-terracota text-terracota font-semibold py-3 rounded-xl transition-colors active:scale-[0.99] hover:bg-terracota/5 mt-3 inline-flex items-center justify-center gap-1.5"
-        @click="showReportModal = true"
-      >
-        🚩 Denunciar al cliente
-      </button>
+        <!-- Denunciar + Cancelar abajo -->
+        <div class="flex gap-3 mt-3">
+          <button
+            class="flex-1 inline-flex items-center justify-center gap-1.5 border border-terracota text-terracota text-sm font-semibold py-3 rounded-xl transition-colors active:scale-[0.99] hover:bg-terracota/5"
+            @click="showReportModal = true"
+          >
+            🚩 Denunciar al cliente
+          </button>
+          <button
+            class="flex-1 inline-flex items-center justify-center gap-1.5 border border-terracota text-terracota text-sm font-semibold py-3 rounded-xl transition-colors active:scale-[0.99] hover:bg-terracota/5"
+            @click="showCancelModal = true"
+          >
+            ✕ Cancelar trabajo
+          </button>
+        </div>
+      </template>
 
       <!-- Completado: ir al chat / calificar -->
       <div v-if="job.status === 'completed' && isSelectedPro" class="mt-4">

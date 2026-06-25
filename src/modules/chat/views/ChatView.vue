@@ -1,14 +1,17 @@
 <script setup lang="ts">
 import { ref, onMounted, watch, computed } from 'vue'
+import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/modules/auth/store/auth.store'
 import { useToast } from '@/shared/composables/useToast'
 import { useChat } from '@/modules/chat/composables/useChat'
+import { supabase } from '@/lib/supabase'
 import type { Conversation } from '@/types/database'
 import ConversationList from '@/modules/chat/components/ConversationList.vue'
 import ChatWindow from '@/modules/chat/components/ChatWindow.vue'
 import AppSpinner from '@/shared/components/AppSpinner.vue'
 
 const props = defineProps<{ conversationId?: string }>()
+const router = useRouter()
 const auth = useAuthStore()
 const toast = useToast()
 
@@ -17,6 +20,7 @@ const { conversations, messages, loadingConvs, loadingMsgs, fetchConversations, 
 
 const selectedConv = ref<Conversation | null>(null)
 const mobileShowChat = ref(false)
+const agreedAmount = ref<number | null>(null)
 
 onMounted(async () => {
   await fetchConversations()
@@ -38,6 +42,28 @@ function openConversation(conv: Conversation) {
   mobileShowChat.value = true
   fetchMessages(conv.id)
   subscribeToMessages(conv.id)
+  fetchAgreedAmount(conv)
+}
+
+async function fetchAgreedAmount(conv: Conversation) {
+  agreedAmount.value = null
+  const jobId = (conv as any).job?.id
+  if (!jobId) return
+  const { data } = await supabase
+    .from('job_quotes')
+    .select('amount')
+    .eq('job_id', jobId)
+    .eq('professional_id', conv.professional_id)
+    .eq('status', 'accepted')
+    .maybeSingle()
+  agreedAmount.value = (data as any)?.amount ?? null
+}
+
+function goToJob() {
+  const jobId = (selectedConv.value as any)?.job?.id
+  if (!jobId) return
+  const isClient = selectedConv.value?.client_id === userId.value
+  router.push(`${isClient ? '/client' : '/professional'}/jobs/${jobId}`)
 }
 
 async function handleSend(body: string) {
@@ -89,19 +115,15 @@ async function handleSend(body: string) {
         </div>
       </div>
       <template v-else>
-        <!-- Back button on mobile -->
-        <button
-          class="md:hidden flex items-center gap-1 text-azul-gris text-sm px-4 py-2 bg-white border-b border-azul-gris/10"
-          @click="mobileShowChat = false"
-        >
-          ← Volver
-        </button>
         <ChatWindow
           :conversation="selectedConv"
           :messages="messages"
           :loading="loadingMsgs"
           :user-id="userId"
+          :agreed-amount="agreedAmount"
           @send="handleSend"
+          @back="mobileShowChat = false"
+          @continue="goToJob"
         />
       </template>
     </div>
