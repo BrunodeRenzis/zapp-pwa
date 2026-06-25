@@ -182,7 +182,7 @@ function onReportSent() {
       <Transition name="fade">
         <div v-if="cancelTarget" class="fixed inset-0 z-50 flex items-end justify-center bg-black/40 backdrop-blur-sm" @click.self="cancelTarget = null">
           <Transition name="slide-up" appear>
-            <div class="w-full max-w-lg bg-white rounded-t-2xl px-5 pt-5 pb-8">
+            <div class="w-full max-w-md bg-white rounded-t-2xl px-5 pt-5 pb-8">
               <div class="flex items-center justify-between mb-3">
                 <h2 class="text-lg font-bold text-dark">Cancelar trabajo</h2>
                 <button class="text-terracota" @click="cancelTarget = null">

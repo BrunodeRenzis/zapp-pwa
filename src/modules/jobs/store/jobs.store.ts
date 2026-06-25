@@ -20,27 +20,41 @@ export const useJobsStore = defineStore('jobs', () => {
 
   async function fetchClientJobs(clientId: string) {
     loading.value = true
-    const { data } = await supabase
-      .from('jobs')
-      .select('*, category:service_categories(*), quotes:job_quotes!job_quotes_job_id_fkey(id, status)')
-      .eq('client_id', clientId)
-      .order('created_at', { ascending: false })
-    jobs.value = (data as Job[]) ?? []
-    loading.value = false
+    try {
+      const { data, error } = await supabase
+        .from('jobs')
+        .select('*, category:service_categories(*), quotes:job_quotes!job_quotes_job_id_fkey(id, status)')
+        .eq('client_id', clientId)
+        .order('created_at', { ascending: false })
+      if (error) throw error
+      jobs.value = (data as Job[]) ?? []
+    } catch (err) {
+      console.error('Error cargando trabajos del cliente:', err)
+      jobs.value = []
+    } finally {
+      loading.value = false
+    }
   }
 
   async function fetchProfessionalFeed(categoryIds: string[]) {
     if (!categoryIds.length) { jobs.value = []; return }
     loading.value = true
-    const { data } = await supabase
-      .from('jobs')
-      .select('*, category:service_categories(*), client:profiles!jobs_client_id_fkey(full_name, city, rating_avg), quotes:job_quotes!job_quotes_job_id_fkey(id, status)')
-      .in('category_id', categoryIds)
-      .in('status', ['open', 'quoted'])
-      .eq('is_direct', false)
-      .order('created_at', { ascending: false })
-    jobs.value = (data as Job[]) ?? []
-    loading.value = false
+    try {
+      const { data, error } = await supabase
+        .from('jobs')
+        .select('*, category:service_categories(*), client:profiles!jobs_client_id_fkey(full_name, city, rating_avg), quotes:job_quotes!job_quotes_job_id_fkey(id, status, professional_id)')
+        .in('category_id', categoryIds)
+        .in('status', ['open', 'quoted'])
+        .eq('is_direct', false)
+        .order('created_at', { ascending: false })
+      if (error) throw error
+      jobs.value = (data as Job[]) ?? []
+    } catch (err) {
+      console.error('Error cargando el feed de profesionales:', err)
+      jobs.value = []
+    } finally {
+      loading.value = false
+    }
   }
 
   // Solicitudes directas asignadas a un profesional
@@ -91,18 +105,25 @@ export const useJobsStore = defineStore('jobs', () => {
 
   async function fetchJob(id: string) {
     loading.value = true
-    const { data } = await supabase
-      .from('jobs')
-      .select(`
+    try {
+      const { data, error } = await supabase
+        .from('jobs')
+        .select(`
         *,
         category:service_categories(*),
         client:profiles!jobs_client_id_fkey(id, full_name, city, rating_avg, avatar_url),
         quotes:job_quotes!job_quotes_job_id_fkey(*, professional:profiles!job_quotes_professional_id_fkey(id, full_name, rating_avg, rating_count, professional_title, avatar_url, boosted_until, latitude, longitude))
       `)
-      .eq('id', id)
-      .single()
-    currentJob.value = data as Job
-    loading.value = false
+        .eq('id', id)
+        .single()
+      if (error) throw error
+      currentJob.value = data as Job
+    } catch (err) {
+      console.error('Error cargando el trabajo:', err)
+      currentJob.value = null
+    } finally {
+      loading.value = false
+    }
     return currentJob.value
   }
 

@@ -56,7 +56,7 @@ async function submit() {
 </script>
 
 <template>
-  <div class="min-h-dvh flex flex-col bg-crema">
+  <div class="h-dvh flex flex-col bg-crema w-full max-w-md mx-auto overflow-hidden">
     <header class="sticky top-0 z-20 bg-azul-acero text-white px-4 py-3.5 flex items-center gap-3 shrink-0">
       <button class="text-amarillo active:scale-90 transition-transform" @click="router.back()">
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6" /></svg>
@@ -66,7 +66,7 @@ async function submit() {
 
     <AppSpinner v-if="loading" class="py-16" />
 
-    <div v-else-if="job" class="flex-1 overflow-y-auto px-5 py-6 flex flex-col items-center">
+    <div v-else-if="job" class="min-h-0 flex-1 overflow-y-auto px-5 py-6 flex flex-col items-center">
       <!-- Cliente -->
       <div class="w-16 h-16 rounded-full bg-terracota flex items-center justify-center text-2xl font-bold text-white mb-3">
         {{ clientName.charAt(0)?.toUpperCase() }}

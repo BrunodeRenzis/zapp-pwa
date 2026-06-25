@@ -7,6 +7,9 @@ import { urgencyLabel, timeAgo, jobEstadoLabel, jobEstadoBadge, urgencyDotColor,
 import { usePremiumGate } from '@/shared/composables/usePremiumGate'
 import AppSpinner from '@/shared/components/AppSpinner.vue'
 import JobStatusStepper from '@/modules/jobs/components/JobStatusStepper.vue'
+import CancelJobModal from '@/modules/jobs/components/CancelJobModal.vue'
+import { useToast } from '@/shared/composables/useToast'
+import type { Job } from '@/types/database'
 
 const router = useRouter()
 const jobs = useJobsStore()
@@ -67,6 +70,19 @@ function toggle(id: string) {
 function selectFiltro(f: Filtro) {
   filtro.value = f
   showFilters.value = false
+}
+
+const toast = useToast()
+const cancelTarget = ref<Job | null>(null)
+
+function canCancel(status: string): boolean {
+  return ['open', 'quoted'].includes(status)
+}
+
+async function onCancelled() {
+  cancelTarget.value = null
+  toast.success('Trabajo cancelado')
+  if (auth.user?.id) await jobs.fetchClientJobs(auth.user.id)
 }
 </script>
 
@@ -136,8 +152,7 @@ function selectFiltro(f: Filtro) {
         >
           <!-- Badges -->
           <div class="flex items-center gap-2 flex-wrap mb-2.5">
-            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-azul-medio/15 text-xs font-medium text-dark">
-              <span class="w-1.5 h-1.5 rounded-full bg-azul-medio" />
+            <span class="inline-flex items-center px-2.5 py-1 rounded-full border border-azul-medio/15 text-xs font-medium text-dark">
               {{ job.category?.name }}
             </span>
             <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-azul-medio/15 text-xs font-medium" :class="urgencyTextColor(job.urgency)">
@@ -156,12 +171,21 @@ function selectFiltro(f: Filtro) {
           </p>
 
           <div class="flex items-center justify-between">
-            <button
-              class="px-4 py-2 rounded-xl border border-azul-acero text-azul-acero text-sm font-semibold active:scale-95 transition-transform hover:bg-azul-acero/5"
-              @click="router.push(`/client/jobs/${job.id}`)"
-            >
-              Ver estado
-            </button>
+            <div class="flex items-center gap-2">
+              <button
+                class="px-4 py-2 rounded-xl border border-azul-acero text-azul-acero text-sm font-semibold active:scale-95 transition-transform hover:bg-azul-acero/5"
+                @click="router.push(`/client/jobs/${job.id}`)"
+              >
+                Ver estado
+              </button>
+              <button
+                v-if="canCancel(job.status)"
+                class="px-4 py-2 rounded-xl border border-terracota text-terracota text-sm font-semibold active:scale-95 transition-transform hover:bg-terracota/5"
+                @click="cancelTarget = job"
+              >
+                Cancelar
+              </button>
+            </div>
             <button class="text-azul-medio/50 active:scale-90 transition-transform p-1" @click="toggle(job.id)">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" :class="expandedId === job.id ? 'rotate-180' : ''">
                 <path d="M6 9l6 6 6-6" />
@@ -178,12 +202,21 @@ function selectFiltro(f: Filtro) {
     </div>
 
     <!-- FAB Publicar -->
-    <button
-      class="fixed bottom-20 right-4 z-20 w-14 h-14 rounded-full bg-amarillo hover:bg-amarillo-dark flex items-center justify-center shadow-lg active:scale-95 transition-all"
-      aria-label="Publicar trabajo"
-      @click="goToCreate"
-    >
-      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#1E2A35" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14" /></svg>
-    </button>
+    <div class="fixed inset-0 mx-auto w-full max-w-md pointer-events-none z-20">
+      <button
+        class="pointer-events-auto absolute bottom-20 right-4 w-14 h-14 rounded-full bg-amarillo hover:bg-amarillo-dark flex items-center justify-center shadow-lg active:scale-95 transition-all"
+        aria-label="Publicar trabajo"
+        @click="goToCreate"
+      >
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#1E2A35" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14" /></svg>
+      </button>
+    </div>
+    <CancelJobModal
+      v-if="cancelTarget"
+      :job="cancelTarget"
+      :reasons="['Ya resolví el problema', 'Me equivoqué al publicar', 'Prefiero resolverlo de otra forma', 'Otro']"
+      @close="cancelTarget = null"
+      @cancelled="onCancelled"
+    />
   </div>
 </template>

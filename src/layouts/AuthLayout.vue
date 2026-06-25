@@ -3,7 +3,7 @@ import AppToast from '@/shared/components/AppToast.vue'
 </script>
 
 <template>
-  <div class="min-h-dvh flex flex-col bg-crema">
+  <div class="h-dvh flex flex-col bg-crema w-full max-w-md mx-auto overflow-hidden">
     <!-- Header navy con marca -->
     <header class="bg-azul-acero py-4 flex items-center justify-center shrink-0">
       <div class="flex items-center gap-2">
@@ -16,7 +16,7 @@ import AppToast from '@/shared/components/AppToast.vue'
     </header>
 
     <!-- Content -->
-    <main class="flex-1 overflow-y-auto flex items-start justify-center px-5 py-7">
+    <main class="relative flex-1 min-h-0 overflow-y-auto flex items-start justify-center px-5 py-7">
       <div class="w-full max-w-sm">
         <RouterView />
       </div>

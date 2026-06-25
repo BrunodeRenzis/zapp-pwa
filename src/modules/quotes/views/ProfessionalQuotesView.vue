@@ -44,7 +44,7 @@ onMounted(async () => {
     // Mis cotizaciones (pendientes / aceptadas / rechazadas)
     supabase
       .from('job_quotes')
-      .select(`id, job_id, amount, message, status, created_at, job:jobs(${jobSelect})`)
+      .select(`id, job_id, amount, message, status, created_at, job:jobs!job_quotes_job_id_fkey(${jobSelect})`)
       .eq('professional_id', me),
     // Trabajos donde soy el profesional asignado (aunque no exista fila de cotización)
     supabase
@@ -57,9 +57,10 @@ onMounted(async () => {
   const byJob = new Map<string, any>()
 
   for (const q of (quotesRes.data ?? []) as any[]) {
-    if (!q.job?.id) continue
-    byJob.set(q.job.id, {
-      id: q.job.id, job_id: q.job.id, job: q.job,
+    const job = Array.isArray(q.job) ? q.job[0] : q.job
+    if (!job?.id) continue
+    byJob.set(job.id, {
+      id: job.id, job_id: job.id, job,
       amount: q.amount, status: q.status, message: q.message, created_at: q.created_at
     })
   }

@@ -80,7 +80,7 @@ async function markDone() {
 </script>
 
 <template>
-  <div class="min-h-dvh flex flex-col bg-crema">
+  <div class="h-dvh flex flex-col bg-crema w-full max-w-md mx-auto overflow-hidden">
     <!-- Header -->
     <header class="sticky top-0 z-20 bg-azul-acero text-white px-4 py-3.5 flex items-center gap-3 shrink-0">
       <button class="text-amarillo active:scale-90 transition-transform" @click="router.back()">
@@ -91,7 +91,7 @@ async function markDone() {
 
     <AppSpinner v-if="loading" class="py-16" />
 
-    <div v-else-if="job" class="flex-1 overflow-y-auto px-4 py-5">
+    <div v-else-if="job" class="flex-1 min-h-0 overflow-y-auto px-4 py-5">
       <div class="bg-white rounded-2xl border border-azul-medio/10 p-4 shadow-[0_1px_3px_rgba(30,42,53,0.06)]">
         <!-- Badges + monto -->
         <div class="flex items-start justify-between gap-2 mb-3">

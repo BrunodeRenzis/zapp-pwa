@@ -58,14 +58,16 @@ export const useAuthStore = defineStore('auth', () => {
       }
     }
 
-    supabase.auth.onAuthStateChange(async (_event: string, session: { user: unknown } | null) => {
+    supabase.auth.onAuthStateChange((_event: string, session: { user: unknown } | null) => {
       user.value = (session as any)?.user ?? null
-      if (user.value) {
-        await Promise.all([fetchProfile(), fetchPlan()])
-      } else {
-        profile.value = null
-        currentPlan.value = null
-      }
+      setTimeout(async () => {
+        if (user.value) {
+          await Promise.all([fetchProfile(), fetchPlan()])
+        } else {
+          profile.value = null
+          currentPlan.value = null
+        }
+      }, 0)
     })
 
     initialized.value = true

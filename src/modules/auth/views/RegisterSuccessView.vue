@@ -16,7 +16,7 @@ function goToApp() {
 </script>
 
 <template>
-  <div class="min-h-dvh bg-crema flex flex-col items-center justify-center px-8 text-center">
+  <div class="min-h-dvh bg-crema flex flex-col items-center justify-center px-8 text-center w-full max-w-md mx-auto">
     <img :src="confirmIcon" alt="Cuenta creada" class="w-28 h-28 object-contain mb-5" />
 
     <h1 class="text-xl font-bold text-dark mb-6">Cuenta creada con éxito</h1>

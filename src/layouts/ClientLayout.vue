@@ -2,8 +2,6 @@
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import { useAuthStore } from '@/modules/auth/store/auth.store'
-import AppToast from '@/shared/components/AppToast.vue'
-import PremiumGateModal from '@/shared/components/PremiumGateModal.vue'
 
 const route = useRoute()
 const auth = useAuthStore()
@@ -52,7 +50,7 @@ const activeNav = computed(() => {
 </script>
 
 <template>
-  <div class="min-h-dvh flex flex-col bg-crema">
+  <div class="h-dvh flex flex-col bg-crema w-full max-w-md mx-auto overflow-hidden">
     <!-- Top bar -->
     <header class="sticky top-0 z-30 bg-azul-acero text-white px-4 py-3.5 flex items-center justify-between shrink-0">
       <div class="flex items-center gap-2.5">
@@ -87,12 +85,12 @@ const activeNav = computed(() => {
     </header>
 
     <!-- Scrollable content -->
-    <main class="flex-1 overflow-y-auto pb-20">
+    <main class="relative flex-1 min-h-0 overflow-y-auto">
       <RouterView />
     </main>
 
     <!-- Bottom navigation -->
-    <nav class="fixed bottom-0 left-0 right-0 z-30 bg-white border-t border-azul-medio/15 pb-safe">
+    <nav class="shrink-0 z-30 bg-white border-t border-azul-medio/15 pb-safe">
       <div class="flex">
         <RouterLink
           v-for="item in navItems"
@@ -109,7 +107,5 @@ const activeNav = computed(() => {
       </div>
     </nav>
 
-    <AppToast />
-    <PremiumGateModal />
   </div>
 </template>

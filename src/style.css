@@ -39,8 +39,11 @@ html, body {
 
 #app {
   min-height: 100dvh;
-  background-color: var(--color-azul-acero);
+  background-color: #ECEAE6;
   font-family: var(--font-sans);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
 }
 
 /* Safe area for notch/home-bar on mobile */

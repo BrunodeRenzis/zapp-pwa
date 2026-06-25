@@ -177,6 +177,25 @@ async function toggleVisibility(item: PortfolioItem) {
       </div>
     </AppCard>
 
+    <!-- Mi plan -->
+    <AppCard class="mb-2">
+      <div class="flex items-center justify-between">
+        <div>
+          <p class="text-sm font-semibold text-dark">Mi plan</p>
+          <p class="text-xs text-azul-medio mt-0.5">
+            {{ auth.isPremium ? '⚡ Premium activo' : 'Gratuito · 1 rubro máximo' }}
+          </p>
+        </div>
+        <button
+          type="button"
+          class="text-xs font-semibold text-azul-acero hover:underline"
+          @click="router.push('/professional/plans')"
+        >
+          {{ auth.isPremium ? 'Ver plan' : 'Upgradear →' }}
+        </button>
+      </div>
+    </AppCard>
+
     <!-- Rubros -->
     <div class="mb-5">
       <h2 class="text-sm font-semibold text-dark mb-2">Mis rubros</h2>
@@ -218,7 +237,6 @@ async function toggleVisibility(item: PortfolioItem) {
           class="w-full rounded-md border border-azul-medio/25 bg-white px-3 py-2.5 text-sm text-dark placeholder:text-azul-medio/40 focus:outline-none focus:ring-2 focus:ring-azul-acero resize-none"
         />
       </div>
-      <AppButton type="submit" :loading="loading" full>Guardar cambios</AppButton>
     </form>
 
     <!-- Galería de trabajos -->
@@ -318,24 +336,7 @@ async function toggleVisibility(item: PortfolioItem) {
       </div>
     </div>
 
-    <!-- Mi plan -->
-    <AppCard class="mb-2">
-      <div class="flex items-center justify-between">
-        <div>
-          <p class="text-sm font-semibold text-dark">Mi plan</p>
-          <p class="text-xs text-azul-medio mt-0.5">
-            {{ auth.isPremium ? '⚡ Premium activo' : 'Gratuito · 1 rubro máximo' }}
-          </p>
-        </div>
-        <button
-          type="button"
-          class="text-xs font-semibold text-azul-acero hover:underline"
-          @click="router.push('/professional/plans')"
-        >
-          {{ auth.isPremium ? 'Ver plan' : 'Upgradear →' }}
-        </button>
-      </div>
-    </AppCard>
+    <AppButton :loading="loading" full @click="save">Guardar cambios</AppButton>
 
     <AppButton variant="danger" full class="mt-4" @click="logout">
       Cerrar sesión

@@ -5,7 +5,7 @@ const router = useRouter()
 </script>
 
 <template>
-  <div class="min-h-dvh bg-crema flex flex-col items-center justify-center px-8 text-center">
+  <div class="min-h-dvh bg-crema flex flex-col items-center justify-center px-8 text-center w-full max-w-md mx-auto">
     <div class="w-24 h-24 rounded-full bg-azul-acero flex items-center justify-center mb-6 shadow-[0_6px_20px_rgba(55,91,139,0.3)]">
       <svg width="44" height="44" viewBox="0 0 24 24" fill="white" stroke="white" stroke-width="1" stroke-linejoin="round">
         <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14l-5-4.87 6.91-1.01L12 2z" />

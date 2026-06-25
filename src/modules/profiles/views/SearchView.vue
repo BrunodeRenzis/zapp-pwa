@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
+import { onClickOutside } from '@vueuse/core'
 import { useRouter } from 'vue-router'
 import { supabase } from '@/lib/supabase'
 import { useAuthStore } from '@/modules/auth/store/auth.store'
@@ -21,6 +22,19 @@ const loading = ref(true)
 const search = ref('')
 const rubroFilter = ref<string>('')
 const onlyTopRated = ref(false)
+
+const showRubros = ref(false)
+const rubrosRef = ref<HTMLElement | null>(null)
+onClickOutside(rubrosRef, () => { showRubros.value = false })
+
+const rubroLabel = computed(() =>
+  categories.value.find(c => c.id === rubroFilter.value)?.name ?? 'Todos los rubros'
+)
+function selectRubro(id: string) {
+  rubroFilter.value = id
+  showRubros.value = false
+}
+
 const sortBy = ref<'relevancia' | 'cercania'>('relevancia')
 
 const hasLocation = computed(() =>
@@ -114,15 +128,50 @@ const filtered = computed(() => {
     </div>
 
     <!-- Filtros -->
-    <div class="flex items-center gap-2 mb-5 overflow-x-auto scrollbar-hide pb-1">
-      <select
-        v-model="rubroFilter"
-        class="shrink-0 rounded-full border px-3.5 py-1.5 text-sm font-semibold focus:outline-none cursor-pointer transition-colors"
-        :class="rubroFilter ? 'bg-terracota border-terracota text-white' : 'bg-white border-azul-medio/20 text-dark'"
-      >
-        <option value="">Todos los rubros</option>
-        <option v-for="cat in categories" :key="cat.id" :value="cat.id">{{ cat.name }}</option>
-      </select>
+    <div class="flex flex-wrap items-center gap-2 mb-5  scrollbar-hide pb-1">
+      <div ref="rubrosRef" class="relative shrink-0">
+        <!-- Botón -->
+        <button
+          type="button"
+          class="flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-sm font-semibold transition-colors"
+          :class="rubroFilter ? 'bg-terracota border-terracota text-white' : 'bg-white border-azul-medio/20 text-dark'"
+          @click="showRubros = !showRubros"
+        >
+          {{ rubroLabel }}
+          <svg
+            width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+            class="transition-transform" :class="showRubros ? 'rotate-180' : ''"
+          >
+            <path d="M6 9l6 6 6-6" />
+          </svg>
+        </button>
+
+        <!-- Panel desplegado -->
+        <div
+          v-if="showRubros"
+          class="absolute left-0 top-11 z-20 w-48 bg-white rounded-xl border border-azul-medio/15 shadow-lg p-1.5 max-h-72 overflow-y-auto"
+        >
+          <button
+            type="button"
+            class="w-full text-left px-3 py-2 text-sm rounded-lg transition-colors"
+            :class="!rubroFilter ? 'bg-terracota/10 text-terracota font-semibold' : 'text-dark hover:bg-crema'"
+            @click="selectRubro('')"
+          >
+            Todos los rubros
+          </button>
+          <button
+            v-for="cat in categories"
+            :key="cat.id"
+            type="button"
+            class="w-full text-left px-3 py-2 text-sm rounded-lg transition-colors"
+            :class="rubroFilter === cat.id ? 'bg-terracota/10 text-terracota font-semibold' : 'text-dark hover:bg-crema'"
+            @click="selectRubro(cat.id)"
+          >
+            {{ cat.name }}
+          </button>
+        </div>
+      </div>
 
       <button
         class="shrink-0 rounded-full border px-3.5 py-1.5 text-sm font-semibold transition-colors"

@@ -2,8 +2,9 @@
 import { ref } from 'vue'
 import { RouterView } from 'vue-router'
 import LoadingScreen from '@/shared/components/LoadingScreen.vue'
+import PremiumGateModal from '@/shared/components/PremiumGateModal.vue'
+import AppToast from '@/shared/components/AppToast.vue'
 
-// Splash mínimo garantizado para que el logo no titile en cargas rápidas
 const showSplash = ref(true)
 setTimeout(() => { showSplash.value = false }, 900)
 </script>
@@ -13,6 +14,10 @@ setTimeout(() => { showSplash.value = false }, 900)
     <LoadingScreen v-if="showSplash" label />
   </Transition>
   <RouterView />
+
+  <!-- Globales: disponibles en TODAS las pantallas (con o sin layout) -->
+  <AppToast />
+  <PremiumGateModal />
 </template>
 
 <style>

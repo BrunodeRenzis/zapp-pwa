@@ -25,7 +25,7 @@ function handleSubmit() {
 <template>
   <!-- Overlay -->
   <div class="fixed inset-0 z-50 flex items-end justify-center bg-black/40 backdrop-blur-sm">
-    <div class="w-full max-w-lg bg-white rounded-t-2xl px-5 pt-5 pb-10 animate-slide-up">
+    <div class="w-full max-w-md bg-white rounded-t-2xl px-5 pt-5 pb-10 animate-slide-up">
       <!-- Handle -->
       <div class="w-10 h-1 bg-azul-medio/25 rounded-full mx-auto mb-5" />
 

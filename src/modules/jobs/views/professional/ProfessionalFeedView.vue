@@ -70,6 +70,8 @@ function pendingCount(job: Job): number {
 
 const visibleJobs = computed(() =>
   jobsStore.jobs.filter(j => {
+    if ((j.quotes ?? []).some(q => (q as any).professional_id === auth.user?.id)) return false
+
     if (filters.value.urgencias.length && !filters.value.urgencias.includes(j.urgency)) return false
     if (filters.value.rubros.length && !filters.value.rubros.includes(j.category_id)) return false
     if (filters.value.maxDistance != null) {

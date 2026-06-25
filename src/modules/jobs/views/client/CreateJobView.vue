@@ -136,7 +136,7 @@ async function submit() {
 </script>
 
 <template>
-  <div class="min-h-dvh flex flex-col bg-crema">
+  <div class="h-dvh flex flex-col bg-crema w-full max-w-md mx-auto overflow-hidden">
     <!-- Header app navy -->
     <header class="sticky top-0 z-20 bg-azul-acero text-white px-4 py-3.5 flex items-center justify-between shrink-0">
       <span class="w-8 h-8 rounded-lg bg-white flex items-center justify-center shrink-0">
@@ -176,7 +176,7 @@ async function submit() {
     </div>
 
     <!-- Body -->
-    <form class="flex-1 overflow-y-auto px-4 py-5 flex flex-col gap-5" @submit.prevent="submit">
+    <form class="flex-1 min-h-0 overflow-y-auto px-4 py-5 flex flex-col gap-5" @submit.prevent="submit">
       <!-- Alerta límite de plan -->
       <div v-if="jobLimitReached" class="p-4 bg-amarillo/10 border border-amarillo/30 rounded-xl">
         <p class="font-semibold text-dark text-sm">Límite de trabajos alcanzado</p>

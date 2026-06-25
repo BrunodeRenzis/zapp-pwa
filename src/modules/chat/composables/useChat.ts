@@ -13,36 +13,54 @@ export function useChat(userId: string) {
 
   async function fetchConversations() {
     loadingConvs.value = true
-    const { data } = await supabase
-      .from('conversations')
-      .select(`
+    try {
+      const { data, error } = await supabase
+        .from('conversations')
+        .select(`
         *,
         job:jobs(id, title, category:service_categories(name)),
         client:profiles!conversations_client_id_fkey(id, full_name, avatar_url),
         professional:profiles!conversations_professional_id_fkey(id, full_name, avatar_url, professional_title)
       `)
-      .or(`client_id.eq.${userId},professional_id.eq.${userId}`)
-      .order('created_at', { ascending: false })
-    conversations.value = (data as Conversation[]) ?? []
-    loadingConvs.value = false
+        .or(`client_id.eq.${userId},professional_id.eq.${userId}`)
+        .order('created_at', { ascending: false })
+      if (error) throw error
+      conversations.value = (data as Conversation[]) ?? []
+    } catch (err) {
+      console.error('Error cargando conversaciones:', err)
+      conversations.value = []
+    } finally {
+      loadingConvs.value = false
+    }
   }
 
   async function fetchMessages(conversationId: string) {
     loadingMsgs.value = true
-    const { data } = await supabase
-      .from('messages')
-      .select('*')
-      .eq('conversation_id', conversationId)
-      .order('created_at', { ascending: true })
-    messages.value = (data as Message[]) ?? []
-    loadingMsgs.value = false
+    try {
+      const { data, error } = await supabase
+        .from('messages')
+        .select('*')
+        .eq('conversation_id', conversationId)
+        .order('created_at', { ascending: true })
+      if (error) throw error
+      messages.value = (data as Message[]) ?? []
+    } catch (err) {
+      console.error('Error cargando mensajes:', err)
+      messages.value = []
+    } finally {
+      loadingMsgs.value = false
+    }
 
-    // Mark messages as read
-    await supabase
-      .from('messages')
-      .update({ is_read: true })
-      .eq('conversation_id', conversationId)
-      .neq('sender_id', userId)
+    // Marcar como leídos (no afecta el spinner; si falla, solo lo registramos)
+    try {
+      await supabase
+        .from('messages')
+        .update({ is_read: true })
+        .eq('conversation_id', conversationId)
+        .neq('sender_id', userId)
+    } catch (err) {
+      console.error('Error marcando mensajes como leídos:', err)
+    }
   }
 
   function subscribeToMessages(conversationId: string) {

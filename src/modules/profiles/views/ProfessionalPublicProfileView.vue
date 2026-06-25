@@ -202,7 +202,7 @@ function contactDirect() {
       </div>
 
       <!-- Banner: presupuesto activo (vine desde un presupuesto) -->
-      <div v-if="isClientView && quoteId" class="fixed bottom-[60px] left-0 right-0 px-4 py-3 bg-terracota text-white flex items-center gap-3">
+      <div v-if="isClientView && quoteId" class="fixed bottom-[60px] left-1/2 -translate-x-1/2 w-full max-w-md px-4 py-3 bg-terracota text-white flex items-center gap-3">
         <div class="flex-1 min-w-0">
           <p class="text-xs/none opacity-90">Presupuesto de {{ profile.full_name }}</p>
           <p class="font-bold text-lg leading-tight">
@@ -218,7 +218,7 @@ function contactDirect() {
       </div>
 
       <!-- Botón contactar (cliente, sin presupuesto activo) -->
-      <div v-else-if="isClientView" class="fixed bottom-[60px] left-0 right-0 px-4 py-3 bg-crema/95 backdrop-blur border-t border-azul-medio/10">
+      <div v-else-if="isClientView" class="fixed bottom-[60px] left-1/2 -translate-x-1/2 w-full max-w-md px-4 py-3 bg-crema/95 backdrop-blur border-t border-azul-medio/10">
         <button
           class="w-full bg-azul-acero hover:bg-azul-acero-dark text-white font-semibold py-3.5 rounded-xl transition-colors active:scale-[0.99] flex items-center justify-center gap-2"
           @click="contactDirect"

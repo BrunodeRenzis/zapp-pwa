@@ -62,24 +62,6 @@ async function save() {
       </div>
     </div>
 
-    <AppCard class="mb-4">
-      <div class="flex items-center justify-between mb-3">
-        <p class="text-sm text-azul-gris">Calificación</p>
-        <p class="font-semibold text-dark">⭐ {{ Number(auth.profile?.rating_avg ?? 0).toFixed(1) }} ({{ auth.profile?.rating_count ?? 0 }} reseñas)</p>
-      </div>
-    </AppCard>
-
-    <form @submit.prevent="save" class="flex flex-col gap-4">
-      <AppInput v-model="form.full_name" label="Nombre completo" required />
-      <AppInput v-model="form.phone" label="Teléfono" type="tel" />
-      <div class="grid grid-cols-2 gap-3">
-        <AppInput v-model="form.city" label="Ciudad" />
-        <AppInput v-model="form.province" label="Provincia" />
-      </div>
-      <AppInput v-model="form.address" label="Dirección" />
-      <AppButton type="submit" :loading="loading" full>Guardar cambios</AppButton>
-    </form>
-
     <!-- Mi plan -->
     <AppCard class="mt-6 mb-2">
       <div class="flex items-center justify-between">
@@ -98,6 +80,24 @@ async function save() {
         </button>
       </div>
     </AppCard>
+
+    <AppCard class="mb-4">
+      <div class="flex items-center justify-between mb-3">
+        <p class="text-sm text-azul-gris">Calificación</p>
+        <p class="font-semibold text-dark">⭐ {{ Number(auth.profile?.rating_avg ?? 0).toFixed(1) }} ({{ auth.profile?.rating_count ?? 0 }} reseñas)</p>
+      </div>
+    </AppCard>
+
+    <form @submit.prevent="save" class="flex flex-col gap-4">
+      <AppInput v-model="form.full_name" label="Nombre completo" required />
+      <AppInput v-model="form.phone" label="Teléfono" type="tel" />
+      <div class="grid grid-cols-2 gap-3">
+        <AppInput v-model="form.city" label="Ciudad" />
+        <AppInput v-model="form.province" label="Provincia" />
+      </div>
+      <AppInput v-model="form.address" label="Dirección" />
+      <AppButton type="submit" :loading="loading" full>Guardar cambios</AppButton>
+    </form>
 
     <AppButton variant="danger" full class="mt-4" @click="logout">
       Cerrar sesión

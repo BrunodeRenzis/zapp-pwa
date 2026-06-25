@@ -77,13 +77,12 @@ async function handleSend(body: string) {
 </script>
 
 <template>
-  <div class="flex h-[calc(100dvh-theme(spacing.32))]">
+  <div class="absolute inset-0 flex bg-white">
     <!-- Conversation list (always visible on md+, hidden on mobile when chat is open) -->
     <div
       :class="[
-        'flex flex-col border-r border-azul-gris/10 bg-white',
-        'w-full md:w-80 md:shrink-0',
-        mobileShowChat ? 'hidden md:flex' : 'flex'
+        'flex flex-col bg-white w-full',
+        mobileShowChat ? 'hidden' : 'flex'
       ]"
     >
       <div class="px-4 py-3 border-b border-azul-gris/10">
@@ -105,27 +104,20 @@ async function handleSend(body: string) {
     <div
       :class="[
         'flex-1 flex flex-col',
-        !mobileShowChat ? 'hidden md:flex' : 'flex'
+        !mobileShowChat ? 'hidden' : 'flex'
       ]"
     >
-      <div v-if="!selectedConv" class="flex-1 flex items-center justify-center text-center p-8">
-        <div>
-          <span class="text-5xl block mb-3">💬</span>
-          <p class="text-azul-gris text-sm">Seleccioná una conversación</p>
-        </div>
-      </div>
-      <template v-else>
-        <ChatWindow
-          :conversation="selectedConv"
-          :messages="messages"
-          :loading="loadingMsgs"
-          :user-id="userId"
-          :agreed-amount="agreedAmount"
-          @send="handleSend"
-          @back="mobileShowChat = false"
-          @continue="goToJob"
-        />
-      </template>
+      <ChatWindow
+        v-if="selectedConv"
+        :conversation="selectedConv"
+        :messages="messages"
+        :loading="loadingMsgs"
+        :user-id="userId"
+        :agreed-amount="agreedAmount"
+        @send="handleSend"
+        @back="mobileShowChat = false"
+        @continue="goToJob"
+      />
     </div>
   </div>
 </template>

@@ -121,7 +121,7 @@ async function submit() {
 </script>
 
 <template>
-  <div class="min-h-dvh flex flex-col bg-crema">
+  <div class="h-dvh flex flex-col bg-crema w-full max-w-md mx-auto overflow-hidden">
     <header class="sticky top-0 z-20 bg-azul-acero text-white px-4 py-4 flex items-center gap-3 shrink-0">
       <button class="active:scale-90 transition-transform" aria-label="Cerrar" @click="router.back()">
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12" /></svg>
@@ -132,7 +132,7 @@ async function submit() {
     <AppSpinner v-if="loading" class="py-16" />
 
     <template v-else>
-      <form class="flex-1 overflow-y-auto px-4 py-5 flex flex-col gap-5" @submit.prevent="submit">
+      <form class="flex-1 min-h-0 overflow-y-auto px-4 py-5 flex flex-col gap-5" @submit.prevent="submit">
         <!-- A quién -->
         <div v-if="pro" class="flex items-center gap-3 bg-white rounded-2xl border border-azul-medio/10 p-3.5">
           <div class="w-11 h-11 rounded-full bg-azul-medio/10 flex items-center justify-center overflow-hidden shrink-0">

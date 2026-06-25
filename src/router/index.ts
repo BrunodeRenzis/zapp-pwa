@@ -56,7 +56,7 @@ router.beforeEach(async (to: RouteLocationNormalized) => {
     return { name: 'login', query: { redirect: to.fullPath } }
   }
 
-  if (to.meta.role && auth.isAuthenticated && auth.profile?.role !== to.meta.role) {
+  if (to.meta.role && auth.isAuthenticated && auth.profile && auth.profile.role !== to.meta.role) {
     return auth.dashboardRoute
   }
 })

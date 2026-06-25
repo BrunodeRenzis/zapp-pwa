@@ -30,7 +30,7 @@ const methodLabel = computed(() =>
 </script>
 
 <template>
-  <div class="min-h-dvh bg-crema flex flex-col">
+  <div class="min-h-dvh bg-crema flex flex-col w-full max-w-md mx-auto">
     <AppSpinner v-if="loading" class="py-24" />
 
     <div v-else class="flex-1 flex flex-col items-center justify-center px-6 py-8 text-center">

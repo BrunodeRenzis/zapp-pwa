@@ -20,7 +20,7 @@ function goToPlans() {
     <Transition name="fade">
       <div v-if="visible" class="fixed inset-0 z-50 flex items-end justify-center bg-black/40 backdrop-blur-sm" @click.self="close">
         <Transition name="slide-up">
-          <div v-if="visible" class="w-full max-w-lg bg-white rounded-t-2xl px-5 pt-5 pb-10">
+          <div v-if="visible" class="w-full max-w-md bg-white rounded-t-2xl px-5 pt-5 pb-10">
             <!-- Handle -->
             <div class="w-10 h-1 bg-azul-medio/25 rounded-full mx-auto mb-5" />
 
