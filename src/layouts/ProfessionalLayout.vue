@@ -2,9 +2,15 @@
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import { useAuthStore } from '@/modules/auth/store/auth.store'
+import { useToast } from '@/shared/composables/useToast'
 
 const route = useRoute()
 const auth = useAuthStore()
+const toast = useToast()
+
+function notifsSoon() {
+  toast.info('🔔 Las notificaciones van a estar disponibles próximamente.')
+}
 
 const navItems = [
   {
@@ -62,7 +68,7 @@ const activeNav = computed(() => {
         >
           {{ auth.isPremium ? 'Premium' : 'Free' }}
         </span>
-        <button class="relative" aria-label="Notificaciones">
+        <button class="relative active:scale-90 transition-transform" aria-label="Notificaciones" @click="notifsSoon">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
             <path d="M13.73 21a2 2 0 0 1-3.46 0" />

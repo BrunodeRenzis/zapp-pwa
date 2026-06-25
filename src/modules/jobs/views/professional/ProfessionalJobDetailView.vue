@@ -31,9 +31,22 @@ const isSelectedPro = computed(() => job.value?.selected_professional_id === aut
 const isActiveWork = computed(() =>
   isSelectedPro.value && (job.value?.status === 'accepted' || job.value?.status === 'in_progress')
 )
-const showStepper = computed(() =>
-  isSelectedPro.value && ['accepted', 'in_progress', 'completed'].includes(job.value?.status ?? '')
-)
+// El stepper se muestra siempre (incluye la fase de presupuestos pendientes)
+const showStepper = computed(() => !!job.value)
+
+function haversineKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
+  const R = 6371
+  const dLat = (lat2 - lat1) * Math.PI / 180
+  const dLon = (lon2 - lon1) * Math.PI / 180
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLon / 2) ** 2
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
+}
+const distanceKm = computed<number | null>(() => {
+  const cLat = auth.profile?.latitude, cLng = auth.profile?.longitude
+  const j = job.value
+  if (cLat == null || cLng == null || j?.latitude == null || j?.longitude == null) return null
+  return haversineKm(cLat, cLng, j.latitude, j.longitude)
+})
 
 function onQuoteSent() {
   showQuoteModal.value = false
@@ -64,19 +77,24 @@ function onReported() {
 
     <template v-else-if="job">
       <div class="bg-white rounded-2xl border border-azul-medio/10 p-4 shadow-[0_1px_3px_rgba(30,42,53,0.06)]">
-        <!-- Badges -->
-        <div class="flex items-center gap-2 flex-wrap mb-3">
-          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-azul-medio/15 text-xs font-medium text-dark">
-            <span class="w-1.5 h-1.5 rounded-full bg-azul-medio" />
-            {{ job.category?.name }}
-          </span>
-          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-azul-medio/15 text-xs font-medium" :class="urgencyTextColor(job.urgency)">
-            <span class="w-1.5 h-1.5 rounded-full" :class="urgencyDotColor(job.urgency)" />
-            {{ urgencyLabel(job.urgency) }}
-          </span>
-          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold" :class="jobEstadoBadge(job.status)">
-            <span class="w-1.5 h-1.5 rounded-full bg-white/70" />
-            {{ jobEstadoLabel(job.status) }}
+        <!-- Badges + distancia -->
+        <div class="flex items-start justify-between gap-2 mb-3">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-azul-medio/15 text-xs font-medium text-dark">
+              <span class="w-1.5 h-1.5 rounded-full bg-azul-medio" />
+              {{ job.category?.name }}
+            </span>
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-azul-medio/15 text-xs font-medium" :class="urgencyTextColor(job.urgency)">
+              <span class="w-1.5 h-1.5 rounded-full" :class="urgencyDotColor(job.urgency)" />
+              {{ urgencyLabel(job.urgency) }}
+            </span>
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold" :class="jobEstadoBadge(job.status)">
+              <span class="w-1.5 h-1.5 rounded-full bg-white/70" />
+              {{ jobEstadoLabel(job.status) }}
+            </span>
+          </div>
+          <span v-if="distanceKm != null" class="text-xs text-azul-medio whitespace-nowrap shrink-0 mt-1">
+            a {{ distanceKm < 1 ? '<1' : distanceKm.toFixed(1).replace('.', ',') }}km
           </span>
         </div>
 
@@ -95,8 +113,8 @@ function onReported() {
         <!-- Fotos -->
         <template v-if="job.photos?.length">
           <h2 class="text-sm font-semibold text-azul-acero mt-4 mb-2">Fotos del trabajo</h2>
-          <div class="flex gap-2 overflow-x-auto scrollbar-hide">
-            <a v-for="(url, i) in job.photos" :key="i" :href="url" target="_blank" class="block w-28 h-28 rounded-xl overflow-hidden border border-azul-medio/15 shrink-0">
+          <div class="grid grid-cols-3 gap-2">
+            <a v-for="(url, i) in job.photos" :key="i" :href="url" target="_blank" class="block aspect-square rounded-xl overflow-hidden border border-azul-medio/15">
               <img :src="url" class="w-full h-full object-cover" alt="" />
             </a>
           </div>
