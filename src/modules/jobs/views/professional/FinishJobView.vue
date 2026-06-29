@@ -60,16 +60,43 @@ async function uploadPhotos(): Promise<string[]> {
 }
 
 async function markDone() {
-  if (!job.value) return
+  if (!job.value || !auth.user?.id) return
+  // Obligatorio: fotos del trabajo terminado (el "después" de la galería)
+  if (photoFiles.value.length === 0) {
+    toast.error('Subí al menos una foto del trabajo terminado para publicarlo en tu galería.')
+    return
+  }
   submitting.value = true
   try {
     const photos = await uploadPhotos()
+    if (!photos.length) throw new Error('No se pudieron subir las fotos. Reintentá.')
+
+    // Publicar en la galería ANTES de marcar completado (idempotente:
+    // si ya existe la publicación de este trabajo, no la duplica).
+    const { data: existing } = await supabase
+      .from('portfolio_items')
+      .select('id')
+      .eq('job_id', job.value.id)
+      .maybeSingle()
+    if (!existing) {
+      const { error: portErr } = await supabase.from('portfolio_items').insert({
+        professional_id: auth.user.id,
+        job_id: job.value.id,
+        before_photos: job.value.photos ?? [],
+        after_photos: photos,
+        is_visible: true
+      })
+      if (portErr) throw new Error('No se pudo publicar el trabajo en tu galería. Reintentá.')
+    }
+
+    // Recién ahora marcar el trabajo como completado
     const { error } = await supabase.from('jobs').update({
       status: 'completed',
       completion_photos: photos,
       completion_message: message.value.trim() || null
     }).eq('id', job.value.id)
     if (error) throw new Error(error.message)
+
     router.replace(`/professional/jobs/${job.value.id}/rate-client`)
   } catch (err: unknown) {
     toast.error(err instanceof Error ? err.message : 'Error al finalizar el trabajo')
@@ -113,7 +140,8 @@ async function markDone() {
         <p class="text-xs text-azul-medio mb-5">{{ [job.city, job.province].filter(Boolean).join(', ') }}</p>
 
         <!-- Evidencia -->
-        <h3 class="text-sm font-semibold text-azul-acero mb-2">Adjuntar evidencia <span class="text-azul-medio/60 font-normal">(opcional)</span></h3>
+        <h3 class="text-sm font-semibold text-azul-acero mb-1">Fotos del trabajo terminado <span class="text-terracota">*</span></h3>
+        <p class="text-xs text-azul-medio mb-2">Obligatorio: se publican en tu galería junto con las fotos iniciales (antes y después).</p>
         <input ref="fileInput" type="file" accept="image/*" multiple class="hidden" @change="onPickPhotos" />
         <div class="grid grid-cols-3 gap-2.5 mb-5">
           <div v-for="(src, i) in photoPreviews" :key="i" class="relative aspect-square rounded-xl overflow-hidden border border-azul-medio/15">

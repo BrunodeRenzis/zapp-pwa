@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, computed } from 'vue'
 import type { RegisterLocationForm } from '@/modules/auth/types'
 import { useGeolocation } from '@/shared/composables/useGeolocation'
 import AppInput from '@/shared/components/AppInput.vue'
@@ -8,11 +8,26 @@ import AppButton from '@/shared/components/AppButton.vue'
 const props = defineProps<{ modelValue: RegisterLocationForm }>()
 const emit = defineEmits<{ 'update:modelValue': [v: RegisterLocationForm] }>()
 
+// 2da capa de validación (ej: si el GPS autocompleta con números)
+const cityError = computed(() =>
+  /\d/.test(props.modelValue.city) ? 'La ciudad no puede contener números.' : undefined
+)
+const provinceError = computed(() =>
+  /\d/.test(props.modelValue.province) ? 'La provincia no puede contener números.' : undefined
+)
+
 const { getCurrentPosition, reverseGeocode, loading: geoLoading } = useGeolocation()
 const geoError = ref('')
 
+// Solo letras, espacios y acentos (sin números ni símbolos)
+const onlyLetters = (v: string) => v.replace(/[^\p{L}\s'.-]/gu, '')
+
 function update(field: keyof RegisterLocationForm, value: string | number | null) {
-  emit('update:modelValue', { ...props.modelValue, [field]: value })
+  let clean = value
+  if ((field === 'city' || field === 'province') && typeof value === 'string') {
+    clean = onlyLetters(value)
+  }
+  emit('update:modelValue', { ...props.modelValue, [field]: clean })
 }
 
 async function useGPS() {
@@ -58,6 +73,7 @@ async function useGPS() {
         :model-value="modelValue.city"
         label="Ciudad"
         placeholder="Buenos Aires"
+        :error="cityError"
         required
         @update:model-value="update('city', $event)"
       />
@@ -65,6 +81,7 @@ async function useGPS() {
         :model-value="modelValue.province"
         label="Provincia"
         placeholder="Buenos Aires"
+        :error="provinceError"
         required
         @update:model-value="update('province', $event)"
       />
@@ -73,6 +90,7 @@ async function useGPS() {
       :model-value="modelValue.address"
       label="Dirección"
       placeholder="Av. Corrientes 1234"
+      required
       @update:model-value="update('address', $event)"
     />
   </div>

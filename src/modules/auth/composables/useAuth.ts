@@ -20,8 +20,9 @@ export function useAuth() {
   }
 
   async function registerClient(base: RegisterBaseForm, location: RegisterLocationForm) {
+    const email = base.email.trim().toLowerCase()
     const { data, error } = await supabase.auth.signUp({
-      email: base.email,
+      email,
       password: base.password
     })
     if (error) throw new Error(error.message)
@@ -31,7 +32,7 @@ export function useAuth() {
       id: data.user.id,
       role: 'client',
       full_name: base.full_name,
-      email: base.email,
+      email,
       phone: base.phone || null,
       dni: base.dni,
       city: location.city || null,
@@ -42,6 +43,10 @@ export function useAuth() {
       is_active: true
     })
     if (profileError) throw new Error(profileError.message)
+
+    // Dejar la sesión y el perfil listos para entrar directo a la app
+    auth.user = data.user
+    await Promise.all([auth.fetchProfile(), auth.fetchPlan()])
   }
 
   async function registerProfessional(
@@ -49,8 +54,9 @@ export function useAuth() {
     location: RegisterLocationForm,
     professional: RegisterProfessionalForm
   ) {
+    const email = base.email.trim().toLowerCase()
     const { data, error } = await supabase.auth.signUp({
-      email: base.email,
+      email,
       password: base.password
     })
     if (error) throw new Error(error.message)
@@ -75,7 +81,7 @@ export function useAuth() {
       id: data.user.id,
       role: 'professional',
       full_name: base.full_name,
-      email: base.email,
+      email,
       phone: base.phone || null,
       dni: base.dni,
       city: location.city || null,
@@ -98,6 +104,10 @@ export function useAuth() {
       }))
       await supabase.from('professional_services').insert(services)
     }
+
+    // Dejar la sesión y el perfil listos para entrar directo a la app
+    auth.user = data.user
+    await Promise.all([auth.fetchProfile(), auth.fetchPlan()])
   }
 
   async function logout() {

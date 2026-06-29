@@ -22,7 +22,20 @@ const showQuoteModal = ref(false)
 const showCancelModal = ref(false)
 const showReportModal = ref(false)
 
-onMounted(() => jobsStore.fetchJob(props.id))
+onMounted(async () => {
+  const loaded = await jobsStore.fetchJob(props.id)
+  const me = auth.user?.id
+  // Acceso permitido si: el trabajo está asignado a mí, o es un trabajo
+  // público abierto (sin asignar) disponible para presupuestar.
+  const allowed = !!loaded && (
+    loaded.selected_professional_id === me ||
+    (!loaded.is_direct && loaded.selected_professional_id == null && ['open', 'quoted'].includes(loaded.status))
+  )
+  if (!allowed) {
+    toast.error('No tenés acceso a este trabajo.')
+    router.replace('/professional/feed')
+  }
+})
 
 const job = computed(() => jobsStore.currentJob)
 const myQuote = computed(() => job.value?.quotes?.find(q => q.professional_id === auth.user?.id))

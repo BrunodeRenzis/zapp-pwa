@@ -22,12 +22,6 @@ const authRoutes: RouteRecordRaw[] = [
         component: () => import('@/modules/auth/views/ResetPasswordView.vue')
       }
     ]
-  },
-  // Pantalla de éxito full-screen (sin layout, accesible aunque haya sesión)
-  {
-    path: '/auth/success',
-    name: 'register-success',
-    component: () => import('@/modules/auth/views/RegisterSuccessView.vue')
   }
 ]
 

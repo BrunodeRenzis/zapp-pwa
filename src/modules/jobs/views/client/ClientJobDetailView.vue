@@ -53,7 +53,13 @@ function verPerfil(quote: any) {
 }
 
 onMounted(async () => {
-  await jobsStore.fetchJob(props.id)
+  const loaded = await jobsStore.fetchJob(props.id)
+  // Solo el cliente dueño del trabajo puede ver este detalle
+  if (!loaded || loaded.client_id !== auth.user?.id) {
+    toast.error('No tenés acceso a este trabajo.')
+    router.replace('/client/jobs')
+    return
+  }
   await checkExistingReview()
 })
 

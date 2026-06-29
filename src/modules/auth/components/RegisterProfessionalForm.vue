@@ -42,12 +42,9 @@ function removeLicense() {
   emit('update:modelValue', { ...props.modelValue, license_file: null })
 }
 
-function toggleCategory(id: string) {
-  const current = props.modelValue.category_ids
-  const updated = current.includes(id)
-    ? current.filter(c => c !== id)
-    : [...current, id]
-  update('category_ids', updated)
+function selectCategory(e: Event) {
+  const id = (e.target as HTMLSelectElement).value
+  update('category_ids', id ? [id] : [])
 }
 </script>
 
@@ -98,28 +95,18 @@ function toggleCategory(id: string) {
 
     <div>
       <label class="text-sm font-medium text-azul-medio block mb-2">
-        Rubros de trabajo <span class="text-terracota">*</span>
+        Rubro principal <span class="text-terracota">*</span>
       </label>
       <AppSpinner v-if="loadingCats" size="sm" />
-      <div v-else class="flex flex-col gap-2">
-        <label
-          v-for="cat in categories"
-          :key="cat.id"
-          class="flex items-center gap-3 p-3 rounded-lg border cursor-pointer transition-colors"
-          :class="modelValue.category_ids.includes(cat.id)
-            ? 'border-terracota bg-terracota/5'
-            : 'border-azul-medio/20 bg-white hover:border-terracota/40'"
-        >
-          <input
-            type="checkbox"
-            :checked="modelValue.category_ids.includes(cat.id)"
-            class="accent-terracota w-4 h-4"
-            @change="toggleCategory(cat.id)"
-          />
-          <span class="text-sm font-medium text-dark">{{ cat.name }}</span>
-          <span v-if="cat.description" class="text-xs text-azul-medio ml-auto">{{ cat.description }}</span>
-        </label>
-      </div>
+      <select
+        v-else
+        :value="modelValue.category_ids[0] ?? ''"
+        class="w-full rounded-md border border-azul-medio/25 bg-white px-3 py-2.5 text-sm text-dark focus:outline-none focus:ring-2 focus:ring-azul-acero"
+        @change="selectCategory"
+      >
+        <option value="" disabled>Seleccione su rubro principal, luego podrá agregar otros.</option>
+        <option v-for="cat in categories" :key="cat.id" :value="cat.id">{{ cat.name }}</option>
+      </select>
     </div>
 
     <div>

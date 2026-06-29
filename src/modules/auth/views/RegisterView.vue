@@ -1,10 +1,12 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import type { UserRole } from '@/types/database'
 import type { RegisterWizardState } from '@/modules/auth/types'
 import { useAuth } from '@/modules/auth/composables/useAuth'
+import { useAuthStore } from '@/modules/auth/store/auth.store'
 import { useToast } from '@/shared/composables/useToast'
+import { supabase } from '@/lib/supabase'
 import RegisterRoleSelector from '@/modules/auth/components/RegisterRoleSelector.vue'
 import RegisterBaseFormStep from '@/modules/auth/components/RegisterBaseForm.vue'
 import RegisterLocationFormStep from '@/modules/auth/components/RegisterLocationForm.vue'
@@ -12,10 +14,36 @@ import RegisterProfessionalFormStep from '@/modules/auth/components/RegisterProf
 import AppButton from '@/shared/components/AppButton.vue'
 
 const router = useRouter()
+const auth = useAuthStore()
 const { registerClient, registerProfessional } = useAuth()
 const toast = useToast()
 
 const loading = ref(false)
+
+// Validación de email duplicado
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+const emailTaken = ref(false)
+const emailChecking = ref(false)
+const emailError = ref('')
+
+async function checkEmail(): Promise<boolean> {
+  const email = wizard.value.base.email.trim()
+  emailError.value = ''
+  emailTaken.value = false
+  if (!EMAIL_RE.test(email)) return true // el formato lo valida el required/canProceed
+  emailChecking.value = true
+  try {
+    const { data, error } = await supabase.rpc('email_exists', { p_email: email })
+    if (error) return true // fail-open: el signUp final igual detecta duplicados
+    emailTaken.value = data === true
+    if (emailTaken.value) emailError.value = 'Este email ya está registrado. Iniciá sesión.'
+    return !emailTaken.value
+  } catch {
+    return true // fail-open: el signUp final igual detecta duplicados
+  } finally {
+    emailChecking.value = false
+  }
+}
 
 const wizard = ref<RegisterWizardState>({
   step: 0,
@@ -26,6 +54,12 @@ const wizard = ref<RegisterWizardState>({
 
 const totalSteps = ref(3)
 
+// Si el usuario corrige el email, limpiar el estado de "ya registrado"
+watch(() => wizard.value.base.email, () => {
+  emailTaken.value = false
+  emailError.value = ''
+})
+
 function setRole(role: UserRole) {
   wizard.value.base.role = role
   totalSteps.value = role === 'professional' ? 4 : 3
@@ -35,10 +69,16 @@ function canProceed(): boolean {
   const { step, base } = wizard.value
   if (step === 0) return !!base.role
   if (step === 1) {
-    return !!(base.full_name && base.dni && base.email && base.password &&
-      base.password === base.password_confirm && base.password.length >= 8)
+    return !!(base.full_name && !/\d/.test(base.full_name) &&
+      base.dni && EMAIL_RE.test(base.email.trim()) &&
+      !/[a-zA-Z]/.test(base.phone) && base.password &&
+      base.password === base.password_confirm && base.password.length >= 8 &&
+      !emailTaken.value && !emailChecking.value)
   }
-  if (step === 2) return !!(wizard.value.location.city && wizard.value.location.province)
+  if (step === 2) {
+    const l = wizard.value.location
+    return !!(l.city && !/\d/.test(l.city) && l.province && !/\d/.test(l.province) && l.address)
+  }
   if (step === 3) {
     const p = wizard.value.professional
     return !!(p.professional_title && p.category_ids.length > 0)
@@ -55,6 +95,11 @@ async function next() {
   const isLastStep = step === totalSteps.value - 1
 
   if (!isLastStep) {
+    // Antes de salir del paso de datos, chequear que el email no exista
+    if (step === 1) {
+      const ok = await checkEmail()
+      if (!ok) return
+    }
     wizard.value.step++
     return
   }
@@ -67,7 +112,8 @@ async function next() {
     } else {
       await registerProfessional(base, wizard.value.location, wizard.value.professional)
     }
-    router.replace('/auth/success')
+    // Entrar directo a la app según el rol
+    router.replace(auth.dashboardRoute)
   } catch (err: unknown) {
     toast.error(err instanceof Error ? err.message : 'Error al registrarse')
   } finally {
@@ -105,6 +151,8 @@ async function next() {
       <RegisterBaseFormStep
         v-else-if="wizard.step === 1"
         v-model="wizard.base"
+        :email-error="emailError"
+        @email-blur="checkEmail"
       />
 
       <!-- Step 2: Location -->

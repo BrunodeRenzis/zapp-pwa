@@ -191,7 +191,7 @@ async function toggleVisibility(item: PortfolioItem) {
           class="text-xs font-semibold text-azul-acero hover:underline"
           @click="router.push('/professional/plans')"
         >
-          {{ auth.isPremium ? 'Ver plan' : 'Upgradear →' }}
+          {{ auth.isPremium ? 'Ver plan' : 'Mejorar plan →' }}
         </button>
       </div>
     </AppCard>

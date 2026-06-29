@@ -76,7 +76,7 @@ async function save() {
           class="text-xs font-semibold text-azul-acero hover:underline"
           @click="router.push('/client/plans')"
         >
-          {{ auth.isPremium ? 'Ver plan' : 'Upgradear →' }}
+          {{ auth.isPremium ? 'Ver plan' : 'Mejorar plan →' }}
         </button>
       </div>
     </AppCard>
