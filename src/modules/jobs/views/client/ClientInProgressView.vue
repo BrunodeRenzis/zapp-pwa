@@ -83,6 +83,7 @@ function onReportSent() {
         En proceso<span v-if="enProceso.length"> · {{ enProceso.length }}</span>
       </button>
       <button
+        v-if="finalizados.length"
         class="px-3.5 py-1.5 rounded-full text-sm font-semibold transition-all"
         :class="subTab === 'finalizado' ? 'bg-azul-acero text-white' : 'bg-white border border-azul-medio/20 text-dark'"
         @click="subTab = 'finalizado'"

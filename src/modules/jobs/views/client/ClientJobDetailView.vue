@@ -12,7 +12,9 @@ import AppCard from '@/shared/components/AppCard.vue'
 import ReviewModal from '@/shared/components/ReviewModal.vue'
 import JobStatusStepper from '@/modules/jobs/components/JobStatusStepper.vue'
 import SortQuotesModal from '@/modules/jobs/components/SortQuotesModal.vue'
+import CancelJobModal from '@/modules/jobs/components/CancelJobModal.vue'
 import type { QuoteSort } from '@/modules/jobs/components/SortQuotesModal.vue'
+import ReportJobModal from '@/modules/jobs/components/ReportJobModal.vue'
 
 const props = defineProps<{ id: string }>()
 const router = useRouter()
@@ -26,6 +28,17 @@ const paying = ref(false)
 const showReviewModal = ref(false)
 const submittingReview = ref(false)
 const existingReview = ref<{ rating: number; comment: string | null } | null>(null)
+const showCancelModal = ref(false)
+async function onCancelled() {
+  showCancelModal.value = false
+  toast.success('Trabajo cancelado')
+  await jobsStore.fetchJob(props.id)
+}
+const showReportModal = ref(false)
+function onReported() {
+  showReportModal.value = false
+  router.replace('/client/report-sent')
+}
 const sortBy = ref<QuoteSort>('relevancia')
 const showSortModal = ref(false)
 const expandedQuote = ref<string | null>(null)
@@ -219,7 +232,7 @@ async function submitReview(payload: { rating: number; comment: string }) {
 
 <template>
   <div class="px-4 py-5">
-    <button class="flex items-center gap-1.5 text-azul-medio text-sm font-medium mb-4" @click="router.back()">
+    <button class="inline-flex items-center gap-1 bg-terracota hover:bg-terracota-dark text-white text-sm font-semibold px-3.5 py-1.5 rounded-full active:scale-95 transition-all mb-4" @click="router.back()">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6" /></svg>
       Volver
     </button>
@@ -272,6 +285,13 @@ async function submitReview(payload: { rating: number; comment: string }) {
             </a>
           </div>
         </template>
+        <button
+          v-if="job.status === 'open' || job.status === 'quoted'"
+          class="w-full mt-4 border border-terracota text-terracota font-semibold py-3 rounded-xl active:scale-[0.99] transition-transform hover:bg-terracota/5"
+          @click="showCancelModal = true"
+        >
+          Cancelar trabajo
+        </button>
       </div>
 
       <!-- En progreso -->
@@ -286,6 +306,12 @@ async function submitReview(payload: { rating: number; comment: string }) {
           <AppButton variant="ghost" full :loading="completing" @click="completeJob">
             ✅ Marcar como completado
           </AppButton>
+          <button
+            class="w-full mt-2 inline-flex items-center justify-center gap-1.5 border border-terracota text-terracota text-sm font-semibold py-3 rounded-xl transition-colors active:scale-[0.99] hover:bg-terracota/5"
+            @click="showReportModal = true"
+          >
+            🚩 Denunciar al profesional
+          </button>
         </AppCard>
       </template>
 
@@ -433,6 +459,7 @@ async function submitReview(payload: { rating: number; comment: string }) {
             </div>
           </div>
         </div>
+        
       </template>
     </template>
 
@@ -443,6 +470,23 @@ async function submitReview(payload: { rating: number; comment: string }) {
       :loading="submittingReview"
       @submit="submitReview"
       @skip="showReviewModal = false"
+    />
+
+    <!-- Modal de cancelar -->
+    <CancelJobModal
+      v-if="showCancelModal && job"
+      :job="job"
+      :reasons="['Ya resolví el problema', 'Me equivoqué al publicar', 'Prefiero resolverlo de otra forma', 'Otro']"
+      @close="showCancelModal = false"
+      @cancelled="onCancelled"
+    />
+
+    <!-- Modal de reportar -->
+    <ReportJobModal
+      v-if="showReportModal && job"
+      :job="job"
+      @close="showReportModal = false"
+      @sent="onReported"
     />
 
     <!-- Modal ordenar por -->

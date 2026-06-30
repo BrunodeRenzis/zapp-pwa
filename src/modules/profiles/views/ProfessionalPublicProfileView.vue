@@ -111,7 +111,7 @@ function contactDirect() {
 
 <template>
   <div class="relative min-h-full">
-    <button class="flex items-center gap-1.5 text-azul-medio text-sm font-medium px-4 pt-4" @click="router.back()">
+    <button class="inline-flex items-center gap-1 bg-terracota hover:bg-terracota-dark text-white text-sm font-semibold px-3.5 py-1.5 rounded-full active:scale-95 transition-all mt-4 ml-4" @click="router.back()">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6" /></svg>
       Volver
     </button>

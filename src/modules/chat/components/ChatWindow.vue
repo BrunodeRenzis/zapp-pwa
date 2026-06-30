@@ -78,7 +78,7 @@ const subtitle = computed(() => {
         class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-azul-acero hover:bg-azul-acero-dark text-white text-sm font-semibold shrink-0 active:scale-95 transition-all"
         @click="emit('continue')"
       >
-        Continuar
+        Ver detalles
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7" /></svg>
       </button>
     </div>
@@ -104,7 +104,7 @@ const subtitle = computed(() => {
           v-model="input"
           rows="1"
           placeholder="Escriba un mensaje.."
-          class="flex-1 bg-transparent text-sm text-dark placeholder:text-azul-medio/50 focus:outline-none resize-none max-h-24 py-1.5"
+          class="flex-1 bg-transparent text-sm text-dark placeholder:text-azul-medio/50 focus:outline-none resize-none max-h-24 py-1.5 border-0 focus:ring-0"
           @keydown.enter.exact.prevent="send"
         />
         <button

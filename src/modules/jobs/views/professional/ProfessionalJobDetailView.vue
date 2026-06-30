@@ -80,7 +80,7 @@ function onReported() {
 <template>
   <div class="px-4 py-5">
     <button
-      class="inline-flex items-center gap-1 bg-terracota hover:bg-terracota-dark text-white text-sm font-semibold px-3 py-1.5 rounded-lg active:scale-95 transition-all mb-5"
+      class="inline-flex items-center gap-1 bg-terracota hover:bg-terracota-dark text-white text-sm font-semibold px-3 py-1.5 rounded-full active:scale-95 transition-all mb-5"
       @click="router.back()"
     >
       ‹ Volver
@@ -111,7 +111,7 @@ function onReported() {
           </span>
         </div>
 
-        <h1 class="text-lg font-bold text-dark leading-snug mb-1">{{ job.title }}</h1>
+        <h1 class="text-lg font-bold text-dark leading-snug mb-1 wrap-break-word">{{ job.title }}</h1>
         <p class="text-xs text-azul-medio" :class="showStepper ? 'mb-3' : 'mb-4'">
           {{ [job.city, job.province].filter(Boolean).join(', ') }} · Hace {{ timeAgo(job.created_at) }} · {{ job.quotes?.length ?? 0 }} presupuestos
         </p>
@@ -121,7 +121,7 @@ function onReported() {
 
         <!-- Detalles -->
         <h2 class="text-sm font-semibold text-azul-acero mb-1">Detalles del trabajo</h2>
-        <p class="text-sm text-dark leading-relaxed">{{ job.description }}</p>
+        <p class="text-sm text-dark leading-relaxed wrap-break-word whitespace-pre-line">{{ job.description }}</p>
 
         <!-- Fotos -->
         <template v-if="job.photos?.length">

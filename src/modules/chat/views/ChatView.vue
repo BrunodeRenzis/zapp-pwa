@@ -86,7 +86,7 @@ async function handleSend(body: string) {
       ]"
     >
       <div class="px-4 py-3 border-b border-azul-gris/10">
-        <h2 class="font-semibold text-dark">Conversaciones</h2>
+        <h1 class="font-semibold text-dark">Conversaciones</h1>
       </div>
       <div class="flex-1 overflow-y-auto">
         <AppSpinner v-if="loadingConvs" class="py-8" />

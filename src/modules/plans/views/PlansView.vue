@@ -35,7 +35,7 @@ const rows = computed<Row[]>(() => isPro.value
   <div>
     <!-- Header -->
     <div class="bg-azul-acero px-4 pt-6 pb-8 text-white">
-      <button class="flex items-center gap-1 text-white/70 text-sm mb-5" @click="router.back()">
+      <button class="inline-flex items-center gap-1 bg-terracota hover:bg-terracota-dark text-white text-sm font-semibold px-3.5 py-1.5 rounded-full active:scale-95 transition-all mb-5" @click="router.back()">
         ← Volver
       </button>
       <h1 class="text-2xl font-bold leading-tight">Elegí tu plan</h1>

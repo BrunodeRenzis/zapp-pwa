@@ -74,7 +74,7 @@ const stars = computed(() => {
   <div class="pb-8">
     <!-- Back -->
     <div class="px-4 py-4">
-      <button class="flex items-center gap-1 text-azul-medio text-sm" @click="router.back()">
+      <button class="inline-flex items-center gap-1 bg-terracota hover:bg-terracota-dark text-white text-sm font-semibold px-3.5 py-1.5 rounded-full active:scale-95 transition-all mb-3" @click="router.back()">
         ← Volver
       </button>
     </div>

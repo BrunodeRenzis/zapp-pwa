@@ -7,9 +7,6 @@ import { urgencyLabel, timeAgo, jobEstadoLabel, jobEstadoBadge, urgencyDotColor,
 import { usePremiumGate } from '@/shared/composables/usePremiumGate'
 import AppSpinner from '@/shared/components/AppSpinner.vue'
 import JobStatusStepper from '@/modules/jobs/components/JobStatusStepper.vue'
-import CancelJobModal from '@/modules/jobs/components/CancelJobModal.vue'
-import { useToast } from '@/shared/composables/useToast'
-import type { Job } from '@/types/database'
 
 const router = useRouter()
 const jobs = useJobsStore()
@@ -67,23 +64,16 @@ function toggle(id: string) {
   expandedId.value = expandedId.value === id ? null : id
 }
 
-function selectFiltro(f: Filtro) {
-  filtro.value = f
+const draftFiltro = ref<Filtro>('todos')
+function openFilters() {
+  draftFiltro.value = filtro.value
+  showFilters.value = true
+}
+function applyFilters() {
+  filtro.value = draftFiltro.value
   showFilters.value = false
 }
 
-const toast = useToast()
-const cancelTarget = ref<Job | null>(null)
-
-function canCancel(status: string): boolean {
-  return ['open', 'quoted'].includes(status)
-}
-
-async function onCancelled() {
-  cancelTarget.value = null
-  toast.success('Trabajo cancelado')
-  if (auth.user?.id) await jobs.fetchClientJobs(auth.user.id)
-}
 </script>
 
 <template>
@@ -114,28 +104,17 @@ async function onCancelled() {
     <!-- Lista -->
     <div v-else class="px-4 py-4">
       <!-- Filtros -->
-      <div class="relative flex justify-end mb-4">
-        <button
-          class="inline-flex items-center gap-1.5 bg-azul-acero text-white text-sm font-semibold px-3.5 py-1.5 rounded-full active:scale-95 transition-transform"
-          @click="showFilters = !showFilters"
-        >
-          {{ filtros.find(f => f.key === filtro)?.label }}
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M22 3H2l8 9.46V19l4 2v-8.54L22 3z" />
-          </svg>
-        </button>
-        <div v-if="showFilters" class="absolute right-0 top-9 z-10 bg-white rounded-xl border border-azul-medio/15 shadow-lg py-1 w-44">
+        <div class="flex justify-end mb-4">
           <button
-            v-for="f in filtros"
-            :key="f.key"
-            class="w-full text-left px-4 py-2 text-sm transition-colors"
-            :class="filtro === f.key ? 'text-azul-acero font-semibold bg-azul-acero/5' : 'text-dark hover:bg-crema'"
-            @click="selectFiltro(f.key)"
+            class="inline-flex items-center gap-1.5 bg-azul-acero text-white text-sm font-semibold px-3.5 py-1.5 rounded-full active:scale-95 transition-transform"
+            @click="openFilters"
           >
-            {{ f.label }}
+            {{ filtros.find(f => f.key === filtro)?.label }}
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M22 3H2l8 9.46V19l4 2v-8.54L22 3z" />
+            </svg>
           </button>
         </div>
-      </div>
 
       <AppSpinner v-if="jobs.loading" class="py-12" />
 
@@ -178,13 +157,6 @@ async function onCancelled() {
               >
                 Ver estado
               </button>
-              <button
-                v-if="canCancel(job.status)"
-                class="px-4 py-2 rounded-xl border border-terracota text-terracota text-sm font-semibold active:scale-95 transition-transform hover:bg-terracota/5"
-                @click="cancelTarget = job"
-              >
-                Cancelar
-              </button>
             </div>
             <button class="text-azul-medio/50 active:scale-90 transition-transform p-1" @click="toggle(job.id)">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" :class="expandedId === job.id ? 'rotate-180' : ''">
@@ -211,12 +183,45 @@ async function onCancelled() {
         <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#1E2A35" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14" /></svg>
       </button>
     </div>
-    <CancelJobModal
-      v-if="cancelTarget"
-      :job="cancelTarget"
-      :reasons="['Ya resolví el problema', 'Me equivoqué al publicar', 'Prefiero resolverlo de otra forma', 'Otro']"
-      @close="cancelTarget = null"
-      @cancelled="onCancelled"
-    />
+    <!-- Modal de filtros (cajonera) -->
+    <Teleport to="body">
+      <div
+        v-if="showFilters"
+        class="fixed inset-0 z-50 flex items-end justify-center bg-black/40 backdrop-blur-sm"
+        @click.self="showFilters = false"
+      >
+        <div class="w-full max-w-md bg-white rounded-t-2xl px-5 pt-5 pb-8">
+          <div class="flex items-center justify-between mb-5">
+            <h2 class="text-lg font-bold text-dark">Filtrar solicitudes</h2>
+            <button class="text-terracota" @click="showFilters = false">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12" /></svg>
+            </button>
+          </div>
+
+          <p class="text-sm font-semibold text-dark mb-2">Estado del trabajo</p>
+          <div class="flex flex-wrap gap-2 mb-6">
+            <button
+              v-for="f in filtros"
+              :key="f.key"
+              type="button"
+              class="px-3.5 py-1.5 rounded-full text-sm font-medium border transition-all"
+              :class="draftFiltro === f.key ? 'bg-azul-acero border-azul-acero text-white' : 'bg-white border-azul-medio/25 text-azul-medio'"
+              @click="draftFiltro = f.key"
+            >
+              {{ f.label }}
+            </button>
+          </div>
+
+          <div class="flex gap-3">
+            <button
+              class="w-full bg-azul-acero hover:bg-azul-acero-dark text-white font-semibold py-3 rounded-xl transition-colors active:scale-[0.99]"
+              @click="applyFilters"
+            >
+              Aplicar filtros
+            </button>
+          </div>
+        </div>
+      </div>
+    </Teleport>
   </div>
 </template>
