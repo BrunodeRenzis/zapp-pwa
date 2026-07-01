@@ -148,5 +148,33 @@ export const useJobsStore = defineStore('jobs', () => {
     if (currentJob.value?.id === id) currentJob.value.status = 'cancelled'
   }
 
-  return { jobs, currentJob, categories, loading, fetchCategories, fetchClientJobs, fetchProfessionalFeed, fetchDirectRequests, fetchJob, createJob, createDirectRequest, cancelJob }
+  // Trabajos finalizados por el profesional que todavía NO están publicados en su galería.
+  // Mientras haya alguno, no puede tomar un trabajo nuevo.
+  async function unpublishedCompletedCount(professionalId: string): Promise<number> {
+    const { data: completed } = await supabase
+      .from('jobs')
+      .select('id')
+      .eq('selected_professional_id', professionalId)
+      .eq('status', 'completed')
+    if (!completed?.length) return 0
+    const { data: published } = await supabase
+      .from('portfolio_items')
+      .select('job_id')
+      .eq('professional_id', professionalId)
+    const pub = new Set((published ?? []).map((p: { job_id: string }) => p.job_id))
+    return (completed as { id: string }[]).filter(c => !pub.has(c.id)).length
+  }
+
+  // ¿El usuario ya denunció a la contraparte? (causa requerida para cancelar en proceso)
+  async function hasReportedCounterpart(reporterId: string, reportedId: string): Promise<boolean> {
+    const { data } = await supabase
+      .from('reports')
+      .select('id')
+      .eq('reporter_id', reporterId)
+      .eq('reported_id', reportedId)
+      .limit(1)
+    return !!data && data.length > 0
+  }
+
+  return { jobs, currentJob, categories, loading, fetchCategories, fetchClientJobs, fetchProfessionalFeed, fetchDirectRequests, fetchJob, createJob, createDirectRequest, cancelJob, hasReportedCounterpart, unpublishedCompletedCount }
 })

@@ -44,6 +44,8 @@ const isSelectedPro = computed(() => job.value?.selected_professional_id === aut
 const isActiveWork = computed(() =>
   isSelectedPro.value && (job.value?.status === 'accepted' || job.value?.status === 'in_progress')
 )
+// El profesional ya finalizó (subió fotos): queda a la espera de que el cliente confirme
+const alreadyFinalized = computed(() => (job.value?.completion_photos?.length ?? 0) > 0)
 // El stepper se muestra siempre (incluye la fase de presupuestos pendientes)
 const showStepper = computed(() => !!job.value)
 
@@ -61,6 +63,18 @@ const distanceKm = computed<number | null>(() => {
   return haversineKm(cLat, cLng, j.latitude, j.longitude)
 })
 
+// No se puede tomar un trabajo nuevo si hay trabajos finalizados sin publicar en la galería
+async function requestQuote() {
+  if (!auth.user?.id) return
+  const pendientes = await jobsStore.unpublishedCompletedCount(auth.user.id)
+  if (pendientes > 0) {
+    const plural = pendientes > 1
+    toast.error(`Tenés ${pendientes} trabajo${plural ? 's' : ''} finalizado${plural ? 's' : ''} sin publicar en tu galería. Subí las fotos del antes y después para publicarlo${plural ? 's' : ''} antes de tomar un nuevo trabajo.`)
+    return
+  }
+  showQuoteModal.value = true
+}
+
 function onQuoteSent() {
   showQuoteModal.value = false
   toast.success('Presupuesto enviado exitosamente')
@@ -74,6 +88,21 @@ function onCancelled() {
 function onReported() {
   showReportModal.value = false
   router.replace('/professional/report-sent')
+}
+
+// Un trabajo EN PROCESO solo se puede cancelar si antes se denunció (causa)
+async function requestCancel() {
+  const j = job.value
+  if (!j || !auth.user?.id) return
+  if (j.status === 'in_progress') {
+    const denunciado = await jobsStore.hasReportedCounterpart(auth.user.id, j.client_id)
+    if (!denunciado) {
+      toast.error('Para cancelar un trabajo en proceso primero tenés que denunciar al cliente. No se puede cancelar sin una causa.')
+      showReportModal.value = true
+      return
+    }
+  }
+  showCancelModal.value = true
 }
 </script>
 
@@ -148,35 +177,42 @@ function onReported() {
       <button
         v-if="!myQuote && canQuote"
         class="w-full bg-azul-acero hover:bg-azul-acero-dark text-white font-semibold py-3.5 rounded-xl transition-colors active:scale-[0.99] mt-4"
-        @click="showQuoteModal = true"
+        @click="requestQuote"
       >
         Enviar presupuesto
       </button>
 
       <!-- Acciones de trabajo en proceso -->
       <template v-if="isActiveWork">
-        <!-- Finalizar arriba -->
-        <button
-          class="w-full bg-amarillo hover:bg-amarillo-dark text-dark font-semibold py-3.5 rounded-xl transition-colors active:scale-[0.99] mt-4"
-          @click="router.push(`/professional/jobs/${job.id}/finish`)"
-        >
-          Finalizar trabajo
-        </button>
-        <!-- Denunciar + Cancelar abajo -->
-        <div class="flex gap-3 mt-3">
-          <button
-            class="flex-1 inline-flex items-center justify-center gap-1.5 border border-terracota text-terracota text-sm font-semibold py-3 rounded-xl transition-colors active:scale-[0.99] hover:bg-terracota/5"
-            @click="showReportModal = true"
-          >
-            🚩 Denunciar al cliente
-          </button>
-          <button
-            class="flex-1 inline-flex items-center justify-center gap-1.5 border border-terracota text-terracota text-sm font-semibold py-3 rounded-xl transition-colors active:scale-[0.99] hover:bg-terracota/5"
-            @click="showCancelModal = true"
-          >
-            ✕ Cancelar trabajo
-          </button>
+        <!-- Ya finalizado por el profesional: esperando confirmación del cliente -->
+        <div v-if="alreadyFinalized" class="mt-4 rounded-xl bg-amarillo/15 border border-amarillo/40 px-4 py-3 text-center">
+          <p class="text-sm font-semibold text-dark">✓ Trabajo finalizado</p>
+          <p class="text-xs text-azul-medio mt-0.5">Esperando que el cliente confirme la finalización.</p>
         </div>
+        <template v-else>
+          <!-- Finalizar arriba -->
+          <button
+            class="w-full bg-amarillo hover:bg-amarillo-dark text-dark font-semibold py-3.5 rounded-xl transition-colors active:scale-[0.99] mt-4"
+            @click="router.push(`/professional/jobs/${job.id}/finish`)"
+          >
+            Finalizar trabajo
+          </button>
+          <!-- Denunciar + Cancelar abajo -->
+          <div class="flex gap-3 mt-3">
+            <button
+              class="flex-1 inline-flex items-center justify-center gap-1.5 border border-terracota text-terracota text-sm font-semibold py-3 rounded-xl transition-colors active:scale-[0.99] hover:bg-terracota/5"
+              @click="showReportModal = true"
+            >
+              🚩 Denunciar al cliente
+            </button>
+            <button
+              class="flex-1 inline-flex items-center justify-center gap-1.5 border border-terracota text-terracota text-sm font-semibold py-3 rounded-xl transition-colors active:scale-[0.99] hover:bg-terracota/5"
+              @click="requestCancel"
+            >
+              ✕ Cancelar trabajo
+            </button>
+          </div>
+        </template>
       </template>
 
       <!-- Completado: ir al chat / calificar -->

@@ -42,7 +42,18 @@ function toggle(id: string) {
   expandedId.value = expandedId.value === id ? null : id
 }
 
-function openCancel(job: Job) {
+async function openCancel(job: Job) {
+  // Un trabajo EN PROCESO solo se puede cancelar si antes se denunció (causa)
+  if (job.status === 'in_progress') {
+    const denunciado = job.selected_professional_id
+      ? await jobs.hasReportedCounterpart(auth.user!.id, job.selected_professional_id)
+      : false
+    if (!denunciado) {
+      toast.error('Para cancelar un trabajo en proceso primero tenés que denunciar al profesional. No se puede cancelar sin una causa.')
+      denunciar(job)
+      return
+    }
+  }
   cancelTarget.value = job
   cancelReason.value = 'Ya no necesito el trabajo'
 }

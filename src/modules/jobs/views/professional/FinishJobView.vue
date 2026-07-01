@@ -89,14 +89,15 @@ async function markDone() {
       if (portErr) throw new Error('No se pudo publicar el trabajo en tu galería. Reintentá.')
     }
 
-    // Recién ahora marcar el trabajo como completado
+    // El profesional finaliza (fotos + galería) pero el trabajo queda EN PROCESO
+    // hasta que el CLIENTE confirme la finalización.
     const { error } = await supabase.from('jobs').update({
-      status: 'completed',
       completion_photos: photos,
       completion_message: message.value.trim() || null
     }).eq('id', job.value.id)
     if (error) throw new Error(error.message)
 
+    toast.success('Trabajo finalizado. Esperá la confirmación del cliente.')
     router.replace(`/professional/jobs/${job.value.id}/rate-client`)
   } catch (err: unknown) {
     toast.error(err instanceof Error ? err.message : 'Error al finalizar el trabajo')

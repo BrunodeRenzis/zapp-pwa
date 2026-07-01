@@ -23,7 +23,6 @@ const auth = useAuthStore()
 const toast = useToast()
 
 const accepting = ref<string | null>(null)
-const completing = ref(false)
 const paying = ref(false)
 const showReviewModal = ref(false)
 const submittingReview = ref(false)
@@ -39,6 +38,40 @@ function onReported() {
   showReportModal.value = false
   router.replace('/client/report-sent')
 }
+
+// El cliente CONFIRMA la finalización (el profesional es quien finaliza con fotos)
+const confirming = ref(false)
+async function confirmarFinalizacion() {
+  if (!job.value || !proFinalized.value) return
+  confirming.value = true
+  try {
+    const { error } = await supabase.from('jobs').update({ status: 'completed' }).eq('id', job.value.id)
+    if (error) throw new Error(error.message)
+    await jobsStore.fetchJob(props.id)
+    showReviewModal.value = true
+  } catch (err: unknown) {
+    toast.error(err instanceof Error ? err.message : 'Error al confirmar la finalización')
+  } finally {
+    confirming.value = false
+  }
+}
+
+// Cancelar en proceso: requiere haber denunciado antes (causa)
+async function requestCancel() {
+  const j = job.value
+  if (!j || !auth.user?.id) return
+  if (j.status === 'in_progress') {
+    const denunciado = j.selected_professional_id
+      ? await jobsStore.hasReportedCounterpart(auth.user.id, j.selected_professional_id)
+      : false
+    if (!denunciado) {
+      toast.error('Para cancelar un trabajo en proceso primero tenés que denunciar al profesional. No se puede cancelar sin una causa.')
+      showReportModal.value = true
+      return
+    }
+  }
+  showCancelModal.value = true
+}
 const sortBy = ref<QuoteSort>('relevancia')
 const showSortModal = ref(false)
 const expandedQuote = ref<string | null>(null)
@@ -47,6 +80,8 @@ function toggleQuote(id: string) {
 }
 
 const isDirect = computed(() => job.value?.is_direct === true)
+// El profesional ya finalizó (subió las fotos del "después"): recién ahí el cliente puede confirmar
+const proFinalized = computed(() => (job.value?.completion_photos?.length ?? 0) > 0)
 
 function haversineKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
   const R = 6371
@@ -192,21 +227,6 @@ async function payAndStart() {
   }
 }
 
-async function completeJob() {
-  if (!job.value) return
-  completing.value = true
-  try {
-    const { error } = await supabase.from('jobs').update({ status: 'completed' }).eq('id', job.value.id)
-    if (error) throw new Error(error.message)
-    await jobsStore.fetchJob(props.id)
-    showReviewModal.value = true
-  } catch (err: unknown) {
-    toast.error(err instanceof Error ? err.message : 'Error al completar el trabajo')
-  } finally {
-    completing.value = false
-  }
-}
-
 async function submitReview(payload: { rating: number; comment: string }) {
   if (!auth.user?.id || !job.value?.selected_professional_id) return
   submittingReview.value = true
@@ -285,34 +305,61 @@ async function submitReview(payload: { rating: number; comment: string }) {
             </a>
           </div>
         </template>
-        <button
-          v-if="job.status === 'open' || job.status === 'quoted'"
-          class="w-full mt-4 border border-terracota text-terracota font-semibold py-3 rounded-xl active:scale-[0.99] transition-transform hover:bg-terracota/5"
-          @click="showCancelModal = true"
-        >
-          Cancelar trabajo
-        </button>
       </div>
+
+      <!-- Cancelar trabajo (mientras espera presupuestos) -->
+      <button
+        v-if="job.status === 'open' || job.status === 'quoted'"
+        class="w-full mb-5 border border-terracota text-terracota font-semibold py-3 rounded-xl active:scale-[0.99] transition-transform hover:bg-terracota/5"
+        @click="showCancelModal = true"
+      >
+        ✕ Cancelar trabajo
+      </button>
 
       <!-- En progreso -->
       <template v-if="job.status === 'in_progress'">
-        <AppCard class="mb-4">
-          <div class="flex items-center gap-2 text-green-600 font-semibold mb-3">
-            <span>✓</span> Trabajo en curso
-          </div>
-          <AppButton variant="secondary" full class="mb-2" @click="router.push('/client/chat')">
-            💬 Ir al chat con el profesional
-          </AppButton>
-          <AppButton variant="ghost" full :loading="completing" @click="completeJob">
-            ✅ Marcar como completado
-          </AppButton>
+        <!-- Confirmar finalización (habilitado recién cuando el profesional finalizó) -->
+        <button
+          class="w-full bg-amarillo hover:bg-amarillo-dark disabled:opacity-40 disabled:cursor-not-allowed text-dark font-semibold py-3.5 rounded-xl transition-colors active:scale-[0.99] flex items-center justify-center gap-2"
+          :disabled="confirming || !proFinalized"
+          @click="confirmarFinalizacion"
+        >
+          <svg v-if="confirming" class="animate-spin h-4 w-4" viewBox="0 0 24 24" fill="none">
+            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
+            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+          </svg>
+          Confirmar finalización del trabajo
+        </button>
+        <p v-if="!proFinalized" class="text-xs text-azul-medio text-center mt-1.5">
+          Esperando que el profesional finalice el trabajo.
+        </p>
+
+        <!-- Ir al chat -->
+        <button
+          class="w-full mt-3 bg-azul-acero hover:bg-azul-acero-dark text-white font-semibold py-3.5 rounded-xl transition-colors active:scale-[0.99] inline-flex items-center justify-center gap-2"
+          @click="router.push('/client/chat')"
+        >
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" />
+          </svg>
+          Ir al chat con el profesional
+        </button>
+
+        <!-- Denunciar + Cancelar -->
+        <div class="flex gap-3 mt-3 mb-4">
           <button
-            class="w-full mt-2 inline-flex items-center justify-center gap-1.5 border border-terracota text-terracota text-sm font-semibold py-3 rounded-xl transition-colors active:scale-[0.99] hover:bg-terracota/5"
+            class="flex-1 inline-flex items-center justify-center gap-1.5 border border-terracota text-terracota text-sm font-semibold py-3 rounded-xl transition-colors active:scale-[0.99] hover:bg-terracota/5"
             @click="showReportModal = true"
           >
             🚩 Denunciar al profesional
           </button>
-        </AppCard>
+          <button
+            class="flex-1 inline-flex items-center justify-center gap-1.5 bg-terracota hover:bg-terracota-dark text-white text-sm font-semibold py-3 rounded-xl transition-colors active:scale-[0.99]"
+            @click="requestCancel"
+          >
+            ✕ Cancelar trabajo
+          </button>
+        </div>
       </template>
 
       <!-- Completado -->
