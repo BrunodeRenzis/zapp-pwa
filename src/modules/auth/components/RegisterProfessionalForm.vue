@@ -51,17 +51,78 @@ function selectCategory(e: Event) {
 <template>
   <div class="flex flex-col gap-4">
     <h2 class="text-xl font-bold text-dark text-center">Tu perfil profesional</h2>
+    <!-- TODO Agregar estilos -->
+    <!-- TODO Agregar logica para ocultar inputs que contengan btns de si o no. En caso de seleccionar no, el formulario debe mandar un no en ese campo -->
+    <!-- TODO Agregar filas nuevas a la tabla correspondiente en supabase en caso de que estemos de acuerdo en que este formato de certificacion se queda -->
+    <fieldset>
+      <label for="accreditation_type">Seleccione el tipo de acreditación</label>
+      <select name="accreditation_type" id="accreditation_type">
+        <option value="empty" selected>Seleccione una opción</option>
+        <option value="Matricula">Matricula</option>
+        <option value="Certificacion">Certificación</option>
+        <option value="Formacion-Profesional">Formación profesional</option>
+      </select>
+    </fieldset>
 
+    <fieldset>
+      <label for="issuing_institution">Organismo emisor de la acreditación</label>
+      <select name="issuing_institution" id="issuing_institution">
+        <option value="empty" selected>Seleccione una opción</option>
+        <option value="COPIME">COPIME</option>
+        <option value="IERIC">IERIC</option>
+        <option value="MetroGAS">MetroGAS</option>
+      </select>
+    </fieldset>
+
+    <fieldset>
+      <label for="issuing_institution">Título de la acreditación</label>
+      <input type="text" name="issuing_institution" id="issuing_institution" placeholder="Ej: Electricista Matriculado">
+    </fieldset>
+    
     <AppInput
       :model-value="modelValue.professional_title"
-      label="Título profesional"
+      label="Título de la acreditación"
       placeholder="Ej: Electricista matriculado"
+      name="professional_title"
       required
       @update:model-value="update('professional_title', $event)"
     />
 
+    <div class="container_input">
+      <div class="container_text_btns">
+        <p class="text_container">Contás con numero de matricula?</p>
+        <button class="btn">Si</button>
+        <button class="btn">No</button>
+      </div>
+
+      <fieldset>
+        <label for="registration_number">Numero de matricula</label>
+        <input type="text" name="registration_number" id="registration_number" placeholder="Ej: 224367">
+      </fieldset>
+    </div>
+
+    <fieldset>
+      <label for="professional_category">Ingrese su categoría o nivel</label>
+      <input type="text" name="professional_category" id="professional_category" placeholder="Ej: 2ª categoría">
+    </fieldset>
+
+    <fieldset>
+      <label for="issuing_date">Ingrese la fecha de emisión de su acreditación</label>
+      <input type="date" name="issuing_date" id="issuing_date">
+    </fieldset>
+
+    <fieldset>
+      <label for="expiration_date">Ingrese la fecha de vencimiento de su acreditación</label>
+      <input type="date" name="expiration_date" id="expiration_date">
+    </fieldset>
+
+    <fieldset>
+      <label for="verification_link">Link de verificación oficial</label>
+      <input type="text" name="verification_link" id="verification_link">
+    </fieldset>
+
     <!-- Certificado de matrícula -->
-    <div>
+    <!-- <div>
       <label class="text-sm font-medium text-azul-medio block mb-1.5">
         Certificado de matrícula <span class="text-xs font-normal text-azul-medio/60">(opcional)</span>
       </label>
@@ -118,6 +179,6 @@ function selectCategory(e: Event) {
         class="w-full rounded-md border border-azul-medio/25 bg-white px-3 py-2.5 text-sm text-dark placeholder:text-azul-medio/40 focus:outline-none focus:ring-2 focus:ring-azul-acero resize-none"
         @input="update('description', ($event.target as HTMLTextAreaElement).value)"
       />
-    </div>
+    </div> -->
   </div>
 </template>
