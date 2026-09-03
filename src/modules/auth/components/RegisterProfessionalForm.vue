@@ -121,6 +121,14 @@ function selectCategory(e: Event) {
       <input type="text" name="verification_link" id="verification_link">
     </fieldset>
 
+    <fieldset>
+      <label class="text-sm font-medium text-azul-medio block mb-1.5">
+        Subir certificado/matricula <span class="text-xs font-normal text-azul-medio/60">(opcional)</span>
+      </label>
+      <input ref="licenseInput" type="file" accept="image/*" class="hidden" @change="onLicense" />
+    </fieldset>
+
+
     <!-- Certificado de matrícula -->
     <!-- <div>
       <label class="text-sm font-medium text-azul-medio block mb-1.5">
