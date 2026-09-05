@@ -11,6 +11,8 @@ import AppInput from '@/shared/components/AppInput.vue'
 import AppButton from '@/shared/components/AppButton.vue'
 import AppCard from '@/shared/components/AppCard.vue'
 import AppSpinner from '@/shared/components/AppSpinner.vue'
+import ArrowIcon from '@/assets/icons/ArrowIcon.vue'
+import CertificationIcon from '@/assets/icons/CertificationIcon.vue'
 
 const auth = useAuthStore()
 const { updateProfile } = useProfiles()
@@ -157,6 +159,35 @@ async function toggleVisibility(item: PortfolioItem) {
         <p class="text-sm text-azul-medio">{{ auth.profile?.professional_title }}</p>
         <p class="text-xs text-azul-medio/60">DNI {{ auth.profile?.dni }}</p>
       </div>
+    </div>
+
+    <!-- Datos de la acreditacion del profesional -->
+    <div class="mb-5">
+      <h2 class="text-sm font-semibold text-dark mb-2">Datos de acreditación del profesional</h2>
+      <AppCard>
+        <div class="flex text-center gap-3 flex-col mb-2">
+          <div class="flex flex-row justify-start gap-2">
+            <p><strong>Tipo de acreditación</strong>:</p>
+            <p>Certificación</p>
+          </div>
+          <div class="flex flex-row justify-start gap-2">
+            <p><strong>Organismo emisor</strong>:</p>
+            <p>IERIC</p>
+          </div>
+          <div class="flex flex-row justify-start gap-2">
+            <p><strong>Titulo otorgado</strong></p>
+            <p>Carpintero certificado</p>
+          </div>
+          <div class="flex flex-row justify-start gap-2">
+            <p><strong>Numero de matricula</strong></p>
+            <p>#000000</p>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 text-center gap-2">
+          <a href="#" class="bg-terracota hover:bg-terracota/90 rounded-sm text-white p-[5px] flex flex-row justify-between items-center">Ir al registro institucional <ArrowIcon class="w-[10px]" /></a>
+          <a href="#" class="bg-azul-acero hover:bg-azul-acero/90 rounded-sm text-white p-[5px] flex flex-row justify-between items-end">Ver matricula <CertificationIcon class="w-[20px]" /></a>
+        </div>
+      </AppCard>
     </div>
 
     <!-- Stats -->

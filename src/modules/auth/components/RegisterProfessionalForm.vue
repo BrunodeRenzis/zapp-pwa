@@ -54,7 +54,7 @@ function selectCategory(e: Event) {
     <!-- TODO Agregar estilos -->
     <!-- TODO Agregar logica para ocultar inputs que contengan btns de si o no. En caso de seleccionar no, el formulario debe mandar un no en ese campo -->
     <!-- TODO Agregar filas nuevas a la tabla correspondiente en supabase en caso de que estemos de acuerdo en que este formato de certificacion se queda -->
-    <fieldset>
+    <!-- <fieldset>
       <label for="accreditation_type">Seleccione el tipo de acreditación</label>
       <select name="accreditation_type" id="accreditation_type">
         <option value="empty" selected>Seleccione una opción</option>
@@ -78,15 +78,6 @@ function selectCategory(e: Event) {
       <label for="issuing_institution">Título de la acreditación</label>
       <input type="text" name="issuing_institution" id="issuing_institution" placeholder="Ej: Electricista Matriculado">
     </fieldset>
-    
-    <AppInput
-      :model-value="modelValue.professional_title"
-      label="Título de la acreditación"
-      placeholder="Ej: Electricista matriculado"
-      name="professional_title"
-      required
-      @update:model-value="update('professional_title', $event)"
-    />
 
     <div class="container_input">
       <div class="container_text_btns">
@@ -126,11 +117,20 @@ function selectCategory(e: Event) {
         Subir certificado/matricula <span class="text-xs font-normal text-azul-medio/60">(opcional)</span>
       </label>
       <input ref="licenseInput" type="file" accept="image/*" class="hidden" @change="onLicense" />
-    </fieldset>
+    </fieldset> -->
 
 
     <!-- Certificado de matrícula -->
-    <!-- <div>
+     <AppInput
+      :model-value="modelValue.professional_title"
+      label="Título de la acreditación"
+      placeholder="Ej: Electricista matriculado"
+      name="professional_title"
+      required
+      @update:model-value="update('professional_title', $event)"
+    />
+    
+    <div>
       <label class="text-sm font-medium text-azul-medio block mb-1.5">
         Certificado de matrícula <span class="text-xs font-normal text-azul-medio/60">(opcional)</span>
       </label>
@@ -187,6 +187,6 @@ function selectCategory(e: Event) {
         class="w-full rounded-md border border-azul-medio/25 bg-white px-3 py-2.5 text-sm text-dark placeholder:text-azul-medio/40 focus:outline-none focus:ring-2 focus:ring-azul-acero resize-none"
         @input="update('description', ($event.target as HTMLTextAreaElement).value)"
       />
-    </div> -->
+    </div>
   </div>
 </template>
