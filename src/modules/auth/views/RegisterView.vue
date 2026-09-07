@@ -49,7 +49,21 @@ const wizard = ref<RegisterWizardState>({
   step: 0,
   base: { role: 'client', full_name: '', email: '', password: '', password_confirm: '', dni: '', phone: '' },
   location: { city: '', province: '', address: '', latitude: null, longitude: null },
-  professional: { professional_title: '', category_ids: [], description: '', license_file: null }
+  professional: {
+    category_ids: [],
+    accreditation_type: '',
+    accreditation_type_other: '',
+    issuing_institution: '',
+    issuing_institution_other: '',
+    professional_title: '', 
+    registration_number: '',
+    professional_category: '',
+    issuing_date: '',
+    expiration_date: '',
+    verification_link: '',
+    license_file: null ,
+    description: '', 
+    }
 })
 
 const totalSteps = ref(3)

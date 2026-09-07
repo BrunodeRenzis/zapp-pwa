@@ -24,10 +24,19 @@ export interface RegisterLocationForm {
 }
 
 export interface RegisterProfessionalForm {
-  professional_title: string
   category_ids: string[]
-  description: string
+  accreditation_type: string
+  accreditation_type_other: string
+  issuing_institution: string
+  issuing_institution_other?: string
+  professional_title: string
+  registration_number: string
+  professional_category: string
+  issuing_date: string
+  expiration_date: string
+  verification_link: string
   license_file: File | null
+  description: string
 }
 
 export interface RegisterWizardState {
