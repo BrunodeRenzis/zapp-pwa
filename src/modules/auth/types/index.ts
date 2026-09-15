@@ -31,7 +31,7 @@ export interface RegisterProfessionalForm {
   issuing_institution_other?: string
   professional_title: string
   registration_number: string
-  professional_category: string
+  professional_category_number: string
   issuing_date: string
   expiration_date: string
   verification_link: string
@@ -45,3 +45,6 @@ export interface RegisterWizardState {
   location: RegisterLocationForm
   professional: RegisterProfessionalForm
 }
+
+
+// null value in column "professional_title" of relation "certifications" violates not-null constraint

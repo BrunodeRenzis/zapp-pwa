@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted, reactive, computed } from 'vue'
+import { ref, onMounted, reactive, computed, watch } from 'vue'
 import type { RegisterProfessionalForm } from '@/modules/auth/types'
 import type { ServiceCategory } from '@/types/database'
 import { supabase } from '@/lib/supabase'
@@ -13,8 +13,9 @@ const categories = ref<ServiceCategory[]>([])
 const loadingCats = ref(true)
 
 const fieldVisibility = reactive({
+  expiration_date: false,
   registration_number: false,
-  professional_category: false,
+  professional_category_number: false,
   verification_link: false,
   description: false,
 })
@@ -22,6 +23,26 @@ const fieldVisibility = reactive({
 const isAccreditationTypeOther = computed(() => props.modelValue.accreditation_type === 'Otro')
 const isIssuingInstitutionOther = computed(() => props.modelValue.issuing_institution === 'Otro')
 
+// Al tocar "No", limpiamos el/los campo(s) asociados en el estado del form.
+// Así, cuando llegue el momento de mandar a Supabase, ya no queda data vieja "fantasma".
+watch(() => fieldVisibility.expiration_date, (visible) => {
+  if (!visible) {
+    update('issuing_date', '')
+    update('expiration_date', '')
+  }
+})
+
+watch(() => fieldVisibility.registration_number, (visible) => {
+  if (!visible) update('registration_number', '')
+})
+
+watch(() => fieldVisibility.professional_category_number, (visible) => {
+  if (!visible) update('professional_category_number', '')
+})
+
+watch(() => fieldVisibility.verification_link, (visible) => {
+  if (!visible) update('verification_link', '')
+})
 
 onMounted(async () => {
   const { data } = await supabase
@@ -102,7 +123,7 @@ function selectCategory(e: Event) {
 
       <AppInput
       v-if="isAccreditationTypeOther"
-      :model-value="modelValue.issuing_institution_other"
+      :model-value="modelValue.accreditation_type_other"
       label="Ingrese el tipo de acreditación que corresponda a su oficio"
       name="accreditation_type_other"
       required
@@ -110,30 +131,58 @@ function selectCategory(e: Event) {
       />
     </fieldset>
 
-    <div>
-      <label class="text-sm font-medium text-azul-gris block mb-1.5">Vigencia de la acreditación</label>
-      <div class="container-inputs flex flex-row justify-between items-end">
-        <AppInput
-        :model-value="modelValue.issuing_date"
-        type="date"
-        label="Desde..."
-        name="issuing_date"
-        required
-        @update:model-value="update('issuing_date', $event)"
-        />
-  
-        <span class="text-azul-gris/40 text-sm shrink-0 pb-[10]">→</span>
-  
-        <AppInput
-        :model-value="modelValue.expiration_date"
-        type="date"
-        label="Hasta..."
-        name="expiration_date"
-        required
-        @update:model-value="update('expiration_date', $event)"
-        />
+     <div>
+      <p class="text-sm font-medium text-azul-gris mb-2">¿Tu acreditación tiene fecha de expiración?</p>
+      <div class="flex gap-2">
+        <button
+          type="button"
+          class="px-4 py-1.5 rounded-full text-sm font-medium border transition-colors"
+          :class="fieldVisibility.expiration_date
+            ? 'bg-azul-acero text-white border-azul-acero'
+            : 'bg-white text-azul-gris border-azul-gris/25 hover:border-azul-gris/40'"
+          @click="fieldVisibility.expiration_date = true"
+        >
+          Sí
+        </button>
+        <button
+          type="button"
+          class="px-4 py-1.5 rounded-full text-sm font-medium border transition-colors"
+          :class="!fieldVisibility.expiration_date
+            ? 'bg-azul-acero text-white border-azul-acero'
+            : 'bg-white text-azul-gris border-azul-gris/25 hover:border-azul-gris/40'"
+          @click="fieldVisibility.expiration_date = false"
+        >
+          No
+        </button>
       </div>
+
+      <div v-if="fieldVisibility.expiration_date">
+        <label class="text-sm font-medium text-azul-gris block mb-1.5">Vigencia de la acreditación o certificación</label>
+        <div class="container-inputs flex flex-row justify-between items-end">
+          <AppInput
+          :model-value="modelValue.issuing_date"
+          type="date"
+          label="Desde..."
+          name="issuing_date"
+          required
+          @update:model-value="update('issuing_date', $event)"
+          />
+        
+          <span class="text-azul-gris/40 text-sm shrink-0 pb-[10]">→</span>
+        
+          <AppInput
+          :model-value="modelValue.expiration_date"
+          type="date"
+          label="Hasta..."
+          name="expiration_date"
+          required
+          @update:model-value="update('expiration_date', $event)"
+          />
+        </div>
+      </div>
+      
     </div>
+
 
     <fieldset>
       <label for="issuing_institution" class="text-sm font-medium text-azul-gris">Organismo emisor de la acreditación <span class="text-terracota ml-0.5">*</span></label>
@@ -144,7 +193,7 @@ function selectCategory(e: Event) {
       id="issuing_institution"
       @change="selectChange('issuing_institution')($event)"
       >
-        <option value="empty" selected disabled>Seleccione una opción</option>
+        <option value="empty" disabled>Seleccione una opción</option>
         <option value="COPIME">COPIME</option>
         <option value="IERIC">IERIC</option>
         <option value="MetroGAS">MetroGAS</option>
@@ -171,55 +220,108 @@ function selectCategory(e: Event) {
     />
 
     <!-- TODO agregar estilos a los botones y al texto -->
-    <div class="">
-      <div class="">
-        <p class="">¿Contas con numero de matricula o certificado?</p>
-        <div class="">
-          <button type="button" @click="fieldVisibility.registration_number = true">Si</button>
-          <button type="button" @click="fieldVisibility.registration_number = false">No</button>
-        </div>
+    <div>
+      <p class="text-sm font-medium text-azul-gris mb-2">¿Contás con número de matrícula o certificado?</p>
+      <div class="flex gap-2">
+        <button
+          type="button"
+          class="px-4 py-1.5 rounded-full text-sm font-medium border transition-colors"
+          :class="fieldVisibility.registration_number
+            ? 'bg-azul-acero text-white border-azul-acero'
+            : 'bg-white text-azul-gris border-azul-gris/25 hover:border-azul-gris/40'"
+          @click="fieldVisibility.registration_number = true"
+        >
+          Sí
+        </button>
+        <button
+          type="button"
+          class="px-4 py-1.5 rounded-full text-sm font-medium border transition-colors"
+          :class="!fieldVisibility.registration_number
+            ? 'bg-azul-acero text-white border-azul-acero'
+            : 'bg-white text-azul-gris border-azul-gris/25 hover:border-azul-gris/40'"
+          @click="fieldVisibility.registration_number = false"
+        >
+          No
+        </button>
       </div>
       <AppInput
-      v-if="fieldVisibility.registration_number"
-      :model-value="modelValue.registration_number"
-      label="Numero de matricula/certificación/otro (opcional)"
-      placeholder="Ej: #123456"
-      name="registration_number"
-      @update:model-value="update('registration_number', $event)"
+        v-if="fieldVisibility.registration_number"
+        :model-value="modelValue.registration_number"
+        label="Numero de matricula/certificación/otro (opcional)"
+        placeholder="Ej: #123456"
+        name="registration_number"
+        class="mt-2"
+        @update:model-value="update('registration_number', $event)"
       />
     </div>
 
-    <div class="">
-      <div class="">
-        <p class="">¿Tu oficio contiene algun nivel o categoría? (Ej: Electricista categoría 2)</p>
-        <div class="">
-          <button type="button" @click="fieldVisibility.professional_category = true">Si</button>
-          <button type="button" @click="fieldVisibility.professional_category = false">No</button>
-        </div>
+    <div>
+      <p class="text-sm font-medium text-azul-gris mb-2">¿Tu oficio contiene algún nivel o categoría? (Ej: Electricista categoría 2)</p>
+      <div class="flex gap-2">
+        <button
+          type="button"
+          class="px-4 py-1.5 rounded-full text-sm font-medium border transition-colors"
+          :class="fieldVisibility.professional_category_number
+            ? 'bg-azul-acero text-white border-azul-acero'
+            : 'bg-white text-azul-gris border-azul-gris/25 hover:border-azul-gris/40'"
+          @click="fieldVisibility.professional_category_number = true"
+        >
+          Sí
+        </button>
+        <button
+          type="button"
+          class="px-4 py-1.5 rounded-full text-sm font-medium border transition-colors"
+          :class="!fieldVisibility.professional_category_number
+            ? 'bg-azul-acero text-white border-azul-acero'
+            : 'bg-white text-azul-gris border-azul-gris/25 hover:border-azul-gris/40'"
+          @click="fieldVisibility.professional_category_number = false"
+        >
+          No
+        </button>
       </div>
       <AppInput
-      :model-value="modelValue.professional_category"
-      label="Ingrese su categoría profesional (opcional)"
-      placeholder="Ej: Categoría 2"
-      name="professional_category"
-      @update:model-value="update('professional_category', $event)"
+        v-if="fieldVisibility.professional_category_number"
+        :model-value="modelValue.professional_category_number"
+        label="Ingrese su categoría profesional (opcional)"
+        placeholder="Ej: Categoría 2"
+        name="professional_category"
+        class="mt-2"
+        @update:model-value="update('professional_category_number', $event)"
       />
     </div>
 
-    <div class="">
-      <div class="">
-        <p class="">¿Apareces en algún listado oficial de registro profeisonal? (Ej: Listado de gasistas matriculados de MetroGAS)</p>
-        <div class="">
-          <button type="button" @click="fieldVisibility.verification_link = true">Si</button>
-          <button type="button" @click="fieldVisibility.verification_link = false">No</button>
-        </div>
+    <div>
+      <p class="text-sm font-medium text-azul-gris mb-2">¿Aparecés en algún listado oficial de registro profesional? (Ej: Listado de gasistas matriculados de MetroGAS)</p>
+      <div class="flex gap-2">
+        <button
+          type="button"
+          class="px-4 py-1.5 rounded-full text-sm font-medium border transition-colors"
+          :class="fieldVisibility.verification_link
+            ? 'bg-azul-acero text-white border-azul-acero'
+            : 'bg-white text-azul-gris border-azul-gris/25 hover:border-azul-gris/40'"
+          @click="fieldVisibility.verification_link = true"
+        >
+          Sí
+        </button>
+        <button
+          type="button"
+          class="px-4 py-1.5 rounded-full text-sm font-medium border transition-colors"
+          :class="!fieldVisibility.verification_link
+            ? 'bg-azul-acero text-white border-azul-acero'
+            : 'bg-white text-azul-gris border-azul-gris/25 hover:border-azul-gris/40'"
+          @click="fieldVisibility.verification_link = false"
+        >
+          No
+        </button>
       </div>
       <AppInput
-      :model-value="modelValue.verification_link"
-      label="Link de verificación oficial (opcional)"
-      placeholder="Ej: https://www.metrogas.com.ar/colaboradores/listado-de-gasistas-con-matricula/"
-      name="verification_link"
-      @update:model-value="update('verification_link', $event)"
+        v-if="fieldVisibility.verification_link"
+        :model-value="modelValue.verification_link"
+        label="Link de verificación oficial (opcional)"
+        placeholder="Ej: https://www.metrogas.com.ar/colaboradores/listado-de-gasistas-con-matricula/"
+        name="verification_link"
+        class="mt-2"
+        @update:model-value="update('verification_link', $event)"
       />
     </div>
 

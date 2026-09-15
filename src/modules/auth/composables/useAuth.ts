@@ -4,6 +4,13 @@ import { useToast } from '@/shared/composables/useToast'
 import { useRouter } from 'vue-router'
 import type { RegisterBaseForm, RegisterLocationForm, RegisterProfessionalForm } from '@/modules/auth/types'
 
+// Convierte string vacío/whitespace a null, para no mandar '' a columnas opcionales
+function toNull(value: string | undefined): string | null {
+  if (!value) return null
+  const trimmed = value.trim()
+  return trimmed.length > 0 ? trimmed : null
+}
+
 export function useAuth() {
   const auth = useAuthStore()
   const toast = useToast()
@@ -44,7 +51,6 @@ export function useAuth() {
     })
     if (profileError) throw new Error(profileError.message)
 
-    // Dejar la sesión y el perfil listos para entrar directo a la app
     auth.user = data.user
     await Promise.all([auth.fetchProfile(), auth.fetchPlan()])
   }
@@ -77,6 +83,7 @@ export function useAuth() {
       }
     }
 
+    // Perfil base (sin datos de certificación, que ahora viven aparte)
     const { error: profileError } = await supabase.from('profiles').insert({
       id: data.user.id,
       role: 'professional',
@@ -90,13 +97,12 @@ export function useAuth() {
       latitude: location.latitude,
       longitude: location.longitude,
       professional_title: professional.professional_title,
-      description: professional.description || null,
-      license_url: licenseUrl,
+      description: toNull(professional.description),
       is_active: true
     })
     if (profileError) throw new Error(profileError.message)
 
-    // Link categories
+    // Link con los rubros (tabla puente existente)
     if (professional.category_ids.length > 0) {
       const services = professional.category_ids.map(cat_id => ({
         professional_id: data.user!.id,
@@ -105,7 +111,48 @@ export function useAuth() {
       await supabase.from('professional_services').insert(services)
     }
 
-    // Dejar la sesión y el perfil listos para entrar directo a la app
+    // Certificación: una fila por cada rubro elegido, con los mismos datos de acreditación.
+    // Si no eligió ningún rubro, se guarda una única fila sin category_id.
+    const baseCertification = {
+      professional_id: data.user.id,
+      category_id: professional.category_ids.length > 0 ? // Si hay alguna categoria seleccionada, se agrega. Sino es null.
+      professional.category_ids.map(cat_id => ({
+        category_id: cat_id
+      })) : null,
+      accreditation_type: professional.accreditation_type,
+      accreditation_type_other: professional.accreditation_type === 'Otro'
+        ? toNull(professional.accreditation_type_other)
+        : null,
+      issuing_institution: professional.issuing_institution,
+      issuing_institution_other: professional.issuing_institution === 'Otro'
+        ? toNull(professional.issuing_institution_other)
+        : null,
+      professional_title: professional.professional_title, // ! El professional_title se repite en doos tablas, en profiles y en certifications. Lo mejor seria tener el RegisterProfessionalForm para datos relacionados al usuario y tener otra interfaz para lo que es la tabla de certifications pero por ahora esta bien. CORREGIR EN EL FUTURO.
+      registration_number: toNull(professional.registration_number),
+      professional_category_number: toNull(professional.professional_category_number),
+      issuing_date: toNull(professional.issuing_date),
+      expiration_date: toNull(professional.expiration_date),
+      verification_link: toNull(professional.verification_link),
+      license_url: licenseUrl, 
+      is_active: true
+    }
+
+    // Unificamos antes del map: así category_id queda tipado como string | null
+    // de forma consistente en TODAS las filas, sin ramas de tipos distintos.
+    const categoryIdsForCert: (string | null)[] = professional.category_ids.length > 0
+      ? professional.category_ids
+      : [null]
+
+    const certifications = categoryIdsForCert.map(cat_id => ({
+      ...baseCertification,
+      category_id: cat_id
+    }))
+
+    const { error: certError } = await supabase
+      .from('certifications')
+      .insert(certifications)
+    if (certError) throw new Error(certError.message)
+
     auth.user = data.user
     await Promise.all([auth.fetchProfile(), auth.fetchPlan()])
   }
