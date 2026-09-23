@@ -38,11 +38,24 @@ const professionalActiveCategories = ref<ServiceCategory[]>([])
 const selectedCategoryId = ref<string | null>(null)
 const showCertificationModal = ref(false)
 
+// TODO Agregar validaciones a los campos
+// TODO Agregar proceso de verificacion del perfil al backoffice
+
 const filteredCertifications = computed(() => {
   if (!selectedCategoryId.value) return professionalCertifications.value
   return professionalCertifications.value.filter(
     c => c.category_id === selectedCategoryId.value
   )
+})
+
+const visibleActiveCategories = computed(() => {
+  if (auth.isPremium) return professionalActiveCategories.value
+  return professionalActiveCategories.value.slice(0, 1)
+})
+
+const visibleMyCategories = computed(() => {
+  if (auth.isPremium) return myCategories.value
+  return myCategories.value.slice(0, auth.planLimits.max_professional_categories)
 })
 
 const form = ref({
@@ -70,9 +83,12 @@ watch(() => auth.profile, (p) => {
 })
 
 onMounted(async () => {
-  const [{ data: cats }, { data: myServs }, { data: portfolio }, { data: certificartion }, {data: activeCats}] = await Promise.all([
+  const [{ data: cats }, { data: myServs }, { data: portfolio }, { data: certificartion }, { data: activeCats }] = await Promise.all([
     supabase.from('service_categories').select('*').eq('is_active', true).order('name'),
-    supabase.from('professional_services').select('category_id').eq('professional_id', auth.user!.id),
+    supabase.from('professional_services')
+      .select('category_id')
+      .eq('professional_id', auth.user!.id)
+      .order('created_at', { ascending: true }), // orden cronológico: el primero = rubro principal
     supabase
       .from('portfolio_items')
       .select(`
@@ -85,10 +101,11 @@ onMounted(async () => {
       `)
       .eq('professional_id', auth.user!.id)
       .order('created_at', { ascending: false }),
-      supabase.from('certifications').select('*').eq('professional_id', auth.user!.id),
-      supabase.from('professional_services')
-      .select('*, category:service_categories(id, name)').
-      eq('professional_id', auth.user!.id)
+    supabase.from('certifications').select('*').eq('professional_id', auth.user!.id),
+    supabase.from('professional_services')
+      .select('*, category:service_categories(id, name)')
+      .eq('professional_id', auth.user!.id)
+      .order('created_at', { ascending: true })
   ])
 
   allCategories.value = cats ?? []
@@ -98,8 +115,8 @@ onMounted(async () => {
   loadingCats.value = false
   loadingPortfolio.value = false
   professionalActiveCategories.value = (activeCats ?? [])
-  .map(s => s.category)
-  .filter(Boolean) as ServiceCategory[]
+    .map(s => s.category)
+    .filter(Boolean) as ServiceCategory[]
 
   if (professionalActiveCategories.value.length > 0) {
     selectedCategoryId.value = professionalActiveCategories.value[0].id
@@ -180,13 +197,42 @@ function selectCategory(catId: string) {
 }
 
 async function refetchCertifications() {
-  const { data } = await supabase
-    .from('certifications')
-    .select('*')
-    .eq('professional_id', auth.user!.id)
-  professionalCertifications.value = (data as Certifications[]) ?? []
+  const [{ data: certificationsData }, { data: activeCats }, { data: myServs }] = await Promise.all([
+    supabase.from('certifications').select('*').eq('professional_id', auth.user!.id),
+    supabase.from('professional_services')
+      .select('*, category:service_categories(id, name)')
+      .eq('professional_id', auth.user!.id)
+      .order('created_at', { ascending: true }),
+    supabase.from('professional_services')
+      .select('category_id')
+      .eq('professional_id', auth.user!.id)
+      .order('created_at', { ascending: true })
+  ])
+
+  professionalCertifications.value = (certificationsData as Certifications[]) ?? []
+
+  professionalActiveCategories.value = (activeCats ?? [])
+    .map(s => s.category)
+    .filter(Boolean) as ServiceCategory[]
+
+  myCategories.value = (myServs ?? []).map(s => s.category_id)
+
+  // Si el rubro recién agregado no estaba seleccionado, lo seleccionamos
+  // para que el usuario vea de inmediato la certificación que acaba de cargar.
+  const newCategoryStillMissing = !professionalActiveCategories.value
+    .some(c => c.id === selectedCategoryId.value)
+  if (newCategoryStillMissing && professionalActiveCategories.value.length > 0) {
+    selectedCategoryId.value = professionalActiveCategories.value[professionalActiveCategories.value.length - 1].id
+  }
 }
-// TODO Hacer que solo se puedan agregar certificaciones nuevas a rubros nuevos e incluso en el mismo rubro cuando el usuario sea premium
+
+function handleAddCertificationClick() {
+  if (!auth.isPremium) {
+    gate('Agregar certificaciones para rubros adicionales es una función Premium. Actualizá tu plan para certificarte en todos tus rubros.')
+    return
+  }
+  showCertificationModal.value = true
+}
 </script>
 
 <template>
@@ -206,13 +252,13 @@ async function refetchCertifications() {
 
     <!-- Datos de la acreditacion del profesional -->
     <!-- TODO: Agregar componente que muestre un mensaje de "En proceso de verificacion" para el profesional -->
-  
+
     <div class="mb-5">
       <h2 class="text-sm font-semibold text-dark mb-2">Acreditaciones del profesional</h2>
 
       <div>
         <button
-          v-for="cat in professionalActiveCategories"
+          v-for="cat in visibleActiveCategories"
           role="button"
           :key="cat.id"
           class="mb-2"
@@ -390,7 +436,7 @@ async function refetchCertifications() {
           </div>
         </AppCard>
       </div>
-      <button class="w-full flex items-center justify-center gap-2 mt-3 py-2.5 px-4 rounded-lg bg-azul-acero hover:bg-azul-acero/90 text-white text-sm font-semibold shadow-sm transition-all active:scale-[0.98]" role="button"  @click="showCertificationModal = true">Agregar una certificacion</button>
+      <button class="w-full flex items-center justify-center gap-2 mt-3 py-2.5 px-4 rounded-lg bg-azul-acero hover:bg-azul-acero/90 text-white text-sm font-semibold shadow-sm transition-all active:scale-[0.98]" role="button"  @click="handleAddCertificationClick">Agregar una certificacion</button>
     </div>
 
     <!-- Stats -->
@@ -441,7 +487,7 @@ async function refetchCertifications() {
           type="button"
           :class="[
             'px-3 py-1.5 rounded-full text-xs font-medium border transition-all',
-            myCategories.includes(cat.id)
+            visibleMyCategories.includes(cat.id)
               ? 'bg-terracota text-white border-terracota'
               : 'bg-white text-azul-medio border-azul-medio/25 hover:border-terracota/50'
           ]"
