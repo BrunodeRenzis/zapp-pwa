@@ -57,7 +57,7 @@ const wizard = ref<RegisterWizardState>({
     issuing_institution_other: '',
     professional_title: '', 
     registration_number: '',
-    professional_category: '',
+    professional_category_number: '',
     issuing_date: '',
     expiration_date: '',
     verification_link: '',

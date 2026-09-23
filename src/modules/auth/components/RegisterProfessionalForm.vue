@@ -183,7 +183,6 @@ function selectCategory(e: Event) {
       
     </div>
 
-
     <fieldset>
       <label for="issuing_institution" class="text-sm font-medium text-azul-gris">Organismo emisor de la acreditación <span class="text-terracota ml-0.5">*</span></label>
       <select 
@@ -219,7 +218,6 @@ function selectCategory(e: Event) {
       @update:model-value="update('professional_title', $event)"
     />
 
-    <!-- TODO agregar estilos a los botones y al texto -->
     <div>
       <p class="text-sm font-medium text-azul-gris mb-2">¿Contás con número de matrícula o certificado?</p>
       <div class="flex gap-2">
