@@ -131,7 +131,7 @@ async function toggleCategory(catId: string) {
     myCategories.value = myCategories.value.filter(c => c !== catId)
   } else {
     const maxCats = auth.planLimits.max_professional_categories
-    if (myCategories.value.length >= maxCats) {
+    if (!auth.isPremium && myCategories.value.length >= maxCats) {
       gate(`Con el plan gratuito podés ofrecer solo ${maxCats} categoría de servicio. Con Premium desbloqueás hasta 10 rubros simultáneos.`)
       return
     }
@@ -192,8 +192,10 @@ async function toggleVisibility(item: PortfolioItem) {
   togglingId.value = null
 }
 
+// Cambia la categoría activa; nunca la deja en null, para que siempre
+// haya una acreditación seleccionada (evita el estado "ninguna categoría").
 function selectCategory(catId: string) {
-  selectedCategoryId.value = selectedCategoryId.value === catId ? null : catId
+  selectedCategoryId.value = catId
 }
 
 async function refetchCertifications() {
