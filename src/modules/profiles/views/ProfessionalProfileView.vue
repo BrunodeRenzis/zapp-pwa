@@ -14,6 +14,7 @@ import AppSpinner from '@/shared/components/AppSpinner.vue'
 import ArrowIcon from '@/assets/icons/ArrowIcon.vue'
 import AlertIcon from '@/assets/icons/AlertIcon.vue'
 import CertificationIcon from '@/assets/icons/CertificationIcon.vue'
+import VerifiedIcon from '@/assets/icons/VerifiedIcon.vue'
 import CreateCertificationModal from '../components/CreateCertificationModal.vue'
 import { Swiper, SwiperSlide } from 'swiper/vue'
 import { Pagination } from 'swiper/modules'
@@ -39,7 +40,6 @@ const selectedCategoryId = ref<string | null>(null)
 const showCertificationModal = ref(false)
 
 // TODO Agregar validaciones a los campos
-// TODO Agregar proceso de verificacion del perfil al backoffice
 
 const filteredCertifications = computed(() => {
   if (!selectedCategoryId.value) return professionalCertifications.value
@@ -240,20 +240,30 @@ function handleAddCertificationClick() {
 <template>
   <div class="px-4 py-6">
     <!-- Header -->
-    <!-- TODO Agregar icono de verificado. Solo debe mostrarse cuando la verificacion se confirma desde el backoffice. -->
     <div class="flex items-center gap-4 mb-6">
       <div class="w-16 h-16 rounded-full bg-terracota/20 flex items-center justify-center text-2xl font-bold text-terracota">
         {{ auth.profile?.full_name?.charAt(0)?.toUpperCase() ?? '?' }}
       </div>
       <div>
-        <h1 class="text-xl font-bold text-dark">{{ auth.profile?.full_name }}</h1>
+        <div class="flex items-center gap-1.5">
+          <h1 class="text-xl font-bold text-dark">{{ auth.profile?.full_name }}</h1>
+          <VerifiedIcon
+            v-if="auth.profile?.role == 'professional' && auth.profile?.is_verified"
+            class="w-4 h-4 shrink-0 text-azul-acero"
+          />
+        </div>
         <p class="text-sm text-azul-medio">{{ auth.profile?.professional_title }}</p>
         <p class="text-xs text-azul-medio/60">DNI {{ auth.profile?.dni }}</p>
+        <span
+          v-if="auth.profile?.role === 'professional' && !auth.profile?.is_verified"
+          class="inline-block text-[10px] font-semibold text-gray-500 bg-gray-200 px-2 py-0.5 rounded-full mt-1"
+        >
+          En proceso de verificación
+        </span>
       </div>
     </div>
 
     <!-- Datos de la acreditacion del profesional -->
-    <!-- TODO: Agregar componente que muestre un mensaje de "En proceso de verificacion" para el profesional -->
 
     <div class="mb-5">
       <h2 class="text-sm font-semibold text-dark mb-2">Acreditaciones del profesional</h2>

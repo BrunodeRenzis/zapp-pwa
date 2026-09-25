@@ -40,6 +40,7 @@ export interface Profile {
   dni: string | null
   created_at: string
   updated_at: string
+  is_verified: boolean
 }
 
 export interface ServiceCategory {
@@ -236,7 +237,8 @@ export interface Certifications {
   license_url: string,
   is_active: boolean,
   created_at: string,
-  updated_at: string
+  updated_at: string,
+  is_checked: boolean
 }
 
 // ─── Supabase Database type ───────────────────────────────────────────────────
