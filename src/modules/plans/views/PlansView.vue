@@ -1,19 +1,58 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/modules/auth/store/auth.store'
+import { useToast } from '@/shared/composables/useToast'
+import { getPremiumPlan, startPremiumCheckout } from '@/modules/plans/services/premium'
+import type { Plan } from '@/types/database'
 
 const router = useRouter()
 const auth = useAuthStore()
+const toast = useToast()
 
 const isPro = computed(() => auth.isProfessional)
+
+// Plan Premium según el rol (se busca al montar para tener su id y precio)
+const premiumPlan = ref<Plan | null>(null)
+const loading = ref(false)
+
+// Precio real del plan, formateado (ej. "$4.999/mes"). Cae al hardcodeado si aún no cargó.
+const premiumPriceLabel = computed(() =>
+  premiumPlan.value
+    ? `$${new Intl.NumberFormat('es-AR').format(premiumPlan.value.price)}/mes`
+    : '$4.990/mes'
+)
+
+onMounted(async () => {
+  try {
+    premiumPlan.value = await getPremiumPlan(isPro.value)
+  } catch {
+    // silencioso: si falla, onSubscribe lo reintenta y avisa
+  }
+})
+
+// Inicia el checkout: crea la preferencia (Edge Function) y redirige a MercadoPago
+async function onSubscribe() {
+  if (loading.value) return
+  loading.value = true
+  try {
+    if (!premiumPlan.value) premiumPlan.value = await getPremiumPlan(isPro.value)
+    if (!premiumPlan.value) throw new Error('No encontramos el plan Premium.')
+
+    const initPoint = await startPremiumCheckout(premiumPlan.value.id)
+    window.location.href = initPoint // salimos hacia MercadoPago
+  } catch (e) {
+    toast.error(e instanceof Error ? e.message : 'No pudimos iniciar el pago.')
+    loading.value = false // en éxito no reseteamos porque ya navegamos afuera
+  }
+}
 
 interface Row { label: string; free: string; premium: string }
 
 // Filas del cuadro según el rol
 const rows = computed<Row[]>(() => isPro.value
   ? [
-      { label: 'Precio', free: '$0', premium: '$4.990/mes' },
+      { label: 'Precio', free: '$0', premium: premiumPriceLabel.value },
       { label: 'Cantidad de rubros', free: '1', premium: 'Ilimitados' },
       { label: 'Trabajos simultáneos', free: '3', premium: 'Ilimitados' },
       { label: 'Visibilidad y alcance', free: 'Estándar', premium: 'Mayor' },
@@ -22,7 +61,7 @@ const rows = computed<Row[]>(() => isPro.value
       { label: 'Métricas', free: 'No', premium: 'Sí' }
     ]
   : [
-      { label: 'Precio', free: '$0', premium: '$4.990/mes' },
+      { label: 'Precio', free: '$0', premium: premiumPriceLabel.value },
       { label: 'Contactar profesional directo', free: 'No', premium: 'Sí' },
       { label: 'Publicidad', free: 'Sí', premium: 'No' },
       { label: 'Soporte', free: 'Estándar', premium: 'Prioritario' },
@@ -74,10 +113,12 @@ const rows = computed<Row[]>(() => isPro.value
       </div>
       <button
         v-else
-        class="mt-6 w-full bg-amarillo hover:bg-amarillo-dark text-dark font-bold py-3.5 rounded-xl transition-colors active:scale-[0.99] flex items-center justify-center gap-2"
-        @click="() => {}"
+        :disabled="loading"
+        class="mt-6 w-full bg-amarillo hover:bg-amarillo-dark text-dark font-bold py-3.5 rounded-xl transition-colors active:scale-[0.99] flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed"
+        @click="onSubscribe"
       >
-        ⚡ Suscribirme a Premium
+        <template v-if="loading">Redirigiendo a MercadoPago…</template>
+        <template v-else>⚡ Suscribirme a Premium</template>
       </button>
 
       <p class="text-center text-xs text-dark/50 mt-4">

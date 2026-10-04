@@ -3,13 +3,26 @@ import { ref, computed } from 'vue'
 import { supabase } from '@/lib/supabase'
 import type { Profile, Plan } from '@/types/database'
 
-const FREE_PLAN: Pick<Plan, 'max_active_jobs' | 'max_professional_categories' | 'removes_ads' | 'includes_boost' | 'allows_urgency' | 'max_client_conversations'> = {
+type PlanLimits = Pick<Plan, 'max_active_jobs' | 'max_professional_categories' | 'removes_ads' | 'includes_boost' | 'allows_urgency' | 'max_client_conversations'>
+
+const FREE_PLAN: PlanLimits = {
   max_active_jobs: 2,
   max_professional_categories: 1,
   removes_ads: false,
   includes_boost: false,
   allows_urgency: false,
   max_client_conversations: 5
+}
+
+// Límites Premium usados cuando el usuario es premium por flag (is_premium) sin
+// una suscripción en user_subscriptions (confirmación simple de la fase 1).
+const PREMIUM_PLAN: PlanLimits = {
+  max_active_jobs: 9999,
+  max_professional_categories: 10,
+  removes_ads: true,
+  includes_boost: true,
+  allows_urgency: true,
+  max_client_conversations: 9999
 }
 
 export const useAuthStore = defineStore('auth', () => {
@@ -27,17 +40,23 @@ export const useAuthStore = defineStore('auth', () => {
   const dashboardRoute = computed(() =>
     profile.value?.role === 'professional' ? '/professional/feed' : '/client/jobs'
   )
-  const planLimits = computed(() => ({
-    ...FREE_PLAN,
-    ...(currentPlan.value ? {
-      max_active_jobs: currentPlan.value.max_active_jobs,
-      max_professional_categories: currentPlan.value.max_professional_categories,
-      removes_ads: currentPlan.value.removes_ads,
-      includes_boost: currentPlan.value.includes_boost,
-      allows_urgency: currentPlan.value.allows_urgency,
-      max_client_conversations: currentPlan.value.max_client_conversations
-    } : {})
-  }))
+  const planLimits = computed<PlanLimits>(() => {
+    // 1) Si hay una suscripción real (user_subscriptions), manda esa.
+    if (currentPlan.value) {
+      return {
+        max_active_jobs: currentPlan.value.max_active_jobs,
+        max_professional_categories: currentPlan.value.max_professional_categories,
+        removes_ads: currentPlan.value.removes_ads,
+        includes_boost: currentPlan.value.includes_boost,
+        allows_urgency: currentPlan.value.allows_urgency,
+        max_client_conversations: currentPlan.value.max_client_conversations
+      }
+    }
+    // 2) Fase 1: premium por flag → límites premium.
+    if (profile.value?.is_premium) return { ...PREMIUM_PLAN }
+    // 3) Gratis.
+    return { ...FREE_PLAN }
+  })
   const isPremium = computed(() =>
     profile.value?.is_premium === true ||
     (!!currentPlan.value && currentPlan.value.price > 0)
