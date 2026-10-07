@@ -12,7 +12,6 @@ import AppButton from '@/shared/components/AppButton.vue'
 import AppCard from '@/shared/components/AppCard.vue'
 import AppSpinner from '@/shared/components/AppSpinner.vue'
 import ArrowIcon from '@/assets/icons/ArrowIcon.vue'
-import AlertIcon from '@/assets/icons/AlertIcon.vue'
 import CertificationIcon from '@/assets/icons/CertificationIcon.vue'
 import VerifiedIcon from '@/assets/icons/VerifiedIcon.vue'
 import CreateCertificationModal from '../components/CreateCertificationModal.vue'
@@ -48,15 +47,46 @@ const filteredCertifications = computed(() => {
   )
 })
 
-const visibleActiveCategories = computed(() => {
-  if (auth.isPremium) return professionalActiveCategories.value
-  return professionalActiveCategories.value.slice(0, 1)
+const certificationCategories = computed(() => {
+  const categories = new Map<string, ServiceCategory>()
+
+  professionalActiveCategories.value.forEach(cat => categories.set(cat.id, cat))
+  professionalCertifications.value.forEach(cert => {
+    const category = allCategories.value.find(item => item.id === cert.category_id)
+    if (category) categories.set(category.id, category)
+  })
+
+  return Array.from(categories.values())
+})
+
+const visibleCertificationCategories = computed(() => {
+  if (auth.isPremium) return certificationCategories.value
+  return certificationCategories.value.slice(0, 1)
 })
 
 const visibleMyCategories = computed(() => {
   if (auth.isPremium) return myCategories.value
   return myCategories.value.slice(0, auth.planLimits.max_professional_categories)
 })
+
+function reviewState(certification: Certifications): 'pending' | 'approved' | 'rejected' {
+  if (!certification.is_checked) return 'pending'
+  return certification.is_active ? 'approved' : 'rejected'
+}
+
+function reviewStateLabel(certification: Certifications): string {
+  const state = reviewState(certification)
+  if (state === 'approved') return 'Acreditación aprobada'
+  if (state === 'rejected') return 'Acreditación rechazada'
+  return 'En proceso de revisión'
+}
+
+function reviewStateClasses(certification: Certifications): string {
+  const state = reviewState(certification)
+  if (state === 'approved') return 'bg-green-100 text-green-700'
+  if (state === 'rejected') return 'bg-red-100 text-red-700'
+  return 'bg-gray-200 text-gray-600'
+}
 
 const form = ref({
   full_name: auth.profile?.full_name ?? '',
@@ -81,6 +111,18 @@ watch(() => auth.profile, (p) => {
     }
   }
 })
+
+function syncSelectedCategory() {
+  if (!certificationCategories.value.length) {
+    selectedCategoryId.value = null
+    return
+  }
+
+  const hasCurrentSelection = selectedCategoryId.value && certificationCategories.value.some(c => c.id === selectedCategoryId.value)
+  if (!hasCurrentSelection) {
+    selectedCategoryId.value = certificationCategories.value[0].id
+  }
+}
 
 onMounted(async () => {
   const [{ data: cats }, { data: myServs }, { data: portfolio }, { data: certificartion }, { data: activeCats }] = await Promise.all([
@@ -111,16 +153,14 @@ onMounted(async () => {
   allCategories.value = cats ?? []
   myCategories.value = (myServs ?? []).map(s => s.category_id)
   portfolioItems.value = (portfolio as PortfolioItem[]) ?? []
-  professionalCertifications.value = (certificartion as Certifications[])
+  professionalCertifications.value = (certificartion as Certifications[]) ?? []
   loadingCats.value = false
   loadingPortfolio.value = false
   professionalActiveCategories.value = (activeCats ?? [])
     .map(s => s.category)
     .filter(Boolean) as ServiceCategory[]
 
-  if (professionalActiveCategories.value.length > 0) {
-    selectedCategoryId.value = professionalActiveCategories.value[0].id
-  }
+  syncSelectedCategory()
 })
 
 async function toggleCategory(catId: string) {
@@ -192,8 +232,6 @@ async function toggleVisibility(item: PortfolioItem) {
   togglingId.value = null
 }
 
-// Cambia la categoría activa; nunca la deja en null, para que siempre
-// haya una acreditación seleccionada (evita el estado "ninguna categoría").
 function selectCategory(catId: string) {
   selectedCategoryId.value = catId
 }
@@ -219,13 +257,7 @@ async function refetchCertifications() {
 
   myCategories.value = (myServs ?? []).map(s => s.category_id)
 
-  // Si el rubro recién agregado no estaba seleccionado, lo seleccionamos
-  // para que el usuario vea de inmediato la certificación que acaba de cargar.
-  const newCategoryStillMissing = !professionalActiveCategories.value
-    .some(c => c.id === selectedCategoryId.value)
-  if (newCategoryStillMissing && professionalActiveCategories.value.length > 0) {
-    selectedCategoryId.value = professionalActiveCategories.value[professionalActiveCategories.value.length - 1].id
-  }
+  syncSelectedCategory()
 }
 
 function handleAddCertificationClick() {
@@ -238,8 +270,9 @@ function handleAddCertificationClick() {
 </script>
 
 <template>
+  <!-- TODO Agregar logica de expiracion de certificaciones -->
+  
   <div class="px-4 py-6">
-    <!-- Header -->
     <div class="flex items-center gap-4 mb-6">
       <div class="w-16 h-16 rounded-full bg-terracota/20 flex items-center justify-center text-2xl font-bold text-terracota">
         {{ auth.profile?.full_name?.charAt(0)?.toUpperCase() ?? '?' }}
@@ -270,7 +303,7 @@ function handleAddCertificationClick() {
 
       <div>
         <button
-          v-for="cat in visibleActiveCategories"
+          v-for="cat in visibleCertificationCategories"
           role="button"
           :key="cat.id"
           class="mb-2"
@@ -296,8 +329,16 @@ function handleAddCertificationClick() {
         class="certifications-swiper pb-8"
         >
           <SwiperSlide v-for="certification in filteredCertifications" :key="certification.id">
-            <AppCard  :padding="false">
-              <div v-if="certification.is_active" class="p-4">
+            <AppCard :padding="false">
+              <div class="p-4">
+                <div class="flex items-center justify-between mb-3">
+                  <span
+                    class="inline-block text-[11px] font-semibold px-2.5 py-1 rounded-full"
+                    :class="reviewStateClasses(certification)"
+                  >
+                    {{ reviewStateLabel(certification) }}
+                  </span>
+                </div>
                 <div class="flex text-center gap-3 flex-col mb-2">
                   <div class="flex flex-row justify-start gap-2">
                     <p><strong>Tipo de acreditación</strong>:</p>
@@ -319,8 +360,8 @@ function handleAddCertificationClick() {
                     <p><strong>Categoría del profesional</strong>:</p>
                     <p>{{ certification.professional_category_number }}</p>
                   </div>
-                  <div class="flex flex-col justify-start align-start gap-2" v-if="certification?.professional_category_number">
-                    <p class="text-left"><strong>Expiración de la acreditación</strong>:</p>
+                  <div class="flex flex-col justify-start align-start gap-2" v-if="certification?.issuing_date || certification?.expiration_date">
+                    <p class="text-left"><strong>Vigencia de la acreditación</strong>:</p>
                     <p class="text-left">{{ `Desde ${certification.issuing_date}, hasta ${certification.expiration_date}` }}</p>
                   </div>
                 </div>
@@ -329,52 +370,20 @@ function handleAddCertificationClick() {
                   <a :href="certification.license_url" class="bg-azul-acero hover:bg-azul-acero/90 rounded-sm text-white p-[5px] flex flex-row justify-between items-end">Ver matricula <CertificationIcon class="w-[20px]" /></a>
                 </div>
               </div>
-              <div v-else> <!-- ? Mensaje de expiracion de la acreditacion del profesional en caso de que is_active sea false  -->
-                <div class="flex flex-col relative">
-                  <div class="p-4">
-                    <div class="flex text-center gap-3 flex-col mb-2">
-                      <div class="flex flex-row justify-start gap-2">
-                        <p><strong>Tipo de acreditación</strong>:</p>
-                        <p>{{ certification.accreditation_type || certification.accreditation_type_other }}</p>
-                      </div>
-                      <div class="flex flex-row justify-start gap-2">
-                        <p><strong>Organismo emisor</strong>:</p>
-                        <p>{{ certification.issuing_institution || certification.issuing_institution_other }}</p>
-                      </div>
-                      <div class="flex flex-row justify-start gap-2">
-                        <p><strong>Titulo otorgado</strong>:</p>
-                        <p>{{ certification.professional_title }}</p>
-                      </div>
-                      <div class="flex flex-row justify-start gap-2" v-if="certification?.registration_number">
-                        <p><strong>Numero de matricula</strong>:</p>
-                        <p>{{ certification.registration_number }}</p>
-                      </div>
-                      <div class="flex flex-row justify-start gap-2" v-if="certification?.professional_category_number">
-                        <p><strong>Categoría del profesional</strong>:</p>
-                        <p>{{ certification.professional_category_number }}</p>
-                      </div>
-                      <div class="flex flex-col justify-start align-start gap-2" v-if="certification?.professional_category_number">
-                        <p class="text-left"><strong>Expiración de la acreditación</strong>:</p>
-                        <p class="text-left">{{ `Desde ${certification.issuing_date}, hasta ${certification.expiration_date}` }}</p>
-                      </div>
-                    </div>
-                    <div class="grid grid-cols-1 text-center gap-2">
-                      <a v-if="certification.verification_link" :href="certification.verification_link" class="bg-terracota hover:bg-terracota/90 rounded-sm text-white p-[5px] flex flex-row justify-between items-center">Ir al registro institucional <ArrowIcon class="w-[10px]" /></a>
-                      <a :href="certification.license_url" class="bg-azul-acero hover:bg-azul-acero/90 rounded-sm text-white p-[5px] flex flex-row justify-between items-end">Ver matricula <CertificationIcon class="w-[20px]" /></a>
-                    </div>
-                  </div>
-                  <div class="absolute inset-0 flex items-center justify-center bg-white/60 backdrop-blur-sm rounded-xl flex flex-col justify-center">
-                    <AlertIcon/>
-                    <p class="text-red-600"><strong>La acreditación expiró.</strong></p>
-                  </div>
-                </div>
-              </div>
             </AppCard>
           </SwiperSlide>
         </Swiper>
-        <AppCard v-else-if="filteredCertifications.length === 1" 
+        <AppCard v-else-if="filteredCertifications.length === 1"
         v-for="certification in filteredCertifications" :key="certification.id" :padding="false">
-          <div v-if="certification.is_active" class="p-4">
+          <div class="p-4">
+            <div class="flex items-center justify-between mb-3">
+              <span
+                class="inline-block text-[11px] font-semibold px-2.5 py-1 rounded-full"
+                :class="reviewStateClasses(certification)"
+              >
+                {{ reviewStateLabel(certification) }}
+              </span>
+            </div>
             <div class="flex text-center gap-3 flex-col mb-2">
               <div class="flex flex-row justify-start gap-2">
                 <p><strong>Tipo de acreditación</strong>:</p>
@@ -396,54 +405,14 @@ function handleAddCertificationClick() {
                 <p><strong>Categoría del profesional</strong>:</p>
                 <p>{{ certification.professional_category_number }}</p>
               </div>
-              <div class="flex flex-col justify-start align-start gap-2" v-if="certification?.professional_category_number">
-                <p class="text-left"><strong>Expiración de la acreditación</strong>:</p>
+              <div class="flex flex-col justify-start align-start gap-2" v-if="certification?.issuing_date || certification?.expiration_date">
+                <p class="text-left"><strong>Vigencia de la acreditación</strong>:</p>
                 <p class="text-left">{{ `Desde ${certification.issuing_date}, hasta ${certification.expiration_date}` }}</p>
               </div>
             </div>
             <div class="grid grid-cols-1 text-center gap-2">
               <a v-if="certification.verification_link" :href="certification.verification_link" class="bg-terracota hover:bg-terracota/90 rounded-sm text-white p-[5px] flex flex-row justify-between items-center">Ir al registro institucional <ArrowIcon class="w-[10px]" /></a>
               <a :href="certification.license_url" class="bg-azul-acero hover:bg-azul-acero/90 rounded-sm text-white p-[5px] flex flex-row justify-between items-end">Ver matricula <CertificationIcon class="w-[20px]" /></a>
-            </div>
-          </div>
-          <div v-else> <!-- ? Mensaje de expiracion de la acreditacion del profesional en caso de que is_active sea false  -->
-            <div class="flex flex-col relative">
-              <div class="p-4">
-                <div class="flex text-center gap-3 flex-col mb-2">
-                  <div class="flex flex-row justify-start gap-2">
-                    <p><strong>Tipo de acreditación</strong>:</p>
-                    <p>{{ certification.accreditation_type || certification.accreditation_type_other }}</p>
-                  </div>
-                  <div class="flex flex-row justify-start gap-2">
-                    <p><strong>Organismo emisor</strong>:</p>
-                    <p>{{ certification.issuing_institution || certification.issuing_institution_other }}</p>
-                  </div>
-                  <div class="flex flex-row justify-start gap-2">
-                    <p><strong>Titulo otorgado</strong>:</p>
-                    <p>{{ certification.professional_title }}</p>
-                  </div>
-                  <div class="flex flex-row justify-start gap-2" v-if="certification?.registration_number">
-                    <p><strong>Numero de matricula</strong>:</p>
-                    <p>{{ certification.registration_number }}</p>
-                  </div>
-                  <div class="flex flex-row justify-start gap-2" v-if="certification?.professional_category_number">
-                    <p><strong>Categoría del profesional</strong>:</p>
-                    <p>{{ certification.professional_category_number }}</p>
-                  </div>
-                  <div class="flex flex-col justify-start align-start gap-2" v-if="certification?.professional_category_number">
-                    <p class="text-left"><strong>Expiración de la acreditación</strong>:</p>
-                    <p class="text-left">{{ `Desde ${certification.issuing_date}, hasta ${certification.expiration_date}` }}</p>
-                  </div>
-                </div>
-                <div class="grid grid-cols-1 text-center gap-2">
-                  <a v-if="certification.verification_link" :href="certification.verification_link" class="bg-terracota hover:bg-terracota/90 rounded-sm text-white p-[5px] flex flex-row justify-between items-center">Ir al registro institucional <ArrowIcon class="w-[10px]" /></a>
-                  <a :href="certification.license_url" class="bg-azul-acero hover:bg-azul-acero/90 rounded-sm text-white p-[5px] flex flex-row justify-between items-end">Ver matricula <CertificationIcon class="w-[20px]" /></a>
-                </div>
-              </div>
-              <div class="absolute inset-0 flex items-center justify-center bg-white/60 backdrop-blur-sm rounded-xl flex flex-col justify-center">
-                <AlertIcon/>
-                <p class="text-red-600"><strong>La acreditación expiró.</strong></p>
-              </div>
             </div>
           </div>
         </AppCard>

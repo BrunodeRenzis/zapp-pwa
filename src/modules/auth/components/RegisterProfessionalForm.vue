@@ -71,12 +71,6 @@ function onLicense(e: Event) {
   licensePreview.value = file ? URL.createObjectURL(file) : null
   emit('update:modelValue', { ...props.modelValue, license_file: file })
 }
-function removeLicense() {
-  if (licensePreview.value) URL.revokeObjectURL(licensePreview.value)
-  licensePreview.value = null
-  if (licenseInput.value) licenseInput.value.value = ''
-  emit('update:modelValue', { ...props.modelValue, license_file: null })
-}
 
 function selectCategory(e: Event) {
   const id = (e.target as HTMLSelectElement).value
