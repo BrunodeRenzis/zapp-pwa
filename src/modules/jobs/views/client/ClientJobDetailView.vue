@@ -5,7 +5,7 @@ import { useJobsStore } from '@/modules/jobs/store/jobs.store'
 import { useAuthStore } from '@/modules/auth/store/auth.store'
 import { useToast } from '@/shared/composables/useToast'
 import { supabase } from '@/lib/supabase'
-import { urgencyLabel, formatCurrency, timeAgo, jobEstadoLabel, jobEstadoBadge, urgencyDotColor, urgencyTextColor } from '@/shared/utils/formatters'
+import { urgencyLabel, formatCurrency, timeAgo, jobEstadoLabel, jobEstadoBadge, urgencyDotColor, urgencyTextColor, quotesCountLabel } from '@/shared/utils/formatters'
 import AppSpinner from '@/shared/components/AppSpinner.vue'
 import AppButton from '@/shared/components/AppButton.vue'
 import AppCard from '@/shared/components/AppCard.vue'
@@ -23,7 +23,6 @@ const auth = useAuthStore()
 const toast = useToast()
 
 const accepting = ref<string | null>(null)
-const paying = ref(false)
 const showReviewModal = ref(false)
 const submittingReview = ref(false)
 const existingReview = ref<{ rating: number; comment: string | null } | null>(null)
@@ -174,25 +173,9 @@ async function acceptQuote(quoteId: string, professionalId: string) {
       return
     }
 
-    // Trabajo público: aceptar arranca el trabajo y abre el chat
-    const { error } = await supabase
-      .from('jobs')
-      .update({ status: 'in_progress', selected_professional_id: professionalId, accepted_quote_id: quoteId })
-      .eq('id', job.value.id)
-    if (error) throw new Error(error.message)
-
-    await supabase.from('job_quotes').update({ status: 'rejected' }).eq('job_id', job.value.id).neq('id', quoteId)
-    await supabase.from('job_quotes').update({ status: 'accepted' }).eq('id', quoteId)
-
-    const { error: convError } = await supabase.from('conversations').insert({
-      job_id: job.value.id,
-      client_id: auth.user!.id,
-      professional_id: professionalId
-    })
-    if (convError) console.error('Conv error:', convError)
-
-    toast.success('¡Presupuesto aceptado! Ya podés chatear con el profesional.')
-    await jobsStore.fetchJob(props.id)
+    // Trabajo público: el trabajo arranca recién cuando se confirma el pago
+    // (lo hace mp-webhook). Vamos al resumen del presupuesto → pago.
+    router.push(`/client/jobs/${job.value.id}/confirm/${quoteId}`)
   } catch (err: unknown) {
     toast.error(err instanceof Error ? err.message : 'Error al aceptar')
   } finally {
@@ -200,31 +183,11 @@ async function acceptQuote(quoteId: string, professionalId: string) {
   }
 }
 
-// Pago SIMULADO (sin MercadoPago todavía): aprueba el pago, arranca el trabajo y abre el chat
-async function payAndStart() {
-  if (!job.value || !job.value.selected_professional_id) return
-  paying.value = true
-  try {
-    const { error } = await supabase
-      .from('jobs')
-      .update({ status: 'in_progress' })
-      .eq('id', job.value.id)
-    if (error) throw new Error(error.message)
-
-    const { error: convError } = await supabase.from('conversations').insert({
-      job_id: job.value.id,
-      client_id: auth.user!.id,
-      professional_id: job.value.selected_professional_id
-    })
-    if (convError) console.error('Conv error:', convError)
-
-    toast.success('✅ Pago aprobado (simulado). ¡Ya podés chatear!')
-    await jobsStore.fetchJob(props.id)
-  } catch (err: unknown) {
-    toast.error(err instanceof Error ? err.message : 'Error al procesar el pago')
-  } finally {
-    paying.value = false
-  }
+// Solicitud directa ya aceptada: el pago se hace en MercadoPago y el trabajo
+// arranca cuando mp-webhook lo confirma (ya no se inicia desde el frontend).
+function payAndStart() {
+  if (!job.value?.accepted_quote_id) return
+  router.push(`/client/jobs/${job.value.id}/pay/${job.value.accepted_quote_id}`)
 }
 
 async function submitReview(payload: { rating: number; comment: string }) {
@@ -280,7 +243,7 @@ async function submitReview(payload: { rating: number; comment: string }) {
 
         <h1 class="text-lg font-bold text-dark leading-snug mb-1">{{ job.title }}</h1>
         <p class="text-xs text-azul-medio mb-3">
-          {{ [job.city, job.province].filter(Boolean).join(', ') }} · Hace {{ timeAgo(job.created_at) }} · {{ job.quotes?.length ?? 0 }} presupuestos
+          {{ [job.city, job.province].filter(Boolean).join(', ') }} · Hace {{ timeAgo(job.created_at) }} · {{ quotesCountLabel(job.quotes?.length ?? 0) }}
         </p>
 
         <!-- Stepper -->
@@ -388,18 +351,13 @@ async function submitReview(payload: { rating: number; comment: string }) {
             y habilitar el chat.
           </p>
           <button
-            class="w-full bg-azul-acero hover:bg-azul-acero-dark disabled:opacity-50 text-white font-semibold py-3.5 rounded-xl transition-colors active:scale-[0.99] flex items-center justify-center gap-2"
-            :disabled="paying"
+            class="w-full bg-azul-acero hover:bg-azul-acero-dark text-white font-semibold py-3.5 rounded-xl transition-colors active:scale-[0.99] flex items-center justify-center gap-2"
             @click="payAndStart"
           >
-            <svg v-if="paying" class="animate-spin h-4 w-4" viewBox="0 0 24 24" fill="none">
-              <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
-              <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-            </svg>
-            💳 Pagar presupuesto (simulado)
+            💳 Pagar presupuesto
           </button>
           <p class="text-[10px] text-azul-medio/60 mt-2 text-center">
-            El pago real con MercadoPago se integrará próximamente.
+            Pagás con MercadoPago. El monto queda en garantía hasta que confirmes que el trabajo está terminado.
           </p>
         </AppCard>
       </template>

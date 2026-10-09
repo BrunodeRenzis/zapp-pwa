@@ -5,6 +5,10 @@ export type JobStatus = 'open' | 'quoted' | 'accepted' | 'in_progress' | 'comple
 export type QuoteStatus = 'pending' | 'accepted' | 'rejected' | 'withdrawn'
 export type SubscriptionStatus = 'active' | 'inactive' | 'cancelled' | 'expired'
 export type JobUrgency = 'urgente' | 'esta_semana' | 'flexible'
+// pending: preferencia creada · approved: pagado, en garantía ·
+// released: liberado al profesional · refunded: reembolsado al cliente
+export type JobPaymentStatus = 'pending' | 'approved' | 'released' | 'refunded'
+export type WithdrawalStatus = 'requested' | 'paid' | 'rejected'
 
 // ─── Entities ────────────────────────────────────────────────────────────────
 
@@ -197,6 +201,37 @@ export interface UserSubscription {
   created_at: string
 }
 
+export interface JobPayment {
+  id: string
+  job_id: string
+  quote_id: string
+  client_id: string
+  professional_id: string
+  amount: number
+  discount_amount: number
+  amount_paid: number
+  platform_fee: number
+  professional_net: number
+  status: JobPaymentStatus
+  mp_preference_id: string | null
+  mp_payment_id: string | null
+  mp_payment_type: string | null
+  created_at: string
+  approved_at: string | null
+  released_at: string | null
+  refunded_at: string | null
+}
+
+export interface WithdrawalRequest {
+  id: string
+  professional_id: string
+  amount: number
+  destination: string
+  status: WithdrawalStatus
+  created_at: string
+  paid_at: string | null
+}
+
 export interface PortfolioItem {
   id: string
   professional_id: string
@@ -272,6 +307,16 @@ export type Database = {
         Row: UserSubscription
         Insert: Omit<UserSubscription, 'id' | 'created_at'>
         Update: Partial<Omit<UserSubscription, 'id' | 'created_at'>>
+      }
+      job_payments: {
+        Row: JobPayment
+        Insert: Omit<JobPayment, 'id' | 'created_at'>
+        Update: Partial<Omit<JobPayment, 'id' | 'created_at'>>
+      }
+      withdrawal_requests: {
+        Row: WithdrawalRequest
+        Insert: Omit<WithdrawalRequest, 'id' | 'created_at' | 'status' | 'paid_at'>
+        Update: Partial<Omit<WithdrawalRequest, 'id' | 'created_at'>>
       }
       portfolio_items: {
         Row: PortfolioItem

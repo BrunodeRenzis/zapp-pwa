@@ -177,6 +177,23 @@ async function toggleVisibility(item: PortfolioItem) {
       </div>
     </AppCard>
 
+    <!-- Mis ganancias -->
+    <AppCard class="mb-2">
+      <div class="flex items-center justify-between">
+        <div>
+          <p class="text-sm font-semibold text-dark">Mis ganancias</p>
+          <p class="text-xs text-azul-medio mt-0.5">Saldo, pagos en garantía y retiros</p>
+        </div>
+        <button
+          type="button"
+          class="text-xs font-semibold text-azul-acero hover:underline"
+          @click="router.push('/professional/earnings')"
+        >
+          Ver →
+        </button>
+      </div>
+    </AppCard>
+
     <!-- Mi plan -->
     <AppCard class="mb-2">
       <div class="flex items-center justify-between">

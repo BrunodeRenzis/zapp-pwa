@@ -37,9 +37,7 @@ async function submit() {
       estimated_duration: null
     })
     if (error) throw new Error(error.message)
-    if (props.job.status === 'open') {
-      await supabase.from('jobs').update({ status: 'quoted' }).eq('id', props.job.id)
-    }
+    // El paso del trabajo a "quoted" lo hace el trigger trg_mark_job_quoted en la base
     emit('sent')
   } catch (err: unknown) {
     toast.error(err instanceof Error ? err.message : 'Error al enviar presupuesto')

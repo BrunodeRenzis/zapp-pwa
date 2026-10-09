@@ -1,4 +1,5 @@
 import { supabase } from '@/lib/supabase'
+import { functionErrorMessage } from '@/lib/functions'
 import type { Plan } from '@/types/database'
 
 // =============================================================================
@@ -41,16 +42,7 @@ export async function startPremiumCheckout(planId: string): Promise<string> {
   })
 
   if (error) {
-    // La function devuelve el detalle en el cuerpo (error.context es la Response).
-    let detail = ''
-    try {
-      const ctx = (error as { context?: Response }).context
-      const body = ctx && typeof ctx.json === 'function' ? await ctx.json() : null
-      if (body?.error) detail = body.error
-      console.error('[create-preference] fallo:', body ?? error)
-    } catch {
-      console.error('[create-preference] fallo (sin cuerpo):', error)
-    }
+    const detail = await functionErrorMessage(error)
     throw new Error(detail ? `No se pudo iniciar el pago: ${detail}` : 'No pudimos iniciar el pago. Intentá de nuevo.')
   }
 

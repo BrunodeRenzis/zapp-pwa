@@ -221,7 +221,7 @@ function isActiveWork(q: any): boolean {
 
           <!-- Expandido -->
           <div v-if="expandedId === quote.id" class="mt-3 pt-3 border-t border-azul-medio/10">
-            <JobStatusStepper :status="(quote as any).job?.status" class="mb-3" />
+            <JobStatusStepper :status="(quote as any).job?.status" viewer="professional" class="mb-3" />
 
             <!-- Finalizado: calificar / ya calificado -->
             <template v-if="(quote as any).job?.status === 'completed'">

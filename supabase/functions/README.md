@@ -1,15 +1,23 @@
-# Edge Functions — Integración MercadoPago (Premium)
+# Edge Functions — Integración MercadoPago
 
 Pieza server-side de la integración de pagos. Reemplaza al backend Laravel del
 final de referencia: acá el **Access Token secreto** de MercadoPago vive seguro
 (nunca en el frontend).
 
+> El código de este directorio es la copia versionada. Si se despliega desde el
+> editor web de Supabase (copiar y pegar), hay que mantener ambos lados en sync.
+
 ## Functions
 
-| Function | Rol | Estado |
+| Function | Rol | JWT |
 |---|---|---|
-| `create-preference` | Crea la preferencia de Checkout Pro y devuelve el `init_point` | ✅ |
-| `mp-webhook` | Recibe la notificación de MP, verifica el pago y activa la suscripción server-side | ✅ |
+| `create-preference` | Preferencia de la **suscripción Premium** | ✅ ON |
+| `create-job-preference` | Preferencia del **pago de un trabajo** (modelo garantía) | ✅ ON |
+| `refund-job-payment` | Reembolsa el pago de un trabajo **cancelado** (si sigue en garantía) | ✅ ON |
+| `mp-webhook` | Recibe la notificación de MP, verifica el pago y actúa server-side | ❌ **OFF** |
+
+Las tres primeras las llama el frontend con el JWT del usuario, por eso mantienen
+la verificación activada (es el valor por defecto).
 
 ## ⚠️ `mp-webhook`: desactivar la verificación de JWT
 
@@ -20,51 +28,48 @@ esta función**:
 - Dashboard: Edge Functions → `mp-webhook` → **Settings** → **Enforce JWT verification = OFF**.
 - (CLI: en `supabase/config.toml` → `[functions.mp-webhook]` → `verify_jwt = false`.)
 
-`create-preference` SÍ mantiene la verificación activada (la llama el frontend con el JWT del usuario).
+El webhook distingue el tipo de pago por el `external_reference`:
+- `userId:planId` → suscripción: activa el premium.
+- `job:<job_payment_id>` → trabajo: marca el pago en garantía, arranca el trabajo y abre el chat.
 
-El `notification_url` ya apunta a `${SUPABASE_URL}/functions/v1/mp-webhook` (seteado en
-`create-preference`), así que no hace falta tocar la preferencia. Opcional: configurar el
-webhook también en el panel de MP (Webhooks) para obtener la clave de firma `x-signature`.
+Opcional: configurar el webhook también en el panel de MP (Webhooks) para obtener la
+clave de firma `x-signature`.
 
-## Secrets que necesita `create-preference`
+## Pagos de trabajos (modelo garantía)
 
-Se cargan en Supabase (NO en el `.env` del frontend):
+1. `create-job-preference` registra el pago en `job_payments` (`pending`) con el monto
+   leído de la base, la comisión y el neto del profesional.
+2. `mp-webhook` confirma el pago → `approved` (en garantía) → trabajo `in_progress`.
+3. Cuando el cliente confirma que el trabajo terminó, un trigger lo pasa a `released`
+   (disponible en "Mis ganancias").
+4. Si se cancela antes, `refund-job-payment` lo reembolsa → `refunded`.
+5. El profesional pide el retiro (`request_withdrawal`) y alguien de Zapp transfiere
+   desde MP y marca la solicitud como `paid` en el Table Editor.
+
+Las tablas, el trigger y la función de retiro están en `supabase/sql/01_job_payments.sql`.
+`supabase/sql/02_bloquear_inicio_sin_pago.sql` se ejecuta **solo después de mergear a master**.
+
+## Secrets
+
+Se cargan en Supabase (NO en el `.env` del frontend). Son del proyecto, así que todas
+las functions los ven:
 
 | Secret | De dónde sale |
 |---|---|
-| `MERCADOPAGO_ACCESS_TOKEN` | Credenciales de **prueba** de MP (empieza con `TEST-`) |
-| `FRONTEND_URL` | URL del frontend para las `back_urls` (ej. `http://localhost:5173`) |
+| `MERCADOPAGO_ACCESS_TOKEN` | Access Token del **Seller Test User** (cuentas de prueba de MP) |
+| `FRONTEND_URL` | URL del frontend para las `back_urls` (HTTPS para que funcione `auto_return`) |
 
 > `SUPABASE_URL`, `SUPABASE_ANON_KEY` y `SUPABASE_SERVICE_ROLE_KEY` los inyecta
 > Supabase automáticamente; no hay que cargarlos.
 
-## Despliegue (sin Docker)
+## Despliegue con CLI (alternativa al editor web, sin Docker)
 
 ```bash
-# 1. Instalar el CLI (elegí UNO):
-#    scoop:  scoop install supabase
-#    npm:    npm i -g supabase   (o usar con npx)
-
-# 2. Loguearse y vincular el proyecto
 supabase login
 supabase link --project-ref gsdloypnhwsagdkkiwwo
-
-# 3. Cargar los secrets
-supabase secrets set MERCADOPAGO_ACCESS_TOKEN=TEST-xxxxxxxx
-supabase secrets set FRONTEND_URL=http://localhost:5173
-
-# 4. Desplegar
+supabase secrets set MERCADOPAGO_ACCESS_TOKEN=APP_USR-xxxxxxxx FRONTEND_URL=https://tu-url
 supabase functions deploy create-preference
-```
-
-Deploy no requiere Docker. Docker solo hace falta para `supabase functions serve`
-(pruebas 100% locales), que por ahora no usamos.
-
-## Cómo lo llama el frontend
-
-```ts
-const { data } = await supabase.functions.invoke('create-preference', {
-  body: { plan_id: premiumPlanId },
-})
-window.location.href = data.init_point   // redirige a MercadoPago
+supabase functions deploy create-job-preference
+supabase functions deploy refund-job-payment
+supabase functions deploy mp-webhook --no-verify-jwt
 ```

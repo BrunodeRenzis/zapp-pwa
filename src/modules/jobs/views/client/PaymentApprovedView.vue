@@ -1,63 +1,110 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
-import { useRouter, useRoute } from 'vue-router'
+import { useRouter } from 'vue-router'
 import { useJobsStore } from '@/modules/jobs/store/jobs.store'
 import { useToast } from '@/shared/composables/useToast'
 import { formatCurrency, formatDate } from '@/shared/utils/formatters'
+import { getLatestJobPayment } from '@/modules/jobs/services/jobPayments'
+import type { JobPayment } from '@/types/database'
 import AppSpinner from '@/shared/components/AppSpinner.vue'
 
-const props = defineProps<{ id: string; quoteId: string }>()
+// Retorno de MercadoPago (back_urls). La ruta define el resultado.
+const props = withDefaults(
+  defineProps<{ id: string; quoteId: string; outcome?: 'success' | 'pending' | 'failure' }>(),
+  { outcome: 'success' }
+)
 const router = useRouter()
-const route = useRoute()
 const jobsStore = useJobsStore()
 const toast = useToast()
 
 const loading = ref(true)
-const opNumber = '#MP-' + Math.floor(10000000 + Math.random() * 89999999)
-const paidAt = new Date().toISOString()
+const payment = ref<JobPayment | null>(null)
 
-onMounted(async () => {
-  await jobsStore.fetchJob(props.id)
-  loading.value = false
-})
+// Lo confirma el webhook: 'approved' = en garantía ('released' si ya se liberó)
+const confirmed = computed(() =>
+  payment.value?.status === 'approved' || payment.value?.status === 'released'
+)
+
+const PAYMENT_TYPES: Record<string, string> = {
+  account_money: 'Dinero en cuenta',
+  credit_card: 'Tarjeta de crédito',
+  debit_card: 'Tarjeta de débito',
+  prepaid_card: 'Tarjeta prepaga',
+  ticket: 'Efectivo'
+}
 
 const job = computed(() => jobsStore.currentJob)
 const quote = computed(() => job.value?.quotes?.find(q => q.id === props.quoteId))
 const proName = computed(() => (quote.value as any)?.professional?.full_name ?? 'el profesional')
-const methodLabel = computed(() =>
-  route.query.m === 'tarjeta' ? 'Tarjeta de crédito/débito' : 'Dinero en cuenta'
-)
+const methodLabel = computed(() => PAYMENT_TYPES[payment.value?.mp_payment_type ?? ''] ?? 'MercadoPago')
+
+// El webhook puede tardar unos segundos: consultamos el pago varias veces.
+async function waitForWebhook() {
+  for (let i = 0; i < 6; i++) {
+    payment.value = await getLatestJobPayment(props.id)
+    if (confirmed.value) return
+    await new Promise(r => setTimeout(r, 1500))
+  }
+}
+
+onMounted(async () => {
+  try {
+    await jobsStore.fetchJob(props.id)
+    if (props.outcome === 'success') await waitForWebhook()
+  } catch {
+    toast.error('No pudimos consultar el estado del pago.')
+  } finally {
+    loading.value = false
+  }
+})
+
+async function recheck() {
+  loading.value = true
+  try {
+    payment.value = await getLatestJobPayment(props.id)
+  } finally {
+    loading.value = false
+  }
+}
 </script>
 
 <template>
   <div class="min-h-dvh bg-crema flex flex-col w-full max-w-md mx-auto">
-    <AppSpinner v-if="loading" class="py-24" />
+    <!-- Esperando la confirmación del webhook -->
+    <div v-if="loading" class="flex-1 flex flex-col items-center justify-center">
+      <AppSpinner />
+      <p v-if="outcome === 'success'" class="mt-4 text-sm text-azul-medio">Confirmando tu pago…</p>
+    </div>
 
-    <div v-else class="flex-1 flex flex-col items-center justify-center px-6 py-8 text-center">
+    <!-- Pago aprobado y confirmado por el webhook -->
+    <div v-else-if="outcome === 'success' && confirmed && payment" class="flex-1 flex flex-col items-center justify-center px-6 py-8 text-center">
       <div class="w-24 h-24 rounded-full bg-azul-acero flex items-center justify-center mb-5 shadow-[0_6px_20px_rgba(55,91,139,0.3)]">
         <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5" /></svg>
       </div>
       <h1 class="text-2xl font-bold text-dark mb-5">¡Pago aprobado!</h1>
 
       <!-- Comprobante -->
-      <div class="w-full max-w-sm bg-white rounded-2xl border border-azul-medio/10 p-4 shadow-[0_1px_3px_rgba(30,42,53,0.06)] mb-6 text-left">
+      <div class="w-full max-w-sm bg-white rounded-2xl border border-azul-medio/10 p-4 shadow-[0_1px_3px_rgba(30,42,53,0.06)] mb-4 text-left">
         <div class="flex justify-between text-sm py-1">
           <span class="text-azul-medio">N.º de operación</span>
-          <span class="font-medium text-dark">{{ opNumber }}</span>
+          <span class="font-medium text-dark">#{{ payment.mp_payment_id }}</span>
         </div>
         <div class="flex justify-between text-sm py-1">
           <span class="text-azul-medio">Método</span>
           <span class="font-medium text-dark">{{ methodLabel }}</span>
         </div>
-        <div class="flex justify-between text-sm py-1">
+        <div v-if="payment.approved_at" class="flex justify-between text-sm py-1">
           <span class="text-azul-medio">Fecha</span>
-          <span class="font-medium text-dark">{{ formatDate(paidAt, "d MMM yyyy · HH:mm") }}</span>
+          <span class="font-medium text-dark">{{ formatDate(payment.approved_at, "d MMM yyyy · HH:mm") }}</span>
         </div>
         <div class="flex justify-between items-center border-t border-azul-medio/10 mt-2 pt-3">
           <span class="font-bold text-dark">Total</span>
-          <span class="text-lg font-bold text-azul-acero">{{ formatCurrency(quote?.amount ?? 0) }}</span>
+          <span class="text-lg font-bold text-azul-acero">{{ formatCurrency(payment.amount_paid) }}</span>
         </div>
       </div>
+      <p class="w-full max-w-sm text-xs text-azul-medio mb-6 leading-relaxed">
+        🔒 El monto queda retenido en garantía y se libera a {{ proName.split(' ')[0] }} cuando confirmes que el trabajo está terminado.
+      </p>
 
       <!-- Acciones -->
       <div class="w-full max-w-sm flex flex-col gap-3">
@@ -78,6 +125,46 @@ const methodLabel = computed(() =>
           @click="toast.info('El comprobante descargable estará disponible próximamente.')"
         >
           Ver mi comprobante
+        </button>
+      </div>
+    </div>
+
+    <!-- Volvió como aprobado, pero el webhook todavía no lo confirmó -->
+    <div v-else-if="outcome === 'success'" class="flex-1 flex flex-col items-center justify-center px-6 py-8 text-center">
+      <div class="w-24 h-24 rounded-full bg-amarillo/20 flex items-center justify-center mb-5 text-4xl">⏳</div>
+      <h1 class="text-2xl font-bold text-dark mb-2">Pago recibido</h1>
+      <p class="text-sm text-azul-medio mb-6 max-w-sm">Estamos acreditando tu pago. Puede demorar unos segundos; cuando se confirme, el trabajo arranca y se abre el chat.</p>
+      <div class="w-full max-w-sm flex flex-col gap-3">
+        <button class="w-full bg-azul-acero hover:bg-azul-acero-dark text-white font-semibold py-3.5 rounded-xl transition-colors active:scale-[0.99]" @click="recheck">
+          Actualizar
+        </button>
+        <button class="w-full bg-white border border-azul-medio/25 text-dark font-semibold py-3.5 rounded-xl transition-colors active:scale-[0.99]" @click="router.replace(`/client/jobs/${id}`)">
+          Ver el trabajo
+        </button>
+      </div>
+    </div>
+
+    <!-- Pago pendiente -->
+    <div v-else-if="outcome === 'pending'" class="flex-1 flex flex-col items-center justify-center px-6 py-8 text-center">
+      <div class="w-24 h-24 rounded-full bg-amarillo/20 flex items-center justify-center mb-5 text-4xl">⏳</div>
+      <h1 class="text-2xl font-bold text-dark mb-2">Pago pendiente</h1>
+      <p class="text-sm text-azul-medio mb-6 max-w-sm">MercadoPago está procesando tu pago. Cuando se acredite, el trabajo arranca automáticamente y se abre el chat con el profesional.</p>
+      <button class="w-full max-w-sm bg-azul-acero hover:bg-azul-acero-dark text-white font-semibold py-3.5 rounded-xl transition-colors active:scale-[0.99]" @click="router.replace(`/client/jobs/${id}`)">
+        Volver al trabajo
+      </button>
+    </div>
+
+    <!-- Pago rechazado / no completado -->
+    <div v-else class="flex-1 flex flex-col items-center justify-center px-6 py-8 text-center">
+      <div class="w-24 h-24 rounded-full bg-red-500/10 flex items-center justify-center mb-5 text-4xl text-red-500">✕</div>
+      <h1 class="text-2xl font-bold text-dark mb-2">El pago no se completó</h1>
+      <p class="text-sm text-azul-medio mb-6 max-w-sm">No se realizó ningún cargo. Podés intentarlo nuevamente.</p>
+      <div class="w-full max-w-sm flex flex-col gap-3">
+        <button class="w-full bg-terracota hover:bg-terracota-dark text-white font-semibold py-3.5 rounded-xl transition-colors active:scale-[0.99]" @click="router.replace(`/client/jobs/${id}/pay/${quoteId}`)">
+          Reintentar el pago
+        </button>
+        <button class="w-full bg-white border border-azul-medio/25 text-dark font-semibold py-3.5 rounded-xl transition-colors active:scale-[0.99]" @click="router.replace(`/client/jobs/${id}`)">
+          Volver al trabajo
         </button>
       </div>
     </div>
