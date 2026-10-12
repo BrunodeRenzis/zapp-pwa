@@ -38,7 +38,9 @@ clave de firma `x-signature`.
 ## Pagos de trabajos (modelo garantía)
 
 1. `create-job-preference` registra el pago en `job_payments` (`pending`) con el monto
-   leído de la base, la comisión y el neto del profesional.
+   leído de la base, la comisión y el neto del profesional. Si hay un beneficio por
+   referidos disponible (`user_benefits`), aplica uno solo: primero el descuento del
+   cliente; si no hay, el trabajo sin comisión del profesional.
 2. `mp-webhook` confirma el pago → `approved` (en garantía) → trabajo `in_progress`.
 3. Cuando el cliente confirma que el trabajo terminó, un trigger lo pasa a `released`
    (disponible en "Mis ganancias").
@@ -46,8 +48,12 @@ clave de firma `x-signature`.
 5. El profesional pide el retiro (`request_withdrawal`) y alguien de Zapp transfiere
    desde MP y marca la solicitud como `paid` en el Table Editor.
 
-Las tablas, el trigger y la función de retiro están en `supabase/sql/01_job_payments.sql`.
-`supabase/sql/02_bloquear_inicio_sin_pago.sql` se ejecuta **solo después de mergear a master**.
+Los cambios de base de datos (tablas, triggers, funciones y su orden de ejecución)
+están documentados en **`supabase/sql/README.md`**.
+
+> La versión de `supabase-js` está fijada en las funciones (`@2.117.3`): un redeploy
+> no debe cambiar el comportamiento de la librería. Para actualizarla, cambiarla en las
+> cuatro y probar.
 
 ## Secrets
 

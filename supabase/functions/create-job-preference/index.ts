@@ -9,13 +9,21 @@
 //   1. Verifica que quien llama sea el cliente del trabajo (JWT de Supabase).
 //   2. Valida trabajo y presupuesto, y lee el monto DESDE LA BASE (nunca del
 //      navegador, así no se puede falsear).
-//   3. Calcula comisión y neto del profesional y registra el pago (pending).
+//   3. Calcula comisión y neto del profesional, aplica el beneficio por
+//      referidos si hay uno disponible, y registra el pago (pending).
 //   4. Crea la preferencia y devuelve el init_point.
 // El trabajo arranca recién cuando mp-webhook confirma el pago.
 // =============================================================================
 
 // @ts-nocheck  -- se ejecuta en Deno (Supabase), no en el TS del proyecto Vue.
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+// Versión fija: un redeploy no debe cambiar el comportamiento de la librería
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.117.3'
+
+// Minutos que dura abierto un checkout de MercadoPago
+const CHECKOUT_TTL_MIN = 30
+
+// Fecha ISO 8601 con zona horaria explícita, como la pide MercadoPago
+const toMpDate = (d: Date) => d.toISOString().replace('Z', '+00:00')
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -39,8 +47,13 @@ Deno.serve(async (req) => {
     const supabaseAuth = createClient(supabaseUrl, anonKey, {
       global: { headers: { Authorization: authHeader } },
     })
-    const { data: { user }, error: userErr } = await supabaseAuth.auth.getUser()
-    if (userErr || !user) return json({ error: 'No autenticado' }, 401)
+    // El token va explícito: getUser() sin argumentos depende de la versión de supabase-js
+    const token = authHeader.replace(/^Bearer\s+/i, '')
+    const { data: { user }, error: userErr } = await supabaseAuth.auth.getUser(token)
+    if (userErr || !user) {
+      console.error('[create-job-preference] sesión inválida:', userErr?.message)
+      return json({ error: 'No autenticado' }, 401)
+    }
 
     const { job_id, quote_id } = await req.json().catch(() => ({}))
     if (!job_id || !quote_id) return json({ error: 'Faltan job_id o quote_id' }, 400)
@@ -83,20 +96,83 @@ Deno.serve(async (req) => {
     }
 
     // --- 3. Montos (misma fórmula que usePlatformFee en el frontend) ---------
-    const { data: settings } = await admin
-      .from('platform_settings')
-      .select('platform_fee_percent')
-      .limit(1)
-      .maybeSingle()
-    const feePercent = Number(settings?.platform_fee_percent ?? 10)
+    const [{ data: settings }, { data: proProfile }] = await Promise.all([
+      admin
+        .from('platform_settings')
+        .select('platform_fee_percent, premium_fee_percent')
+        .limit(1)
+        .maybeSingle(),
+      admin.from('profiles').select('is_premium').eq('id', quote.professional_id).maybeSingle(),
+    ])
+    // Los profesionales Premium pagan una comisión menor
+    const feePercent = proProfile?.is_premium === true
+      ? Number(settings?.premium_fee_percent ?? 5)
+      : Number(settings?.platform_fee_percent ?? 10)
 
     const amount = Number(quote.amount)
     if (!(amount > 0)) return json({ error: 'El presupuesto no tiene un monto válido' }, 400)
 
-    const discount = 0 // Etapa 3 (referidos): descuento del cliente
-    const amountPaid = amount - discount
     const fee = Math.round(amount * feePercent) / 100
-    const net = amount - fee
+
+    // --- Beneficios por referidos: uno solo por trabajo, el del cliente primero.
+    // Se marcan como usados cuando el pago se aprueba (trigger en job_payments).
+    // Mientras otro checkout está abierto (dura CHECKOUT_TTL_MIN; después MP ya
+    // no acepta el pago) su beneficio queda reservado: no se aplica en dos pagos.
+    const now = new Date()
+    const reservedSince = new Date(now.getTime() - CHECKOUT_TTL_MIN * 60_000).toISOString()
+    const { data: openCheckouts } = await admin
+      .from('job_payments')
+      .select('client_benefit_id, pro_benefit_id')
+      .eq('status', 'pending')
+      .neq('job_id', job.id)
+      .gt('created_at', reservedSince)
+      .or(`client_id.eq.${job.client_id},professional_id.eq.${quote.professional_id}`)
+    const reserved = new Set(
+      (openCheckouts ?? []).flatMap((p) => [p.client_benefit_id, p.pro_benefit_id]).filter(Boolean),
+    )
+
+    const findBenefit = async (userId: string, type: string) => {
+      const { data } = await admin
+        .from('user_benefits')
+        .select('id, percent, max_amount')
+        .eq('user_id', userId)
+        .eq('type', type)
+        .eq('status', 'available')
+        .gt('expires_at', now.toISOString())
+        .order('expires_at', { ascending: true })
+        .limit(10)
+      return (data ?? []).find((b) => !reserved.has(b.id)) ?? null
+    }
+
+    let discount = 0         // lo que el cliente deja de pagar (sale de la comisión)
+    let platformFee = fee    // comisión que efectivamente cobra la plataforma
+    let clientBenefitId: string | null = null
+    let proBenefitId: string | null = null
+
+    const clientBenefit = fee > 0 ? await findBenefit(job.client_id, 'client_discount') : null
+    if (clientBenefit) {
+      // Tope del beneficio y, además, nunca más que la comisión: la plataforma
+      // resigna su comisión pero no pone plata (con Premium la comisión es 5%).
+      discount = Math.min(
+        Math.round(amount * Number(clientBenefit.percent)) / 100,
+        Number(clientBenefit.max_amount),
+        fee,
+      )
+      clientBenefitId = clientBenefit.id
+    } else if (fee > 0) {
+      const proBenefit = await findBenefit(quote.professional_id, 'commission_waiver')
+      if (proBenefit) {
+        const waived = Math.min(
+          Math.round(fee * Number(proBenefit.percent)) / 100,
+          Number(proBenefit.max_amount),
+        )
+        platformFee = fee - waived
+        proBenefitId = proBenefit.id
+      }
+    }
+
+    const amountPaid = amount - discount
+    const net = amount - platformFee
 
     const paymentData = {
       job_id: job.id,
@@ -106,9 +182,13 @@ Deno.serve(async (req) => {
       amount,
       discount_amount: discount,
       amount_paid: amountPaid,
-      platform_fee: fee,
+      platform_fee: platformFee,
       professional_net: net,
+      client_benefit_id: clientBenefitId,
+      pro_benefit_id: proBenefitId,
       status: 'pending',
+      // Momento del último intento: define hasta cuándo queda reservado el beneficio
+      created_at: now.toISOString(),
     }
 
     // Si hay un intento anterior sin pagar, lo reutilizamos
@@ -150,6 +230,11 @@ Deno.serve(async (req) => {
         failure: `${base}/payment-failed/${quote.id}`,
       },
       ...(isHttps ? { auto_return: 'approved' } : {}),
+      // El checkout vence a los CHECKOUT_TTL_MIN: después MP no acepta el pago y se
+      // libera la reserva del beneficio.
+      expires: true,
+      expiration_date_from: toMpDate(now),
+      expiration_date_to: toMpDate(new Date(now.getTime() + CHECKOUT_TTL_MIN * 60_000)),
       // "job:<id>" le indica a mp-webhook que es un pago de trabajo
       external_reference: `job:${paymentId}`,
       metadata: { kind: 'job', job_payment_id: paymentId, job_id: job.id },

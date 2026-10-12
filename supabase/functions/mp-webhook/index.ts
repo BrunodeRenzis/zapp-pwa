@@ -17,7 +17,8 @@
 // =============================================================================
 
 // @ts-nocheck  -- se ejecuta en Deno (Supabase), no en el TS del proyecto Vue.
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+// Versión fija: un redeploy no debe cambiar el comportamiento de la librería
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.117.3'
 
 Deno.serve(async (req) => {
   try {
@@ -77,43 +78,32 @@ Deno.serve(async (req) => {
 
 // -----------------------------------------------------------------------------
 // Suscripción Premium: external_reference = "userId:planId"
+// Cada pago suma 30 días (renovar antes de vencer no pierde días). La lógica
+// vive en la función SQL apply_subscription_payment: corre en una transacción
+// e ignora pagos ya aplicados, así un reintento de MP no suma el período dos veces.
 // -----------------------------------------------------------------------------
 async function handleSubscriptionPayment(admin, payment, ref: string) {
   const [refUser, refPlan] = ref.includes(':') ? ref.split(':') : []
   const userId = refUser ?? payment.metadata?.user_id
   const planId = refPlan ?? payment.metadata?.plan_id
-  if (!userId) return
-
-  // Suscripción activa (fuente de verdad de los límites del plan)
-  if (planId) {
-    const now = new Date()
-    const ends = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000) // +30 días
-    const sub = {
-      user_id: userId,
-      plan_id: planId,
-      status: 'active',
-      starts_at: now.toISOString(),
-      ends_at: ends.toISOString(),
-    }
-    // Evitar duplicados: si ya tiene suscripción, la actualizamos.
-    const { data: existing } = await admin
-      .from('user_subscriptions')
-      .select('id')
-      .eq('user_id', userId)
-      .limit(1)
-
-    if (existing && existing.length > 0) {
-      await admin.from('user_subscriptions').update(sub).eq('id', existing[0].id)
-    } else {
-      await admin.from('user_subscriptions').insert(sub)
-    }
+  if (!userId || !planId) {
+    // No debería pasar: create-preference siempre manda usuario y plan. El usuario
+    // pagó, así que no se ignora: el error queda en los logs (500) y MP reintenta.
+    // Si persiste, hay que activarlo a mano.
+    throw new Error(`Pago de Premium ${payment.id} sin usuario o plan (external_reference/metadata)`)
   }
 
-  // Flag de premium en el perfil
-  const { error } = await admin.from('profiles').update({ is_premium: true }).eq('id', userId)
+  const { data: applied, error } = await admin.rpc('apply_subscription_payment', {
+    p_mp_payment_id: String(payment.id),
+    p_user_id: userId,
+    p_plan_id: planId,
+    p_amount: Number(payment.transaction_amount),
+  })
   if (error) throw error
 
-  console.log(`[mp-webhook] premium activado para user ${userId} (pago ${payment.id})`)
+  console.log(applied
+    ? `[mp-webhook] premium activado/renovado para user ${userId} (pago ${payment.id})`
+    : `[mp-webhook] pago ${payment.id} ya estaba aplicado`)
 }
 
 // -----------------------------------------------------------------------------

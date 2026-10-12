@@ -81,6 +81,40 @@ async function save() {
       </div>
     </AppCard>
 
+    <!-- Favoritos -->
+    <AppCard class="mb-2">
+      <div class="flex items-center justify-between">
+        <div>
+          <p class="text-sm font-semibold text-dark">♥ Mis favoritos</p>
+          <p class="text-xs text-azul-medio mt-0.5">Los profesionales que guardaste</p>
+        </div>
+        <button
+          type="button"
+          class="text-xs font-semibold text-azul-acero hover:underline shrink-0 ml-3"
+          @click="router.push('/client/search?tab=favoritos')"
+        >
+          Ver →
+        </button>
+      </div>
+    </AppCard>
+
+    <!-- Invitá y ganá -->
+    <AppCard class="mb-2">
+      <div class="flex items-center justify-between">
+        <div>
+          <p class="text-sm font-semibold text-dark">🎁 Invitá y ganá</p>
+          <p class="text-xs text-azul-medio mt-0.5">10% de descuento por cada invitado que complete un trabajo</p>
+        </div>
+        <button
+          type="button"
+          class="text-xs font-semibold text-azul-acero hover:underline shrink-0 ml-3"
+          @click="router.push('/client/referrals')"
+        >
+          Invitar →
+        </button>
+      </div>
+    </AppCard>
+
     <AppCard class="mb-4">
       <div class="flex items-center justify-between mb-3">
         <p class="text-sm text-azul-gris">Calificación</p>

@@ -8,6 +8,7 @@ import quoteRoutes from '@/modules/quotes/routes'
 import objectiveRoutes from '@/modules/objectives/routes'
 import planRoutes from '@/modules/plans/routes'
 import earningsRoutes from '@/modules/earnings/routes'
+import referralRoutes from '@/modules/referrals/routes'
 
 declare module 'vue-router' {
   interface RouteMeta {
@@ -32,6 +33,7 @@ const router = createRouter({
     ...objectiveRoutes,
     ...planRoutes,
     ...earningsRoutes,
+    ...referralRoutes,
     {
       path: '/:pathMatch(.*)*',
       redirect: '/'

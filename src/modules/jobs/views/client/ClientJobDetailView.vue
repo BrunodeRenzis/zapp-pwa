@@ -9,6 +9,7 @@ import { urgencyLabel, formatCurrency, timeAgo, jobEstadoLabel, jobEstadoBadge, 
 import AppSpinner from '@/shared/components/AppSpinner.vue'
 import AppButton from '@/shared/components/AppButton.vue'
 import AppCard from '@/shared/components/AppCard.vue'
+import FavoriteButton from '@/modules/favorites/components/FavoriteButton.vue'
 import ReviewModal from '@/shared/components/ReviewModal.vue'
 import JobStatusStepper from '@/modules/jobs/components/JobStatusStepper.vue'
 import SortQuotesModal from '@/modules/jobs/components/SortQuotesModal.vue'
@@ -337,6 +338,13 @@ async function submitReview(payload: { rating: number; comment: string }) {
             <p v-if="existingReview.comment" class="text-xs text-azul-medio mt-1 italic">"{{ existingReview.comment }}"</p>
           </div>
           <AppButton v-else full @click="showReviewModal = true">⭐ Calificar al profesional</AppButton>
+          <!-- Momento natural para guardarlo: acaba de terminar un trabajo con él -->
+          <FavoriteButton
+            v-if="job.selected_professional_id"
+            :professional-id="job.selected_professional_id"
+            :name="acceptedQuote?.professional?.full_name?.split(' ')[0] || 'este profesional'"
+            class="mt-3 w-full"
+          />
         </AppCard>
       </template>
 

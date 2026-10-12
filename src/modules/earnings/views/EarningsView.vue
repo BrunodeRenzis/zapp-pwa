@@ -149,7 +149,10 @@ async function submitWithdrawal() {
           <li v-for="p in payments" :key="p.id" class="bg-white rounded-xl border border-dark/10 px-4 py-3 flex items-center justify-between gap-3">
             <div class="min-w-0">
               <p class="text-sm font-medium text-dark truncate">{{ p.job?.title ?? 'Trabajo' }}</p>
-              <p class="text-xs text-dark/50">{{ formatDate(p.approved_at ?? p.created_at) }} · {{ PAYMENT_STATUS[p.status] }}</p>
+              <p class="text-xs text-dark/50">
+                {{ formatDate(p.approved_at ?? p.created_at) }} · {{ PAYMENT_STATUS[p.status] }}
+                <span v-if="p.pro_benefit_id" class="text-green-700"> · 🎁 Sin comisión</span>
+              </p>
             </div>
             <span class="text-sm font-semibold shrink-0" :class="p.status === 'refunded' ? 'text-dark/40 line-through' : 'text-dark'">
               {{ formatCurrency(p.professional_net) }}

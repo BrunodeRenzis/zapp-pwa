@@ -9,6 +9,9 @@ export type JobUrgency = 'urgente' | 'esta_semana' | 'flexible'
 // released: liberado al profesional · refunded: reembolsado al cliente
 export type JobPaymentStatus = 'pending' | 'approved' | 'released' | 'refunded'
 export type WithdrawalStatus = 'requested' | 'paid' | 'rejected'
+// Referidos: client_discount = % off en un trabajo · commission_waiver = trabajo sin comisión
+export type BenefitType = 'client_discount' | 'commission_waiver'
+export type ReferralStatus = 'pending' | 'completed'
 
 // ─── Entities ────────────────────────────────────────────────────────────────
 
@@ -216,10 +219,39 @@ export interface JobPayment {
   mp_preference_id: string | null
   mp_payment_id: string | null
   mp_payment_type: string | null
+  client_benefit_id: string | null
+  pro_benefit_id: string | null
   created_at: string
   approved_at: string | null
   released_at: string | null
   refunded_at: string | null
+}
+
+export interface Referral {
+  id: string
+  referrer_id: string
+  referred_id: string
+  status: ReferralStatus
+  qualifying_job_id: string | null
+  created_at: string
+  completed_at: string | null
+  // Joined
+  referred?: { full_name: string } | null
+}
+
+export interface UserBenefit {
+  id: string
+  user_id: string
+  referral_id: string | null
+  type: BenefitType
+  reason: 'welcome' | 'referral_reward'
+  percent: number
+  max_amount: number
+  status: 'available' | 'used'
+  expires_at: string
+  used_on_job_id: string | null
+  used_at: string | null
+  created_at: string
 }
 
 export interface WithdrawalRequest {
@@ -230,6 +262,12 @@ export interface WithdrawalRequest {
   status: WithdrawalStatus
   created_at: string
   paid_at: string | null
+}
+
+export interface FavoriteProfessional {
+  client_id: string
+  professional_id: string
+  created_at: string
 }
 
 export interface PortfolioItem {
@@ -317,6 +355,21 @@ export type Database = {
         Row: WithdrawalRequest
         Insert: Omit<WithdrawalRequest, 'id' | 'created_at' | 'status' | 'paid_at'>
         Update: Partial<Omit<WithdrawalRequest, 'id' | 'created_at'>>
+      }
+      referrals: {
+        Row: Referral
+        Insert: never
+        Update: never
+      }
+      user_benefits: {
+        Row: UserBenefit
+        Insert: never
+        Update: never
+      }
+      favorite_professionals: {
+        Row: FavoriteProfessional
+        Insert: Omit<FavoriteProfessional, 'created_at'>
+        Update: never
       }
       portfolio_items: {
         Row: PortfolioItem

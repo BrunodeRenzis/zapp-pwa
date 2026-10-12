@@ -10,7 +10,8 @@
 // =============================================================================
 
 // @ts-nocheck  -- se ejecuta en Deno (Supabase), no en el TS del proyecto Vue.
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+// Versión fija: un redeploy no debe cambiar el comportamiento de la librería
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.117.3'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -34,8 +35,13 @@ Deno.serve(async (req) => {
     const supabaseAuth = createClient(supabaseUrl, anonKey, {
       global: { headers: { Authorization: authHeader } },
     })
-    const { data: { user }, error: userErr } = await supabaseAuth.auth.getUser()
-    if (userErr || !user) return json({ error: 'No autenticado' }, 401)
+    // El token va explícito: getUser() sin argumentos depende de la versión de supabase-js
+    const token = authHeader.replace(/^Bearer\s+/i, '')
+    const { data: { user }, error: userErr } = await supabaseAuth.auth.getUser(token)
+    if (userErr || !user) {
+      console.error('[refund-job-payment] sesión inválida:', userErr?.message)
+      return json({ error: 'No autenticado' }, 401)
+    }
 
     const { job_id } = await req.json().catch(() => ({}))
     if (!job_id) return json({ error: 'Falta job_id' }, 400)

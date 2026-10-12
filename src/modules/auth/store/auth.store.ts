@@ -1,7 +1,16 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import { supabase } from '@/lib/supabase'
-import type { Profile, Plan } from '@/types/database'
+import type { Profile, Plan, UserSubscription } from '@/types/database'
+
+export type SubscriptionWithPlan = UserSubscription & { plan: Plan | null }
+
+// Vigente = activa o cancelada (cancelar no corta el Premium) y sin vencer
+function isSubscriptionValid(sub: SubscriptionWithPlan | null): boolean {
+  return !!sub &&
+    (sub.status === 'active' || sub.status === 'cancelled') &&
+    !!sub.ends_at && new Date(sub.ends_at) > new Date()
+}
 
 type PlanLimits = Pick<Plan, 'max_active_jobs' | 'max_professional_categories' | 'removes_ads' | 'includes_boost' | 'allows_urgency' | 'max_client_conversations'>
 
@@ -15,7 +24,7 @@ const FREE_PLAN: PlanLimits = {
 }
 
 // Límites Premium usados cuando el usuario es premium por flag (is_premium) sin
-// una suscripción en user_subscriptions (confirmación simple de la fase 1).
+// una suscripción en user_subscriptions (Premium otorgado a mano).
 const PREMIUM_PLAN: PlanLimits = {
   max_active_jobs: 9999,
   max_professional_categories: 10,
@@ -29,6 +38,9 @@ export const useAuthStore = defineStore('auth', () => {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const user = ref<any>(null)
   const profile = ref<Profile | null>(null)
+  // Última suscripción del usuario (vigente, cancelada o vencida)
+  const subscription = ref<SubscriptionWithPlan | null>(null)
+  // Plan de la suscripción, solo si está vigente
   const currentPlan = ref<Plan | null>(null)
   const initialized = ref(false)
   const loading = ref(false)
@@ -40,9 +52,14 @@ export const useAuthStore = defineStore('auth', () => {
   const dashboardRoute = computed(() =>
     profile.value?.role === 'professional' ? '/professional/feed' : '/client/jobs'
   )
+  // Única fuente de verdad de "es Premium", la misma que usa el servidor para la
+  // comisión: profiles.is_premium. Lo prende el webhook al confirmar el pago, lo
+  // apaga el vencimiento automático (cada 10 min) y también puede darse a mano
+  // (por ejemplo, un premio). La suscripción solo define el "desde / hasta".
+  const isPremium = computed(() => profile.value?.is_premium === true)
   const planLimits = computed<PlanLimits>(() => {
-    // 1) Si hay una suscripción real (user_subscriptions), manda esa.
-    if (currentPlan.value) {
+    // 1) Premium con suscripción vigente: mandan los límites de su plan.
+    if (isPremium.value && currentPlan.value) {
       return {
         max_active_jobs: currentPlan.value.max_active_jobs,
         max_professional_categories: currentPlan.value.max_professional_categories,
@@ -52,15 +69,11 @@ export const useAuthStore = defineStore('auth', () => {
         max_client_conversations: currentPlan.value.max_client_conversations
       }
     }
-    // 2) Fase 1: premium por flag → límites premium.
-    if (profile.value?.is_premium) return { ...PREMIUM_PLAN }
+    // 2) Premium sin suscripción vigente (otorgado a mano) → límites premium.
+    if (isPremium.value) return { ...PREMIUM_PLAN }
     // 3) Gratis.
     return { ...FREE_PLAN }
   })
-  const isPremium = computed(() =>
-    profile.value?.is_premium === true ||
-    (!!currentPlan.value && currentPlan.value.price > 0)
-  )
 
   async function init() {
     const { data: { session } } = await supabase.auth.getSession()
@@ -84,6 +97,7 @@ export const useAuthStore = defineStore('auth', () => {
           await Promise.all([fetchProfile(), fetchPlan()])
         } else {
           profile.value = null
+          subscription.value = null
           currentPlan.value = null
         }
       }, 0)
@@ -102,15 +116,18 @@ export const useAuthStore = defineStore('auth', () => {
     profile.value = data as Profile
   }
 
+  // Suscripción para mostrar "desde / hasta" y los límites de su plan.
   async function fetchPlan() {
     if (!user.value) return
     const { data } = await supabase
       .from('user_subscriptions')
       .select('*, plan:plans(*)')
       .eq('user_id', user.value.id)
-      .eq('status', 'active')
+      .order('created_at', { ascending: false })
+      .limit(1)
       .maybeSingle()
-    currentPlan.value = (data as any)?.plan ?? null
+    subscription.value = (data as SubscriptionWithPlan | null) ?? null
+    currentPlan.value = isSubscriptionValid(subscription.value) ? subscription.value!.plan : null
   }
 
   async function login(email: string, password: string) {
@@ -132,6 +149,7 @@ export const useAuthStore = defineStore('auth', () => {
           await supabase.auth.signOut()
           user.value = null
           profile.value = null
+          subscription.value = null
           currentPlan.value = null
           throw new Error(
             prof.block_reason ||
@@ -154,11 +172,12 @@ export const useAuthStore = defineStore('auth', () => {
     await supabase.auth.signOut()
     user.value = null
     profile.value = null
+    subscription.value = null
     currentPlan.value = null
   }
 
   return {
-    user, profile, currentPlan, initialized, loading, blockedMessage,
+    user, profile, subscription, currentPlan, initialized, loading, blockedMessage,
     isAuthenticated, isClient, isProfessional, dashboardRoute,
     planLimits, isPremium,
     init, login, logout, fetchProfile, fetchPlan

@@ -194,6 +194,23 @@ async function toggleVisibility(item: PortfolioItem) {
       </div>
     </AppCard>
 
+    <!-- Invitá y ganá -->
+    <AppCard class="mb-2">
+      <div class="flex items-center justify-between">
+        <div>
+          <p class="text-sm font-semibold text-dark">🎁 Invitá y ganá</p>
+          <p class="text-xs text-azul-medio mt-0.5">Un trabajo sin comisión por cada invitado que complete un trabajo</p>
+        </div>
+        <button
+          type="button"
+          class="text-xs font-semibold text-azul-acero hover:underline shrink-0 ml-3"
+          @click="router.push('/professional/referrals')"
+        >
+          Invitar →
+        </button>
+      </div>
+    </AppCard>
+
     <!-- Mi plan -->
     <AppCard class="mb-2">
       <div class="flex items-center justify-between">

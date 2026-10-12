@@ -1,35 +1,50 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
+import { ref, computed, onMounted } from 'vue'
+import { useRouter, useRoute } from 'vue-router'
 import { useAuthStore } from '@/modules/auth/store/auth.store'
 import { useToast } from '@/shared/composables/useToast'
+import { formatDate } from '@/shared/utils/formatters'
+import { isSubscriptionPaymentApplied } from '@/modules/plans/services/premium'
 import AppSpinner from '@/shared/components/AppSpinner.vue'
 
 // La ruta define el resultado (success/pending/failure) vía prop.
 const props = defineProps<{ outcome: 'success' | 'pending' | 'failure' }>()
 
 const router = useRouter()
+const route = useRoute()
 const auth = useAuthStore()
 const toast = useToast()
 
 const processing = ref(props.outcome === 'success')
-// Pago aprobado en MP pero el webhook todavía no reflejó el premium.
+// Pago aprobado en MP pero el webhook todavía no lo aplicó.
 const stillConfirming = ref(false)
+
+// MP agrega payment_id a la back_url. Con eso sabemos si el webhook aplicó ESTE
+// pago (en una renovación el usuario ya era Premium antes de pagar).
+const paymentId = typeof route.query.payment_id === 'string' ? route.query.payment_id : null
+const endsAt = computed(() => auth.subscription?.ends_at ?? null)
+
+async function isConfirmed(): Promise<boolean> {
+  if (paymentId) return isSubscriptionPaymentApplied(paymentId)
+  await Promise.all([auth.fetchProfile(), auth.fetchPlan()])
+  return auth.isPremium
+}
+
+async function onConfirmed() {
+  await Promise.all([auth.fetchProfile(), auth.fetchPlan()])
+  processing.value = false
+  stillConfirming.value = false
+  toast.success('¡Listo! Tu plan Premium está activo 🎉')
+}
 
 onMounted(async () => {
   if (props.outcome !== 'success') return
-  // El webhook (server-side) es la fuente de verdad: activa el premium al
-  // confirmar el pago con MercadoPago. Acá solo ESPERAMOS a que se refleje,
-  // refrescando el perfil unas cuantas veces (no activamos nada desde el cliente).
+  // El webhook (server-side) es la fuente de verdad: aplica el pago al
+  // confirmarlo con MercadoPago. Acá solo ESPERAMOS a que se refleje.
   const maxTries = 6
   const delayMs = 1500
   for (let i = 0; i < maxTries; i++) {
-    await Promise.all([auth.fetchProfile(), auth.fetchPlan()])
-    if (auth.isPremium) {
-      processing.value = false
-      toast.success('¡Listo! Tu plan Premium ya está activo 🎉')
-      return
-    }
+    if (await isConfirmed()) return onConfirmed()
     await new Promise((r) => setTimeout(r, delayMs))
   }
   // Si tras ~9s el webhook aún no acreditó, mostramos "en proceso".
@@ -39,12 +54,8 @@ onMounted(async () => {
 
 async function recheck() {
   processing.value = true
-  await Promise.all([auth.fetchProfile(), auth.fetchPlan()])
+  if (await isConfirmed()) return onConfirmed()
   processing.value = false
-  if (auth.isPremium) {
-    stillConfirming.value = false
-    toast.success('¡Listo! Tu plan Premium ya está activo 🎉')
-  }
 }
 
 function goToPlans() {
@@ -79,7 +90,10 @@ function goToDashboard() {
       <template v-else-if="outcome === 'success'">
         <div class="mx-auto w-16 h-16 rounded-full bg-azul-acero/10 flex items-center justify-center text-3xl text-azul-acero">✓</div>
         <h1 class="mt-5 text-xl font-bold text-dark">¡Pago aprobado!</h1>
-        <p class="mt-2 text-sm text-dark/60">Tu plan <strong>Premium</strong> ya está activo. Disfrutá de todos los beneficios.</p>
+        <p class="mt-2 text-sm text-dark/60">
+          Tu plan <strong>Premium</strong> está activo<template v-if="endsAt"> hasta el <strong>{{ formatDate(endsAt) }}</strong></template>.
+          Disfrutá de todos los beneficios.
+        </p>
         <button class="mt-6 w-full bg-amarillo hover:bg-amarillo-dark text-dark font-bold py-3.5 rounded-xl transition-colors active:scale-[0.99]" @click="goToDashboard">
           Ir a mi panel
         </button>

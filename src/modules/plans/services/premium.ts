@@ -1,5 +1,5 @@
 import { supabase } from '@/lib/supabase'
-import { functionErrorMessage } from '@/lib/functions'
+import { invokeFunction, functionErrorMessage } from '@/lib/functions'
 import type { Plan } from '@/types/database'
 
 // =============================================================================
@@ -37,9 +37,7 @@ export async function getPremiumPlan(isProfessional: boolean): Promise<Plan | nu
  * Equivale a lo que en la referencia hacía CheckoutController::iniciar().
  */
 export async function startPremiumCheckout(planId: string): Promise<string> {
-  const { data, error } = await supabase.functions.invoke('create-preference', {
-    body: { plan_id: planId },
-  })
+  const { data, error } = await invokeFunction<{ init_point: string }>('create-preference', { plan_id: planId })
 
   if (error) {
     const detail = await functionErrorMessage(error)
@@ -53,3 +51,22 @@ export async function startPremiumCheckout(planId: string): Promise<string> {
 // La activación del premium la hace el webhook `mp-webhook` (server-side, con
 // service role) tras verificar el pago con MercadoPago. El frontend ya no activa
 // nada: la pantalla de éxito solo espera a que el webhook refleje el cambio.
+
+/**
+ * ¿El webhook ya aplicó este pago? Sirve también para renovaciones, donde el
+ * usuario ya era Premium antes de pagar y no alcanza con mirar isPremium.
+ */
+export async function isSubscriptionPaymentApplied(mpPaymentId: string): Promise<boolean> {
+  const { data } = await supabase
+    .from('subscription_payments')
+    .select('mp_payment_id')
+    .eq('mp_payment_id', mpPaymentId)
+    .maybeSingle()
+  return !!data
+}
+
+/** Cancela la suscripción: el Premium sigue hasta el vencimiento ya pagado. */
+export async function cancelSubscription(): Promise<void> {
+  const { error } = await supabase.rpc('cancel_my_subscription')
+  if (error) throw new Error(error.message)
+}

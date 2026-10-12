@@ -1,5 +1,5 @@
 import { supabase } from '@/lib/supabase'
-import { functionErrorMessage } from '@/lib/functions'
+import { invokeFunction, functionErrorMessage } from '@/lib/functions'
 import type { JobPayment } from '@/types/database'
 
 // =============================================================================
@@ -10,9 +10,7 @@ import type { JobPayment } from '@/types/database'
 
 /** Crea la preferencia del trabajo (server-side) y devuelve el init_point de MP. */
 export async function startJobCheckout(jobId: string, quoteId: string): Promise<string> {
-  const { data, error } = await supabase.functions.invoke('create-job-preference', {
-    body: { job_id: jobId, quote_id: quoteId },
-  })
+  const { data, error } = await invokeFunction<{ init_point: string }>('create-job-preference', { job_id: jobId, quote_id: quoteId })
 
   if (error) {
     const detail = await functionErrorMessage(error)
@@ -38,9 +36,7 @@ export async function getLatestJobPayment(jobId: string): Promise<JobPayment | n
 
 /** Reembolsa por MP el pago de un trabajo cancelado. Devuelve si hubo reembolso. */
 export async function refundJobPayment(jobId: string): Promise<boolean> {
-  const { data, error } = await supabase.functions.invoke('refund-job-payment', {
-    body: { job_id: jobId },
-  })
+  const { data, error } = await invokeFunction<{ refunded: boolean }>('refund-job-payment', { job_id: jobId })
 
   if (error) {
     const detail = await functionErrorMessage(error)

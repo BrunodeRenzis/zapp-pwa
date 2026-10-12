@@ -97,6 +97,10 @@ async function recheck() {
           <span class="text-azul-medio">Fecha</span>
           <span class="font-medium text-dark">{{ formatDate(payment.approved_at, "d MMM yyyy · HH:mm") }}</span>
         </div>
+        <div v-if="Number(payment.discount_amount) > 0" class="flex justify-between text-sm py-1">
+          <span class="text-green-700">🎁 Descuento por invitación</span>
+          <span class="font-medium text-green-700">−{{ formatCurrency(payment.discount_amount) }}</span>
+        </div>
         <div class="flex justify-between items-center border-t border-azul-medio/10 mt-2 pt-3">
           <span class="font-bold text-dark">Total</span>
           <span class="text-lg font-bold text-azul-acero">{{ formatCurrency(payment.amount_paid) }}</span>
