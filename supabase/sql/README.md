@@ -21,7 +21,7 @@ Se ejecutan **a mano** en Dashboard → SQL Editor → New query → Run, **en o
 | 04 | `04_referidos.sql` | Sistema de referidos: `referral_codes`, `referrals`, `user_benefits`, funciones para obtener/validar/aplicar códigos y trigger que usa, devuelve y premia beneficios según el estado del pago | ✅ Aplicado |
 | 05 | `05_suscripciones.sql` | Premium como pase de 30 días: historial `subscription_payments`, renovación idempotente, cancelación, vencimiento automático con `pg_cron`, y comisión menor para Premium (`platform_settings.premium_fee_percent`) | ✅ Aplicado |
 | 06 | `06_favoritos.sql` | Profesionales favoritos (`favorite_professionals`) | ✅ Aplicado |
-| 07 | `07_proteccion_premium.sql` | Impide que un usuario se asigne `is_premium` o se quite un bloqueo desde la app, o modifique su propia suscripción; vencimiento de Premium cada 10 min | ❓ A confirmar |
+| 07 | `07_proteccion_premium.sql` | Impide que un usuario se asigne `is_premium` o se quite un bloqueo desde la app, o modifique su propia suscripción; vencimiento de Premium cada 10 min | ✅ Aplicado |
 
 ### Dependencias
 - **04** requiere **01** (agrega columnas a `job_payments`).
@@ -38,4 +38,4 @@ Functions que los usan (ver `supabase/functions/README.md`).
 
 | Tarea (`pg_cron`) | Frecuencia | Qué hace |
 |---|---|---|
-| `zapp-expire-subscriptions` | cada 10 min (cada hora si no se corrió el 07) | Vence suscripciones y apaga `profiles.is_premium` |
+| `zapp-expire-subscriptions` | cada 10 min | Vence suscripciones y apaga `profiles.is_premium` |
