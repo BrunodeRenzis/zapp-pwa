@@ -236,9 +236,10 @@ export interface Certifications {
   description: string | null,
   license_url: string,
   is_active: boolean,
+  is_checked: boolean,
+  is_expired: boolean,
   created_at: string,
   updated_at: string,
-  is_checked: boolean
 }
 
 // ─── Supabase Database type ───────────────────────────────────────────────────
