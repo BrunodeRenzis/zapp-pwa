@@ -12,6 +12,7 @@ import AppButton from '@/shared/components/AppButton.vue'
 import AppCard from '@/shared/components/AppCard.vue'
 import AppSpinner from '@/shared/components/AppSpinner.vue'
 import ArrowIcon from '@/assets/icons/ArrowIcon.vue'
+import AlertIcon from '@/assets/icons/AlertIcon.vue'
 import CertificationIcon from '@/assets/icons/CertificationIcon.vue'
 import VerifiedIcon from '@/assets/icons/VerifiedIcon.vue'
 import CreateCertificationModal from '../components/CreateCertificationModal.vue'
@@ -67,6 +68,17 @@ const visibleCertificationCategories = computed(() => {
 const visibleMyCategories = computed(() => {
   if (auth.isPremium) return myCategories.value
   return myCategories.value.slice(0, auth.planLimits.max_professional_categories)
+})
+
+// Estado de verificación del perfil del profesional, según is_verified:
+// null / undefined (todavía no revisado por el backoffice) → "En proceso de verificación"
+// true → perfil verificado (se muestra el ícono)
+// false → "Perfil rechazado"
+const verificationState = computed<'pending' | 'verified' | 'rejected'>(() => {
+  const isVerified = auth.profile?.is_verified
+  if (isVerified === true) return 'verified'
+  if (isVerified === false) return 'rejected'
+  return 'pending'
 })
 
 function reviewState(certification: Certifications): 'pending' | 'approved' | 'rejected' {
@@ -319,17 +331,23 @@ function handleAddCertificationClick() {
         <div class="flex items-center gap-1.5">
           <h1 class="text-xl font-bold text-dark">{{ auth.profile?.full_name }}</h1>
           <VerifiedIcon
-            v-if="auth.profile?.role == 'professional' && auth.profile?.is_verified"
+            v-if="auth.profile?.role === 'professional' && verificationState === 'verified'"
             class="w-4 h-4 shrink-0 text-azul-acero"
           />
         </div>
         <p class="text-sm text-azul-medio">{{ auth.profile?.professional_title }}</p>
         <p class="text-xs text-azul-medio/60">DNI {{ auth.profile?.dni }}</p>
         <span
-          v-if="auth.profile?.role === 'professional' && !auth.profile?.is_verified"
+          v-if="auth.profile?.role === 'professional' && verificationState === 'pending'"
           class="inline-block text-[10px] font-semibold text-gray-500 bg-gray-200 px-2 py-0.5 rounded-full mt-1"
         >
           En proceso de verificación
+        </span>
+        <span
+          v-else-if="auth.profile?.role === 'professional' && verificationState === 'rejected'"
+          class="inline-block text-[10px] font-semibold text-red-700 bg-red-100 px-2 py-0.5 rounded-full mt-1"
+        >
+          Perfil rechazado
         </span>
       </div>
     </div>
@@ -357,7 +375,7 @@ function handleAddCertificationClick() {
         </button>
       </div>
 
-      <div>
+      <div> 
         <Swiper
         v-if="filteredCertifications.length > 1"
         :modules="[Pagination]"
