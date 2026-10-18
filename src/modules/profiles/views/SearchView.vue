@@ -262,7 +262,7 @@ const filtered = computed(() => {
             type="button"
             class="w-full text-left px-3 py-2 text-sm rounded-lg transition-colors"
             :class="
-              rubroFilter === cat.id
+              rubroFilter === cat.id  
                 ? 'bg-terracota/10 text-terracota font-semibold'
                 : 'text-dark hover:bg-crema'
             "
