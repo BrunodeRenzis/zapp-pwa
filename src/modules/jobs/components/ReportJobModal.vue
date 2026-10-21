@@ -158,7 +158,7 @@ async function submit() {
         <div class="grid grid-cols-3 gap-2.5 mb-6">
           <div v-for="(src, i) in photoPreviews" :key="i" class="relative aspect-square rounded-xl overflow-hidden border border-azul-medio/15">
             <img :src="src" class="w-full h-full object-cover" alt="" />
-            <button type="button" class="absolute top-1 right-1 w-5 h-5 rounded-full bg-dark/70 text-white flex items-center justify-center" @click="removePhoto(i)">
+            <button type="button" class="absolute top-1 right-1 w-5 h-5 rounded-button bg-dark/70 text-white flex items-center justify-center" @click="removePhoto(i)">
               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12" /></svg>
             </button>
           </div>
@@ -176,7 +176,7 @@ async function submit() {
         </div>
 
         <button
-          class="w-full bg-terracota hover:bg-terracota-dark disabled:opacity-50 text-white font-semibold py-3.5 rounded-xl transition-colors active:scale-[0.99] flex items-center justify-center gap-2"
+          class="w-full bg-terracota hover:bg-terracota-dark disabled:opacity-50 text-white font-semibold py-3.5 rounded-button transition-colors active:scale-[0.99] flex items-center justify-center gap-2"
           :disabled="submitting"
           @click="submit"
         >

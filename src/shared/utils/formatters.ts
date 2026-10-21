@@ -1,8 +1,39 @@
-import { formatDistanceToNow, format } from 'date-fns'
+import { formatDistanceToNow, format, isToday, isYesterday, differenceInCalendarDays } from 'date-fns'
 import { es } from 'date-fns/locale'
 
 export function timeAgo(date: string): string {
   return formatDistanceToNow(new Date(date), { addSuffix: true, locale: es })
+}
+
+// Versión corta para las tarjetas: "recién", "hace 5 min", "hace 3 h", "hace 2 d";
+// después de una semana, la fecha (12/10)
+export function timeAgoShort(date: string): string {
+  const mins = Math.max(0, Math.round((Date.now() - new Date(date).getTime()) / 60000))
+  if (mins < 1) return 'recién'
+  if (mins < 60) return `hace ${mins} min`
+  const hours = Math.round(mins / 60)
+  if (hours < 24) return `hace ${hours} h`
+  const days = Math.round(hours / 24)
+  if (days < 7) return `hace ${days} d`
+  return format(new Date(date), 'dd/MM', { locale: es })
+}
+
+// Hora de una conversación en la lista: hoy "10:42", ayer "Ayer", en la semana
+// el día ("lun"), y si no la fecha ("12/10")
+export function formatChatTime(date: string): string {
+  const d = new Date(date)
+  if (isToday(d)) return format(d, 'HH:mm')
+  if (isYesterday(d)) return 'Ayer'
+  if (differenceInCalendarDays(new Date(), d) < 7) return format(d, 'EEE', { locale: es })
+  return format(d, 'dd/MM')
+}
+
+// Separador de día dentro de una conversación: "Hoy", "Ayer" o "12 de octubre"
+export function formatDayLabel(date: string): string {
+  const d = new Date(date)
+  if (isToday(d)) return 'Hoy'
+  if (isYesterday(d)) return 'Ayer'
+  return format(d, "d 'de' MMMM", { locale: es })
 }
 
 export function formatDate(date: string, pattern = 'dd/MM/yyyy'): string {
@@ -59,41 +90,7 @@ export function jobStatusColor(status: string): string {
   return map[status] ?? ''
 }
 
-// Estado del trabajo para el cliente (badge resumido)
-export function jobEstadoLabel(status: string): string {
-  const map: Record<string, string> = {
-    open: 'Pendiente',
-    quoted: 'Pendiente',
-    accepted: 'Pendiente de pago',
-    in_progress: 'En proceso',
-    completed: 'Finalizado',
-    cancelled: 'Cancelado'
-  }
-  return map[status] ?? status
-}
-
-export function jobEstadoBadge(status: string): string {
-  const map: Record<string, string> = {
-    open: 'bg-dark text-white',
-    quoted: 'bg-dark text-white',
-    accepted: 'bg-amarillo text-dark',
-    in_progress: 'bg-azul-acero text-white',
-    completed: 'bg-green-600 text-white',
-    cancelled: 'bg-red-500 text-white'
-  }
-  return map[status] ?? 'bg-dark text-white'
-}
-
-// Urgencia: punto + texto de color (pill blanca con borde)
-export function urgencyDotColor(urgency: string): string {
-  const map: Record<string, string> = {
-    urgente: 'bg-terracota',
-    esta_semana: 'bg-amber-500',
-    flexible: 'bg-green-500'
-  }
-  return map[urgency] ?? 'bg-azul-medio/50'
-}
-
+// Color del texto de la urgencia (en la línea de datos de las tarjetas)
 export function urgencyTextColor(urgency: string): string {
   const map: Record<string, string> = {
     urgente: 'text-terracota',
@@ -101,11 +98,6 @@ export function urgencyTextColor(urgency: string): string {
     flexible: 'text-green-600'
   }
   return map[urgency] ?? 'text-azul-medio'
-}
-
-// "1 presupuesto" / "3 presupuestos"
-export function quotesCountLabel(count: number): string {
-  return `${count} presupuesto${count === 1 ? '' : 's'}`
 }
 
 export function quoteStatusLabel(status: string): string {

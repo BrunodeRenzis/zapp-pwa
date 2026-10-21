@@ -56,7 +56,7 @@ async function handlePasswordReset() {
         <button
           type="submit"
           :disabled="auth.loading"
-          class="mt-2 w-full bg-azul-acero hover:bg-azul-acero-dark disabled:opacity-50 text-white font-semibold py-3.5 rounded-xl transition-colors active:scale-[0.99] flex items-center justify-center gap-2"
+          class="mt-2 w-full bg-azul-acero hover:bg-azul-acero-dark disabled:opacity-50 text-white font-semibold py-3.5 rounded-button transition-colors active:scale-[0.99] flex items-center justify-center gap-2"
         >
           <svg v-if="auth.loading" class="animate-spin h-4 w-4" viewBox="0 0 24 24" fill="none">
             <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
@@ -88,7 +88,7 @@ async function handlePasswordReset() {
         <button
           type="submit"
           :disabled="resetLoading || !resetEmail"
-          class="mt-2 w-full bg-azul-acero hover:bg-azul-acero-dark disabled:opacity-50 text-white font-semibold py-3.5 rounded-xl transition-colors active:scale-[0.99] flex items-center justify-center gap-2"
+          class="mt-2 w-full bg-azul-acero hover:bg-azul-acero-dark disabled:opacity-50 text-white font-semibold py-3.5 rounded-button transition-colors active:scale-[0.99] flex items-center justify-center gap-2"
         >
           <svg v-if="resetLoading" class="animate-spin h-4 w-4" viewBox="0 0 24 24" fill="none">
             <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
@@ -103,7 +103,7 @@ async function handlePasswordReset() {
         class="text-sm text-terracota font-semibold hover:underline mt-5 block mx-auto"
         @click="showResetForm = false"
       >
-        ← Volver al login
+        ← Volver a iniciar sesión
       </button>
     </template>
   </div>

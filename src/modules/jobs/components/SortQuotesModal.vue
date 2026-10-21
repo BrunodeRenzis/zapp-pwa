@@ -47,7 +47,7 @@ const opts: { value: QuoteSort; label: string; hint: string }[] = [
         </div>
 
         <button
-          class="w-full bg-azul-acero hover:bg-azul-acero-dark text-white font-semibold py-3 rounded-xl transition-colors active:scale-[0.99]"
+          class="w-full bg-azul-acero hover:bg-azul-acero-dark text-white font-semibold py-3 rounded-button transition-colors active:scale-[0.99]"
           @click="emit('apply', sort)"
         >
           Aplicar

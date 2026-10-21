@@ -4,10 +4,13 @@ import type { Profile } from '@/types/database'
 // Datos de un profesional que se muestran en las tarjetas de búsqueda y favoritos
 export type ProfessionalSummary = Pick<
   Profile,
-  'id' | 'full_name' | 'avatar_url' | 'professional_title' | 'is_premium' | 'rating_avg' | 'rating_count' | 'city'
->
+  'id' | 'full_name' | 'avatar_url' | 'professional_title' | 'is_premium' | 'rating_avg' | 'rating_count' | 'city' | 'is_verified'
+> & {
+  // Rubros que ofrece (los chips de la tarjeta)
+  services?: { category?: { id: string; name: string } | null }[]
+}
 
-const PRO_FIELDS = 'id, full_name, avatar_url, professional_title, is_premium, rating_avg, rating_count, city'
+const PRO_FIELDS = 'id, full_name, avatar_url, professional_title, is_premium, rating_avg, rating_count, city, is_verified, services:professional_services(category:service_categories(id, name))'
 
 /** Favoritos del cliente, del último guardado al primero. */
 export async function fetchFavoriteProfessionals(clientId: string): Promise<ProfessionalSummary[]> {
@@ -45,6 +48,6 @@ export async function fetchWorkedWithProfessionals(clientId: string): Promise<Pr
     .in('id', ids)
   if (prosError) throw prosError
 
-  const byId = new Map(((pros ?? []) as ProfessionalSummary[]).map(p => [p.id, p]))
+  const byId = new Map(((pros ?? []) as unknown as ProfessionalSummary[]).map(p => [p.id, p]))
   return ids.map(id => byId.get(id)).filter((p): p is ProfessionalSummary => !!p)
 }

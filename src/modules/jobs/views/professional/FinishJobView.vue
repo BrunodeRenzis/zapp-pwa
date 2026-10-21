@@ -5,8 +5,11 @@ import { supabase } from '@/lib/supabase'
 import { useJobsStore } from '@/modules/jobs/store/jobs.store'
 import { useAuthStore } from '@/modules/auth/store/auth.store'
 import { useToast } from '@/shared/composables/useToast'
-import { urgencyLabel, formatCurrency, jobEstadoLabel, jobEstadoBadge, urgencyDotColor, urgencyTextColor } from '@/shared/utils/formatters'
+import { proJobProgress, type JobPersonInfo } from '@/modules/jobs/utils/jobProgress'
+import JobCardHeader from '@/modules/jobs/components/JobCardHeader.vue'
+import JobPerson from '@/modules/jobs/components/JobPerson.vue'
 import AppSpinner from '@/shared/components/AppSpinner.vue'
+import AppSubHeader from '@/shared/components/AppSubHeader.vue'
 
 const props = defineProps<{ id: string }>()
 const router = useRouter()
@@ -29,6 +32,14 @@ onMounted(async () => {
 
 const job = computed(() => jobsStore.currentJob)
 const myAmount = computed(() => job.value?.quotes?.find(q => q.id === job.value?.accepted_quote_id)?.amount ?? 0)
+
+// Cabecera igual a la de las tarjetas: estado y cliente con lo que cobro
+const progress = computed(() => proJobProgress(job.value!, { meId: auth.user?.id, myQuoteStatus: 'accepted' }))
+const clientPerson = computed<JobPersonInfo | null>(() => {
+  const c = job.value?.client as any
+  if (!c?.full_name) return null
+  return { name: c.full_name, avatarUrl: c.avatar_url, rating: c.rating_avg, ratingCount: c.rating_count, role: 'Cliente' }
+})
 
 function openPicker() { fileInput.value?.click() }
 function onPickPhotos(e: Event) {
@@ -108,46 +119,39 @@ async function markDone() {
 </script>
 
 <template>
-  <div class="h-dvh flex flex-col bg-crema w-full max-w-md mx-auto overflow-hidden">
-    <!-- Header -->
-    <header class="sticky top-0 z-20 bg-azul-acero text-white px-4 py-3.5 flex items-center gap-3 shrink-0">
-      <button class="text-amarillo active:scale-90 transition-transform" @click="router.back()">
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6" /></svg>
-      </button>
-      <h1 class="text-lg font-bold">Finalizar trabajo</h1>
-    </header>
+  <div class="h-full flex flex-col">
+    <AppSubHeader title="Finalizar trabajo" :fallback="`/professional/jobs/${id}`" />
+
 
     <AppSpinner v-if="loading" class="py-16" />
 
     <div v-else-if="job" class="flex-1 min-h-0 overflow-y-auto px-4 py-5">
-      <div class="bg-white rounded-2xl border border-azul-medio/10 p-4 shadow-[0_1px_3px_rgba(30,42,53,0.06)]">
-        <!-- Badges + monto -->
-        <div class="flex items-start justify-between gap-2 mb-3">
-          <div class="flex items-center gap-2 flex-wrap">
-            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-azul-medio/15 text-xs font-medium text-dark">
-              <span class="w-1.5 h-1.5 rounded-full bg-azul-medio" />{{ job.category?.name }}
-            </span>
-            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-azul-medio/15 text-xs font-medium" :class="urgencyTextColor(job.urgency)">
-              <span class="w-1.5 h-1.5 rounded-full" :class="urgencyDotColor(job.urgency)" />{{ urgencyLabel(job.urgency) }}
-            </span>
-            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold" :class="jobEstadoBadge(job.status)">
-              <span class="w-1.5 h-1.5 rounded-full bg-white/70" />{{ jobEstadoLabel(job.status) }}
-            </span>
-          </div>
-          <p class="text-base font-bold text-azul-acero shrink-0">{{ formatCurrency(myAmount) }}</p>
-        </div>
-
-        <h2 class="text-lg font-bold text-dark leading-snug mb-1">{{ job.title }}</h2>
-        <p class="text-xs text-azul-medio mb-5">{{ [job.city, job.province].filter(Boolean).join(', ') }}</p>
+      <div class="bg-white rounded-xl shadow-sm border border-azul-gris/10 p-4">
+        <JobCardHeader
+          :title="job.title"
+          :category-name="job.category?.name"
+          :meta="[job.category?.name, job.city]"
+          :status-label="progress.statusLabel"
+          :status-tone="progress.statusTone"
+          large
+          heading-tag="h2"
+        />
+        <JobPerson
+          v-if="clientPerson"
+          :person="clientPerson"
+          :amount="myAmount"
+          amount-note="Tu presupuesto"
+          class="mt-4 pt-4 border-t border-azul-gris/10"
+        />
 
         <!-- Evidencia -->
-        <h3 class="text-sm font-semibold text-azul-acero mb-1">Fotos del trabajo terminado <span class="text-terracota">*</span></h3>
+        <h3 class="text-sm font-semibold text-azul-acero mt-5 mb-1">Fotos del trabajo terminado <span class="text-terracota">*</span></h3>
         <p class="text-xs text-azul-medio mb-2">Obligatorio: se publican en tu galería junto con las fotos iniciales (antes y después).</p>
         <input ref="fileInput" type="file" accept="image/*" multiple class="hidden" @change="onPickPhotos" />
         <div class="grid grid-cols-3 gap-2.5 mb-5">
           <div v-for="(src, i) in photoPreviews" :key="i" class="relative aspect-square rounded-xl overflow-hidden border border-azul-medio/15">
             <img :src="src" class="w-full h-full object-cover" alt="" />
-            <button type="button" class="absolute top-1 right-1 w-5 h-5 rounded-full bg-dark/70 text-white flex items-center justify-center" @click="removePhoto(i)">
+            <button type="button" class="absolute top-1 right-1 w-5 h-5 rounded-button bg-dark/70 text-white flex items-center justify-center" @click="removePhoto(i)">
               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12" /></svg>
             </button>
           </div>
@@ -174,7 +178,7 @@ async function markDone() {
         />
 
         <button
-          class="w-full bg-azul-acero hover:bg-azul-acero-dark disabled:opacity-50 text-white font-semibold py-3.5 rounded-xl transition-colors active:scale-[0.99] flex items-center justify-center gap-2"
+          class="w-full bg-azul-acero hover:bg-azul-acero-dark disabled:opacity-50 text-white font-semibold py-3.5 rounded-button transition-colors active:scale-[0.99] flex items-center justify-center gap-2"
           :disabled="submitting"
           @click="markDone"
         >

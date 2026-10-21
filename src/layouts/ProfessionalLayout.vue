@@ -1,18 +1,31 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import { useRoute } from 'vue-router'
+import { computed, onMounted } from 'vue'
 import { useAuthStore } from '@/modules/auth/store/auth.store'
 import { useToast } from '@/shared/composables/useToast'
+import PremiumBadge from '@/shared/components/PremiumBadge.vue'
+import AppBottomNav from '@/shared/components/AppBottomNav.vue'
+import { useUnreadMessages } from '@/modules/chat/composables/useUnreadMessages'
+import { useLiveRefresh } from '@/shared/composables/useLiveRefresh'
+import { useActiveSection } from '@/shared/composables/useActiveSection'
 
-const route = useRoute()
 const auth = useAuthStore()
+
+// Perfil y suscripción al día en toda la app (Premium que se activa o vence,
+// calificación nueva) sin recargar
+useLiveRefresh(
+  () => [
+    { table: 'profiles', filter: `id=eq.${auth.user?.id}` },
+    { table: 'user_subscriptions', filter: `user_id=eq.${auth.user?.id}` }
+  ],
+  () => Promise.all([auth.fetchProfile(), auth.fetchPlan()])
+)
 const toast = useToast()
 
 function notifsSoon() {
   toast.info('🔔 Las notificaciones van a estar disponibles próximamente.')
 }
 
-const navItems = [
+const baseNavItems = [
   {
     name: 'professional-feed',
     to: '/professional/feed',
@@ -39,13 +52,28 @@ const navItems = [
   }
 ]
 
-const activeNav = computed(() => {
-  const name = String(route.name ?? '')
-  if (name.includes('chat')) return 'professional-chat'
-  if (name.includes('profile') && !name.includes('public')) return 'professional-profile'
-  if (name.includes('quote')) return 'professional-quotes'
-  return 'professional-feed'
-})
+// Mensajes sin leer en la pestaña Chat, en vivo (tiempo real sobre messages)
+const { unreadCount, refreshUnread } = useUnreadMessages()
+onMounted(() => refreshUnread(auth.user?.id))
+useLiveRefresh([{ table: 'messages' }], () => refreshUnread(auth.user?.id))
+
+const navItems = computed(() =>
+  baseNavItems.map(item => item.name === 'professional-chat' ? { ...item, badge: unreadCount.value } : item)
+)
+
+// Pestaña marcada: la de la pantalla principal o, en las internas (detalle de un
+// trabajo, ganancias, planes…), la sección desde la que se llegó. Si se entra
+// directo por un link, se deduce por el tipo de pantalla.
+const activeNav = useActiveSection(
+  'professional',
+  name => (baseNavItems.some(item => item.name === name) ? name : null),
+  r => {
+    const name = String(r.name ?? '')
+    if (['plans', 'checkout', 'referrals', 'earnings', 'objectives', 'public', 'portfolio'].some(k => name.includes(k))) return 'professional-profile'
+    if (['job', 'review', 'report'].some(k => name.includes(k))) return 'professional-quotes'
+    return 'professional-feed'
+  }
+)
 </script>
 
 <template>
@@ -62,12 +90,8 @@ const activeNav = computed(() => {
       </div>
 
       <div class="flex items-center gap-2.5">
-        <span
-          class="text-[10px] font-bold px-2 py-0.5 rounded-full"
-          :class="auth.isPremium ? 'bg-amarillo text-dark' : 'bg-white/15 text-white'"
-        >
-          {{ auth.isPremium ? 'Premium' : 'Free' }}
-        </span>
+        <PremiumBadge v-if="auth.isPremium" sr-text="Tenés Premium" />
+        <span v-else class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white/15 text-white">Gratis</span>
         <button class="relative active:scale-90 transition-transform" aria-label="Notificaciones" @click="notifsSoon">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
@@ -76,8 +100,10 @@ const activeNav = computed(() => {
           <span class="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-amarillo ring-2 ring-azul-acero" />
         </button>
         <RouterLink to="/professional/profile">
-          <div class="w-8 h-8 rounded-full bg-terracota flex items-center justify-center text-sm font-bold text-white">
-            {{ auth.profile?.full_name?.charAt(0)?.toUpperCase() ?? '?' }}
+          <!-- Foto de perfil (o la inicial si no cargó una) -->
+          <div class="w-8 h-8 rounded-full bg-terracota flex items-center justify-center text-sm font-bold text-white overflow-hidden">
+            <img v-if="auth.profile?.avatar_url" :src="auth.profile.avatar_url" class="w-full h-full object-cover" alt="" />
+            <template v-else>{{ auth.profile?.full_name?.charAt(0)?.toUpperCase() ?? '?' }}</template>
           </div>
         </RouterLink>
       </div>
@@ -89,23 +115,7 @@ const activeNav = computed(() => {
     </main>
 
     <!-- Bottom navigation -->
-    <nav class="shrink-0 z-30 bg-white border-t border-azul-medio/15 pb-safe" aria-label="Navegación principal">
-      <div class="flex">
-        <RouterLink
-          v-for="item in navItems"
-          :key="item.name"
-          :to="item.to"
-          class="flex-1 flex flex-col items-center py-2.5 gap-1 transition-colors"
-          :class="activeNav === item.name ? 'text-terracota' : 'text-azul-medio/50'"
-          :aria-current="activeNav === item.name ? 'page' : undefined"
-        >
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path :d="item.path" />
-          </svg>
-          <span class="text-[10px] font-semibold">{{ item.label }}</span>
-        </RouterLink>
-      </div>
-    </nav>
+    <AppBottomNav :items="navItems" :active="activeNav" />
 
   </div>
 </template>

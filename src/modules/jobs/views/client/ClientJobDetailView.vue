@@ -5,17 +5,25 @@ import { useJobsStore } from '@/modules/jobs/store/jobs.store'
 import { useAuthStore } from '@/modules/auth/store/auth.store'
 import { useToast } from '@/shared/composables/useToast'
 import { supabase } from '@/lib/supabase'
-import { urgencyLabel, formatCurrency, timeAgo, jobEstadoLabel, jobEstadoBadge, urgencyDotColor, urgencyTextColor, quotesCountLabel } from '@/shared/utils/formatters'
+import { formatCurrency, timeAgoShort } from '@/shared/utils/formatters'
+import { clientJobProgress, type JobPersonInfo } from '@/modules/jobs/utils/jobProgress'
 import AppSpinner from '@/shared/components/AppSpinner.vue'
 import AppButton from '@/shared/components/AppButton.vue'
 import AppCard from '@/shared/components/AppCard.vue'
 import FavoriteButton from '@/modules/favorites/components/FavoriteButton.vue'
 import ReviewModal from '@/shared/components/ReviewModal.vue'
-import JobStatusStepper from '@/modules/jobs/components/JobStatusStepper.vue'
+import JobCardHeader from '@/modules/jobs/components/JobCardHeader.vue'
+import JobPerson from '@/modules/jobs/components/JobPerson.vue'
+import JobProgressBar from '@/modules/jobs/components/JobProgressBar.vue'
+import JobNextStep from '@/modules/jobs/components/JobNextStep.vue'
+import QuoteCard from '@/modules/jobs/components/QuoteCard.vue'
 import SortQuotesModal from '@/modules/jobs/components/SortQuotesModal.vue'
 import CancelJobModal from '@/modules/jobs/components/CancelJobModal.vue'
 import type { QuoteSort } from '@/modules/jobs/components/SortQuotesModal.vue'
 import ReportJobModal from '@/modules/jobs/components/ReportJobModal.vue'
+import AppIcon from '@/shared/components/AppIcon.vue'
+import { useLiveRefresh } from '@/shared/composables/useLiveRefresh'
+import JobOptionsSheet from '@/modules/jobs/components/JobOptionsSheet.vue'
 
 const props = defineProps<{ id: string }>()
 const router = useRouter()
@@ -74,10 +82,6 @@ async function requestCancel() {
 }
 const sortBy = ref<QuoteSort>('relevancia')
 const showSortModal = ref(false)
-const expandedQuote = ref<string | null>(null)
-function toggleQuote(id: string) {
-  expandedQuote.value = expandedQuote.value === id ? null : id
-}
 
 const isDirect = computed(() => job.value?.is_direct === true)
 // El profesional ya finalizó (subió las fotos del "después"): recién ahí el cliente puede confirmar
@@ -111,6 +115,19 @@ onMounted(async () => {
   await checkExistingReview()
 })
 
+// Presupuestos que llegan, el profesional que finaliza, el pago que se acredita…
+useLiveRefresh(
+  [
+    { table: 'jobs', filter: `id=eq.${props.id}` },
+    { table: 'job_quotes', filter: `job_id=eq.${props.id}` },
+    { table: 'job_payments', filter: `job_id=eq.${props.id}` }
+  ],
+  async () => {
+    await jobsStore.fetchJob(props.id, { silent: true })
+    await checkExistingReview()
+  }
+)
+
 const job = computed(() => jobsStore.currentJob)
 
 const pendingQuotes = computed(() => {
@@ -136,6 +153,46 @@ const pendingQuotes = computed(() => {
 const acceptedQuote = computed(() =>
   job.value?.quotes?.find(q => q.id === job.value?.accepted_quote_id)
 )
+
+// Quién hace el trabajo (desde que se eligió un presupuesto)
+const proPerson = computed<JobPersonInfo | null>(() => {
+  const pro = (acceptedQuote.value as any)?.professional
+  if (!pro) return null
+  return { name: pro.full_name ?? 'Profesional', avatarUrl: pro.avatar_url, rating: pro.rating_avg, ratingCount: pro.rating_count, role: 'Profesional' }
+})
+
+const AMOUNT_NOTES: Record<string, string> = { accepted: 'A pagar', in_progress: 'En garantía', completed: 'Pagado' }
+const amountNote = computed(() => AMOUNT_NOTES[job.value?.status ?? ''])
+
+// Etiqueta, avance y próximo paso (los mismos que muestra la tarjeta de la lista)
+const progress = computed(() => {
+  const amounts = pendingQuotes.value.map(q => q.amount).filter((a): a is number => a != null)
+  return clientJobProgress(job.value!, {
+    pendingQuotes: pendingQuotes.value.length,
+    minQuote: amounts.length ? Math.min(...amounts) : null,
+    proName: proPerson.value?.name,
+    rated: !!existingReview.value
+  })
+})
+
+// "Más opciones": cancelar (y denunciar si el trabajo está en proceso)
+const showOptions = ref(false)
+const moreOptions = computed(() => {
+  const status = job.value?.status
+  if (!status || !['open', 'quoted', 'accepted', 'in_progress'].includes(status)) return []
+  return [
+    ...(status === 'in_progress'
+      ? [{ label: 'Denunciar al profesional', icon: 'flag' as const, tone: 'terracota' as const, onSelect: () => { showReportModal.value = true } }]
+      : []),
+    { label: 'Cancelar trabajo', icon: 'x' as const, tone: 'rojo' as const, onSelect: requestCancel }
+  ]
+})
+
+// Atajo: elegir un presupuesto lleva directo a confirmar y pagar, sin pasar
+// obligatoriamente por el perfil del profesional
+function elegirPresupuesto(quoteId: string) {
+  router.push(`/client/jobs/${props.id}/confirm/${quoteId}`)
+}
 
 function isBoosted(quote: any): boolean {
   const until = quote.professional?.boosted_until
@@ -216,7 +273,7 @@ async function submitReview(payload: { rating: number; comment: string }) {
 
 <template>
   <div class="px-4 py-5">
-    <button class="inline-flex items-center gap-1 bg-terracota hover:bg-terracota-dark text-white text-sm font-semibold px-3.5 py-1.5 rounded-full active:scale-95 transition-all mb-4" @click="router.back()">
+    <button class="inline-flex items-center gap-1 bg-terracota hover:bg-terracota-dark text-white text-sm font-semibold px-3.5 py-1.5 rounded-button active:scale-95 transition-all mb-4" @click="router.back()">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6" /></svg>
       Volver
     </button>
@@ -225,33 +282,44 @@ async function submitReview(payload: { rating: number; comment: string }) {
 
     <template v-else-if="job">
       <!-- Card del trabajo -->
-      <div class="bg-white rounded-2xl border border-azul-medio/10 p-4 shadow-[0_1px_3px_rgba(30,42,53,0.06)] mb-5">
-        <!-- Badges: rubro · urgencia · estado -->
-        <div class="flex items-center gap-2 flex-wrap mb-3">
-          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-azul-medio/15 text-xs font-medium text-dark">
-            <span class="w-1.5 h-1.5 rounded-full bg-azul-medio" />
-            {{ job.category?.name }}
-          </span>
-          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-azul-medio/15 text-xs font-medium" :class="urgencyTextColor(job.urgency)">
-            <span class="w-1.5 h-1.5 rounded-full" :class="urgencyDotColor(job.urgency)" />
-            {{ urgencyLabel(job.urgency) }}
-          </span>
-          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold" :class="jobEstadoBadge(job.status)">
-            <span class="w-1.5 h-1.5 rounded-full bg-white/70" />
-            {{ jobEstadoLabel(job.status) }}
-          </span>
-        </div>
+      <div class="bg-white rounded-xl shadow-sm border border-azul-gris/10 p-4 mb-5">
+        <JobCardHeader
+          :title="job.title"
+          :category-name="job.category?.name"
+          :meta="[job.category?.name, job.city, timeAgoShort(job.created_at)]"
+          :urgency="job.status === 'open' || job.status === 'quoted' ? job.urgency : null"
+          :status-label="progress.statusLabel"
+          :status-tone="progress.statusTone"
+          large
+          heading-tag="h1"
+        />
 
-        <h1 class="text-lg font-bold text-dark leading-snug mb-1">{{ job.title }}</h1>
-        <p class="text-xs text-azul-medio mb-3">
-          {{ [job.city, job.province].filter(Boolean).join(', ') }} · Hace {{ timeAgo(job.created_at) }} · {{ quotesCountLabel(job.quotes?.length ?? 0) }}
-        </p>
+        <!-- Quién hace el trabajo y cuánto se paga -->
+        <JobPerson
+          v-if="proPerson"
+          :person="proPerson"
+          :amount="acceptedQuote?.amount ?? null"
+          :amount-note="amountNote"
+          :amount-note-icon="job.status === 'in_progress' ? 'shield' : undefined"
+          class="mt-4 pt-4 border-t border-azul-gris/10"
+        >
+          <template #action>
+            <RouterLink
+              v-if="job.status === 'in_progress' || job.status === 'completed'"
+              :to="`/client/chat?job=${job.id}`"
+              class="w-9 h-9 rounded-button bg-azul-acero/10 text-azul-acero hover:bg-azul-acero/15 flex items-center justify-center shrink-0 transition-colors"
+              :aria-label="`Chat con ${proPerson?.name.split(' ')[0]}`"
+              :title="`Chat con ${proPerson?.name.split(' ')[0]}`"
+            >
+              <AppIcon name="message" :size="18" />
+            </RouterLink>
+          </template>
+        </JobPerson>
 
-        <!-- Stepper -->
-        <JobStatusStepper :status="job.status" class="mb-4" />
+        <JobProgressBar v-if="progress.step != null" :step="progress.step" :label="progress.stepLabel" class="mt-4" />
 
         <!-- Detalles -->
-        <h2 class="text-sm font-semibold text-azul-acero mb-1">Detalles del trabajo</h2>
+        <h2 class="text-sm font-semibold text-azul-acero mt-4 mb-1">Detalles del trabajo</h2>
         <p class="text-sm text-dark leading-relaxed">{{ job.description }}</p>
 
         <!-- Fotos -->
@@ -271,65 +339,34 @@ async function submitReview(payload: { rating: number; comment: string }) {
         </template>
       </div>
 
-      <!-- Cancelar trabajo (mientras espera presupuestos) -->
-      <button
-        v-if="job.status === 'open' || job.status === 'quoted'"
-        class="w-full mb-5 border border-terracota text-terracota font-semibold py-3 rounded-xl active:scale-[0.99] transition-transform hover:bg-terracota/5"
-        @click="showCancelModal = true"
-      >
-        ✕ Cancelar trabajo
-      </button>
-
       <!-- En progreso -->
       <template v-if="job.status === 'in_progress'">
-        <!-- Confirmar finalización (habilitado recién cuando el profesional finalizó) -->
+        <!-- El profesional ya terminó: el cliente revisa y confirma -->
         <button
-          class="w-full bg-amarillo hover:bg-amarillo-dark disabled:opacity-40 disabled:cursor-not-allowed text-dark font-semibold py-3.5 rounded-xl transition-colors active:scale-[0.99] flex items-center justify-center gap-2"
-          :disabled="confirming || !proFinalized"
+          v-if="proFinalized"
+          class="w-full bg-amarillo hover:bg-amarillo-dark disabled:opacity-60 text-dark font-semibold py-3.5 rounded-button transition-colors active:scale-[0.99] flex items-center justify-center gap-2"
+          :disabled="confirming"
           @click="confirmarFinalizacion"
         >
-          <svg v-if="confirming" class="animate-spin h-4 w-4" viewBox="0 0 24 24" fill="none">
+          <svg v-if="confirming" class="animate-spin h-4 w-4" viewBox="0 0 24 24" fill="none" aria-hidden="true">
             <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
             <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
           </svg>
+          <AppIcon v-else name="check-circle" :size="18" />
           Confirmar finalización del trabajo
         </button>
-        <p v-if="!proFinalized" class="text-xs text-azul-medio text-center mt-1.5">
-          Esperando que el profesional finalice el trabajo.
-        </p>
+        <!-- Todavía trabajando: se avisa, en vez de un botón deshabilitado -->
+        <JobNextStep v-else-if="progress.next" :next="progress.next" />
 
-        <!-- Ir al chat -->
-        <button
-          class="w-full mt-3 bg-azul-acero hover:bg-azul-acero-dark text-white font-semibold py-3.5 rounded-xl transition-colors active:scale-[0.99] inline-flex items-center justify-center gap-2"
-          @click="router.push('/client/chat')"
-        >
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" />
-          </svg>
-          Ir al chat con el profesional
-        </button>
-
-        <!-- Denunciar + Cancelar -->
-        <div class="flex gap-3 mt-3 mb-4">
-          <button
-            class="flex-1 inline-flex items-center justify-center gap-1.5 border border-terracota text-terracota text-sm font-semibold py-3 rounded-xl transition-colors active:scale-[0.99] hover:bg-terracota/5"
-            @click="showReportModal = true"
-          >
-            🚩 Denunciar al profesional
-          </button>
-          <button
-            class="flex-1 inline-flex items-center justify-center gap-1.5 bg-terracota hover:bg-terracota-dark text-white text-sm font-semibold py-3 rounded-xl transition-colors active:scale-[0.99]"
-            @click="requestCancel"
-          >
-            ✕ Cancelar trabajo
-          </button>
-        </div>
       </template>
 
       <!-- Completado -->
       <template v-if="job.status === 'completed'">
-        <AppCard class="mb-4 border-l-4 border-green-400">
-          <p class="font-semibold text-green-700 mb-2">✅ Trabajo completado</p>
+        <AppCard class="mb-4">
+          <p class="font-semibold text-green-700 mb-2 inline-flex items-center gap-2">
+            <AppIcon name="check-circle" :size="18" />
+            Trabajo completado
+          </p>
           <div v-if="existingReview" class="mt-2 p-3 bg-crema rounded-lg">
             <p class="text-xs text-azul-medio mb-1">Tu calificación</p>
             <div class="flex gap-0.5">
@@ -337,7 +374,10 @@ async function submitReview(payload: { rating: number; comment: string }) {
             </div>
             <p v-if="existingReview.comment" class="text-xs text-azul-medio mt-1 italic">"{{ existingReview.comment }}"</p>
           </div>
-          <AppButton v-else full @click="showReviewModal = true">⭐ Calificar al profesional</AppButton>
+          <AppButton v-else full @click="showReviewModal = true">
+            <AppIcon name="star" :size="16" />
+            Calificar al profesional
+          </AppButton>
           <!-- Momento natural para guardarlo: acaba de terminar un trabajo con él -->
           <FavoriteButton
             v-if="job.selected_professional_id"
@@ -359,10 +399,11 @@ async function submitReview(payload: { rating: number; comment: string }) {
             y habilitar el chat.
           </p>
           <button
-            class="w-full bg-azul-acero hover:bg-azul-acero-dark text-white font-semibold py-3.5 rounded-xl transition-colors active:scale-[0.99] flex items-center justify-center gap-2"
+            class="w-full bg-azul-acero hover:bg-azul-acero-dark text-white font-semibold py-3.5 rounded-button transition-colors active:scale-[0.99] flex items-center justify-center gap-2"
             @click="payAndStart"
           >
-            💳 Pagar presupuesto
+            <AppIcon name="credit-card" :size="18" />
+            Pagar presupuesto
           </button>
           <p class="text-[10px] text-azul-medio/60 mt-2 text-center">
             Pagás con MercadoPago. El monto queda en garantía hasta que confirmes que el trabajo está terminado.
@@ -378,7 +419,7 @@ async function submitReview(payload: { rating: number; comment: string }) {
           </h2>
           <button
             v-if="!isDirect && pendingQuotes.length > 1"
-            class="inline-flex items-center gap-1.5 bg-azul-acero text-white text-xs font-semibold px-3 py-1.5 rounded-full active:scale-95 transition-transform"
+            class="inline-flex items-center gap-1.5 bg-azul-acero text-white text-xs font-semibold px-3 py-1.5 rounded-button active:scale-95 transition-transform"
             @click="showSortModal = true"
           >
             Ordenar por
@@ -393,87 +434,32 @@ async function submitReview(payload: { rating: number; comment: string }) {
         </div>
 
         <div v-else class="flex flex-col gap-3">
-          <div
+          <QuoteCard
             v-for="quote in pendingQuotes"
             :key="quote.id"
-            class="bg-white rounded-2xl border border-azul-medio/10 p-4 shadow-[0_1px_3px_rgba(30,42,53,0.06)]"
-          >
-            <!-- Badges -->
-            <div v-if="isBoosted(quote) || isRecommended(quote)" class="flex gap-2 mb-3">
-              <span v-if="isBoosted(quote)" class="text-[10px] font-bold px-2.5 py-1 rounded-full bg-amarillo/15 text-amarillo-dark">⚡ Destacado</span>
-              <span v-if="isRecommended(quote)" class="text-[10px] font-bold px-2.5 py-1 rounded-full bg-green-100 text-green-700">✓ Recomendado</span>
-            </div>
-
-            <!-- Cabecera: profesional + precio -->
-            <div class="flex items-start justify-between gap-3">
-              <div class="flex items-center gap-3 flex-1 min-w-0">
-                <div class="w-11 h-11 rounded-full bg-terracota/15 flex items-center justify-center font-bold text-terracota shrink-0">
-                  {{ quote.professional?.full_name?.charAt(0) }}
-                </div>
-                <div class="min-w-0">
-                  <p class="font-bold text-dark text-sm leading-tight truncate">{{ quote.professional?.full_name }}</p>
-                  <div class="flex items-center gap-1.5 text-xs text-azul-medio mt-0.5 flex-wrap">
-                    <span class="text-amarillo">★</span>
-                    <span class="font-medium text-dark">{{ Number(quote.professional?.rating_avg ?? 0).toFixed(1) }}</span>
-                    <span class="text-azul-medio/60">({{ (quote.professional as any)?.rating_count ?? 0 }})</span>
-                    <template v-if="distanceOf(quote) != null">
-                      <span class="text-azul-medio/40">·</span>
-                      <span>a {{ distanceOf(quote)! < 1 ? '<1' : distanceOf(quote)!.toFixed(1) }} km</span>
-                    </template>
-                    <template v-if="quote.estimated_start_date">
-                      <span class="text-azul-medio/40">·</span>
-                      <span>Llega {{ quote.estimated_start_date }}</span>
-                    </template>
-                  </div>
-                </div>
-              </div>
-              <p class="text-lg font-bold text-azul-acero shrink-0">{{ formatCurrency(quote.amount) }}</p>
-            </div>
-
-            <!-- Footer: acción + chevron -->
-            <div class="flex items-center justify-between gap-2 mt-4">
-              <!-- Público: ver perfil (lleva el presupuesto activo) -->
-              <button
-                v-if="!isDirect"
-                class="flex-1 py-2.5 rounded-xl bg-azul-acero hover:bg-azul-acero-dark text-white text-sm font-semibold active:scale-[0.99] transition-all"
-                @click="verPerfil(quote)"
-              >
-                Ver perfil
-              </button>
-              <!-- Directo: aceptar -->
-              <button
-                v-else
-                class="flex-1 py-2.5 rounded-xl bg-azul-acero hover:bg-azul-acero-dark text-white text-sm font-semibold active:scale-[0.99] transition-all disabled:opacity-50 flex items-center justify-center gap-2"
-                :disabled="accepting === quote.id"
-                @click="acceptQuote(quote.id, quote.professional_id)"
-              >
-                <svg v-if="accepting === quote.id" class="animate-spin h-4 w-4" viewBox="0 0 24 24" fill="none">
-                  <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
-                  <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-                </svg>
-                Aceptar
-              </button>
-
-              <!-- Chevron: despliega el mensaje del profesional -->
-              <button
-                v-if="quote.message"
-                class="text-azul-medio/50 active:scale-90 transition-transform p-1 shrink-0"
-                @click="toggleQuote(quote.id)"
-              >
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" :class="expandedQuote === quote.id ? 'rotate-180' : ''">
-                  <path d="M6 9l6 6 6-6" />
-                </svg>
-              </button>
-            </div>
-
-            <!-- Expandido: mensaje del profesional -->
-            <div v-if="quote.message && expandedQuote === quote.id" class="mt-3 pt-3 border-t border-azul-medio/10">
-              <p class="text-sm text-azul-medio leading-relaxed">"{{ quote.message }}"</p>
-            </div>
-          </div>
+            :quote="quote"
+            :distance-km="distanceOf(quote)"
+            :boosted="isBoosted(quote)"
+            :recommended="isRecommended(quote)"
+            :direct="isDirect"
+            :accepting="accepting === quote.id"
+            @profile="verPerfil(quote)"
+            @choose="isDirect ? acceptQuote(quote.id, quote.professional_id) : elegirPresupuesto(quote.id)"
+          />
         </div>
-        
       </template>
+
+      <!-- Acciones secundarias (denunciar, cancelar): en un menú, no en primer plano -->
+      <button
+        v-if="moreOptions.length"
+        type="button"
+        class="mx-auto mt-4 flex items-center gap-1.5 text-sm font-semibold text-azul-medio-dark py-2 px-4 rounded-button hover:bg-azul-medio/10 transition-colors"
+        @click="showOptions = true"
+      >
+        <AppIcon name="more" :size="18" />
+        Más opciones
+      </button>
+      <JobOptionsSheet v-model:open="showOptions" :title="job.title" :options="moreOptions" />
     </template>
 
     <!-- Modal de review -->

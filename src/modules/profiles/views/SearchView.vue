@@ -8,6 +8,8 @@ import type { Profile, ServiceCategory } from '@/types/database'
 import AppSpinner from '@/shared/components/AppSpinner.vue'
 import ProfessionalListCard from '@/modules/profiles/components/ProfessionalListCard.vue'
 import FavoritesPanel from '@/modules/favorites/components/FavoritesPanel.vue'
+import CategoryIcon from '@/shared/components/CategoryIcon.vue'
+import AppToggleChip from '@/shared/components/AppToggleChip.vue'
 
 interface ProRow extends Profile {
   services?: { category?: { id: string; name: string } }[]
@@ -44,8 +46,14 @@ onClickOutside(rubrosRef, () => {
   showRubros.value = false
 })
 
+// "Más cercanos" se prende y apaga como los demás filtros (cambia el orden)
+const sortByDistance = computed({
+  get: () => sortBy.value === 'cercania',
+  set: (on: boolean) => { sortBy.value = on ? 'cercania' : 'relevancia' }
+})
+
 const rubroLabel = computed(() =>
-  categories.value.find(c => c.id === rubroFilter.value)?.name ?? 'Todos los rubros'
+  categories.value.find(c => c.id === rubroFilter.value)?.name ?? 'Rubros'
 )
 
 function selectRubro(id: string) {
@@ -205,7 +213,7 @@ const filtered = computed(() => {
         type="button"
         :aria-selected="tab === 'buscar'"
         aria-controls="panel-profesionales"
-        class="rounded-full py-2 text-sm font-semibold transition-colors"
+        class="rounded-button py-2 text-sm font-semibold transition-colors"
         :class="tab === 'buscar' ? 'bg-azul-acero text-white' : 'text-dark'"
         @click="selectTab('buscar')"
       >
@@ -217,7 +225,7 @@ const filtered = computed(() => {
         type="button"
         :aria-selected="tab === 'favoritos'"
         aria-controls="panel-profesionales"
-        class="rounded-full py-2 text-sm font-semibold transition-colors"
+        class="rounded-button py-2 text-sm font-semibold transition-colors"
         :class="tab === 'favoritos' ? 'bg-azul-acero text-white' : 'text-dark'"
         @click="selectTab('favoritos')"
       >
@@ -255,20 +263,19 @@ const filtered = computed(() => {
     </div>
 
     <!-- Filtros -->
-    <div class="flex flex-wrap items-center gap-2 mb-5 scrollbar-hide pb-1">
+    <!-- Una sola fila; el botón de rubro tiene ancho fijo para que, al elegir
+         uno, los demás botones no se muevan -->
+    <div class="flex items-center gap-2 mb-5">
       <div ref="rubrosRef" class="relative shrink-0">
         <button
           type="button"
-          class="flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-sm font-semibold transition-colors"
-          :class="
-            rubroFilter
-              ? 'bg-terracota border-terracota text-white'
-              : 'bg-white border-azul-medio/20 text-dark'
-          "
+          class="w-[152px] flex items-center gap-1.5 rounded-button border px-3 py-1.5 text-[13px] font-semibold transition-colors"
+          :class="rubroFilter ? 'bg-azul-acero border-azul-acero text-white' : 'bg-white border-azul-medio/25 text-dark'"
+          :aria-expanded="showRubros"
           @click="showRubros = !showRubros"
         >
-          {{ rubroLabel }}
-
+          <CategoryIcon :name="rubroFilter ? rubroLabel : 'todos'" :size="15" />
+          <span class="flex-1 min-w-0 truncate text-left">{{ rubroLabel }}</span>
           <svg
             width="15"
             height="15"
@@ -291,14 +298,11 @@ const filtered = computed(() => {
         >
           <button
             type="button"
-            class="w-full text-left px-3 py-2 text-sm rounded-lg transition-colors"
-            :class="
-              !rubroFilter
-                ? 'bg-terracota/10 text-terracota font-semibold'
-                : 'text-dark hover:bg-crema'
-            "
+            class="w-full flex items-center gap-2 text-left px-3 py-2 text-sm rounded-lg transition-colors"
+            :class="!rubroFilter ? 'bg-terracota/10 text-terracota font-semibold' : 'text-dark hover:bg-crema'"
             @click="selectRubro('')"
           >
+            <CategoryIcon name="todos" :size="16" />
             Todos los rubros
           </button>
 
@@ -306,49 +310,19 @@ const filtered = computed(() => {
             v-for="cat in categories"
             :key="cat.id"
             type="button"
-            class="w-full text-left px-3 py-2 text-sm rounded-lg transition-colors"
-            :class="
-              rubroFilter === cat.id  
-                ? 'bg-terracota/10 text-terracota font-semibold'
-                : 'text-dark hover:bg-crema'
-            "
+            class="w-full flex items-center gap-2 text-left px-3 py-2 text-sm rounded-lg transition-colors"
+            :class="rubroFilter === cat.id ? 'bg-terracota/10 text-terracota font-semibold' : 'text-dark hover:bg-crema'"
             @click="selectRubro(cat.id)"
           >
+            <CategoryIcon :name="cat.name" :size="16" />
             {{ cat.name }}
           </button>
         </div>
       </div>
 
-      <button
-        type="button"
-        class="shrink-0 rounded-full border px-3.5 py-1.5 text-sm font-semibold transition-colors"
-        :class="
-          onlyTopRated
-            ? 'bg-azul-acero border-azul-acero text-white'
-            : 'bg-white border-azul-medio/20 text-dark'
-        "
-        @click="onlyTopRated = !onlyTopRated"
-      >
-        ★ 4+
-      </button>
+      <AppToggleChip v-model="onlyTopRated" label="★ 4+" />
 
-      <button
-        v-if="hasLocation"
-        type="button"
-        class="shrink-0 rounded-full border px-3.5 py-1.5 text-sm font-semibold transition-colors"
-        :class="
-          sortBy === 'cercania'
-            ? 'bg-azul-acero border-azul-acero text-white'
-            : 'bg-white border-azul-medio/20 text-dark'
-        "
-        @click="
-          sortBy = sortBy === 'cercania'
-            ? 'relevancia'
-            : 'cercania'
-        "
-      >
-        Más cercanos
-      </button>
+      <AppToggleChip v-if="hasLocation" v-model="sortByDistance" label="Más cercanos" />
     </div>
 
     <!-- Cargando -->
@@ -362,119 +336,16 @@ const filtered = computed(() => {
       No encontramos profesionales con esos filtros.
     </div>
 
-    <!-- Lista de profesionales verificados -->
+    <!-- Lista de profesionales verificados (misma tarjeta que Favoritos) -->
     <div v-else class="flex flex-col gap-3">
       <ProfessionalListCard
         v-for="p in filtered"
         :key="p.id"
-        type="button"
-        class="flex items-center gap-3 bg-white rounded-2xl border border-azul-medio/10 p-3.5 text-left shadow-[0_1px_3px_rgba(30,42,53,0.06)] active:scale-[0.99] transition-all w-full"
-        @click="router.push(`/client/professionals/${p.id}`)"
-      >
-        <!-- Avatar -->
-        <div
-          class="w-12 h-12 rounded-full bg-azul-medio/10 flex items-center justify-center shrink-0 overflow-hidden"
-        >
-          <img
-            v-if="p.avatar_url"
-            :src="p.avatar_url"
-            class="w-full h-full object-cover"
-            alt=""
-          />
-
-          <span
-            v-else
-            class="text-azul-medio font-bold"
-          >
-            {{ p.full_name?.charAt(0)?.toUpperCase() }}
-          </span>
-        </div>
-
-        <div class="flex-1 min-w-0">
-          <!-- Nombre, verificación y categoría premium -->
-          <div class="flex items-center gap-1.5 min-w-0">
-            <p class="font-bold text-dark text-sm leading-tight truncate">
-              {{ p.full_name }}
-            </p>
-
-            <!-- Icono de profesional verificado -->
-            <svg
-              v-if="p.is_verified === true"
-              xmlns="http://www.w3.org/2000/svg"
-              width="16"
-              height="16"
-              viewBox="0 0 24 24"
-              fill="currentColor"
-              class="text-azul-acero shrink-0"
-              role="img"
-              aria-label="Profesional verificado"
-            >
-              <path
-                d="M12 2.5 15 4l3.35-.15.85 3.25 2.3 2.45-1.35 3.1.35 3.35-3.05 1.4L15.5 20l-3.5-.85L8.5 20l-1.95-2.6-3.05-1.4.35-3.35L2.5 9.55l2.3-2.45.85-3.25L9 4l3-1.5Z"
-              />
-              <path
-                d="m8.2 11.8 2.4 2.4 5.2-5.2"
-                fill="none"
-                stroke="#FFFFFF"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              />
-            </svg>
-
-            <!-- Distintivo premium -->
-            <span
-              v-if="p.is_premium"
-              class="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-amarillo/20 text-amarillo-dark shrink-0"
-            >
-              ★ PRO
-            </span>
-          </div>
-
-          <p class="text-xs text-azul-medio truncate">
-            {{
-              p.professional_title ||
-              rubrosOf(p).join(' · ') ||
-              'Profesional'
-            }}
-          </p>
-
-          <div class="flex items-center gap-1.5 text-xs mt-0.5">
-            <span class="text-amarillo">★</span>
-
-            <span class="font-medium text-dark">
-              {{ Number(p.rating_avg ?? 0).toFixed(1) }}
-            </span>
-
-            <span class="text-azul-medio/60">
-              ({{ p.rating_count ?? 0 }})
-            </span>
-
-            <template v-if="p._distance != null">
-              <span class="text-azul-medio/40">·</span>
-
-              <span class="text-azul-medio">
-                a {{ p._distance < 1 ? '<1' : p._distance.toFixed(1) }} km
-              </span>
-            </template>
-          </div>
-        </div>
-
-        <svg
-          width="18"
-          height="18"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          class="text-azul-medio/40 shrink-0"
-          aria-hidden="true"
-        >
-          <path d="m9 18 6-6-6-6" />
-        </svg>
-      </button>
+        :professional="p"
+        :distance-km="p._distance"
+      />
+    </div>
+    </template>
     </div>
   </div>
 </template>

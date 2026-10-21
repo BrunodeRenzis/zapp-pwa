@@ -1,6 +1,6 @@
 # Scripts SQL (Supabase)
 
-Cambios de base de datos de la integración con MercadoPago, referidos y favoritos.
+Cambios de base de datos de la integración con MercadoPago, referidos, favoritos y tiempo real.
 Se ejecutan **a mano** en Dashboard → SQL Editor → New query → Run, **en orden**.
 
 - Todos se pueden volver a ejecutar sin errores (`if not exists` / `drop ... if exists`).
@@ -16,12 +16,13 @@ Se ejecutan **a mano** en Dashboard → SQL Editor → New query → Run, **en o
 | # | Script | Qué agrega | Estado |
 |---|---|---|---|
 | 01 | `01_job_payments.sql` | Pagos de trabajos con garantía (`job_payments`), solicitudes de retiro (`withdrawal_requests`), trigger que libera el pago al completar el trabajo y función `request_withdrawal` | ✅ Aplicado |
-| 02 | `02_bloquear_inicio_sin_pago.sql` | Impide que un usuario pase un trabajo a `in_progress` sin pago confirmado (solo el webhook puede) | ⏳ **Correr después del merge a `master`**: antes rompería el pago simulado que usa `master` |
+| 02 | `02_bloquear_inicio_sin_pago.sql` | Impide que un usuario pase un trabajo a `in_progress` sin pago confirmado (solo el webhook puede) | ✅ Aplicado |
 | 03 | `03_estados_presupuestos.sql` | Trigger que pasa el trabajo a `quoted` al recibir un presupuesto (+ corrige los que quedaron en `open`) y `job_quote_counts` (conteo real de presupuestos para profesionales) | ✅ Aplicado |
 | 04 | `04_referidos.sql` | Sistema de referidos: `referral_codes`, `referrals`, `user_benefits`, funciones para obtener/validar/aplicar códigos y trigger que usa, devuelve y premia beneficios según el estado del pago | ✅ Aplicado |
 | 05 | `05_suscripciones.sql` | Premium como pase de 30 días: historial `subscription_payments`, renovación idempotente, cancelación, vencimiento automático con `pg_cron`, y comisión menor para Premium (`platform_settings.premium_fee_percent`) | ✅ Aplicado |
 | 06 | `06_favoritos.sql` | Profesionales favoritos (`favorite_professionals`) | ✅ Aplicado |
 | 07 | `07_proteccion_premium.sql` | Impide que un usuario se asigne `is_premium` o se quite un bloqueo desde la app, o modifique su propia suscripción; vencimiento de Premium cada 10 min | ✅ Aplicado |
+| 08 | `08_tiempo_real.sql` | Activa Realtime en `jobs`, `job_quotes`, `job_payments`, `withdrawal_requests`, `profiles` y `user_subscriptions` para que la app muestre los cambios de estado sin recargar (respeta RLS) | ✅ Aplicado |
 
 ### Dependencias
 - **04** requiere **01** (agrega columnas a `job_payments`).
@@ -30,7 +31,7 @@ Se ejecutan **a mano** en Dashboard → SQL Editor → New query → Run, **en o
 
 ## Para revertir
 
-Correr los `*_rollback.sql` en **orden inverso**: 07 → 06 → 05 → 04 → 03 → (02) → 01.
+Correr los `*_rollback.sql` en **orden inverso**: 08 → 07 → 06 → 05 → 04 → 03 → (02) → 01.
 Antes de revertir 01, 04 o 05, volver a desplegar la versión anterior de las Edge
 Functions que los usan (ver `supabase/functions/README.md`).
 

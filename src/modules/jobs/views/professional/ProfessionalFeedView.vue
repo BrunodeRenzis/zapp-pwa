@@ -1,16 +1,20 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
 import { useJobsStore } from '@/modules/jobs/store/jobs.store'
 import { useAuthStore } from '@/modules/auth/store/auth.store'
 import { supabase } from '@/lib/supabase'
 import type { Job } from '@/types/database'
-import { urgencyLabel, timeAgo, urgencyDotColor, urgencyTextColor, quotesCountLabel } from '@/shared/utils/formatters'
+import { timeAgoShort } from '@/shared/utils/formatters'
+import { feedJobProgress, directRequestProgress, type JobPersonInfo } from '@/modules/jobs/utils/jobProgress'
+import JobCard from '@/modules/jobs/components/JobCard.vue'
 import AppSpinner from '@/shared/components/AppSpinner.vue'
 import JobFilterModal from '@/modules/jobs/components/JobFilterModal.vue'
 import type { JobFilters } from '@/modules/jobs/components/JobFilterModal.vue'
+import { useLiveRefresh } from '@/shared/composables/useLiveRefresh'
+import AppFilterButton from '@/shared/components/AppFilterButton.vue'
+import AppToggleChip from '@/shared/components/AppToggleChip.vue'
+import ProfileCompletionCard from '@/modules/profiles/components/ProfileCompletionCard.vue'
 
-const router = useRouter()
 const jobsStore = useJobsStore()
 const auth = useAuthStore()
 const categoryIds = ref<string[]>([])
@@ -25,8 +29,9 @@ const pendingDirectRequests = computed(() =>
 
 const showFilters = ref(false)
 const filters = ref<JobFilters>({ estado: 'todos', urgencias: [], rubros: [], maxDistance: null })
-const hasActiveFilters = computed(() =>
-  filters.value.urgencias.length > 0 || filters.value.rubros.length > 0 || filters.value.maxDistance != null
+// Cantidad de filtros activos (se muestra en el botón en vez de un puntito)
+const activeFilterCount = computed(() =>
+  filters.value.urgencias.length + filters.value.rubros.length + (filters.value.maxDistance != null ? 1 : 0)
 )
 
 // Rubros disponibles según los trabajos del feed
@@ -43,7 +48,7 @@ function applyFilters(f: JobFilters) {
   showFilters.value = false
 }
 
-onMounted(async () => {
+async function load(silent = false) {
   if (!auth.user?.id) return
   const { data } = await supabase
     .from('professional_services')
@@ -51,12 +56,24 @@ onMounted(async () => {
     .eq('professional_id', auth.user.id)
   categoryIds.value = (data ?? []).map(r => r.category_id)
   const [, direct] = await Promise.all([
-    jobsStore.fetchProfessionalFeed(categoryIds.value),
+    jobsStore.fetchProfessionalFeed(categoryIds.value, { silent }),
     jobsStore.fetchDirectRequests(auth.user.id)
   ])
   directRequests.value = direct
   quoteCounts.value = await jobsStore.quoteCounts(jobsStore.jobs.map(j => j.id))
-})
+}
+
+onMounted(() => load())
+
+// Trabajos nuevos, los que ya tomó otro profesional y las solicitudes directas
+// aparecen o desaparecen sin recargar
+useLiveRefresh(
+  () => [
+    { table: 'jobs' },
+    { table: 'job_quotes', filter: `professional_id=eq.${auth.user?.id}` }
+  ],
+  () => load(true)
+)
 
 function haversineKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
   const R = 6371
@@ -76,65 +93,82 @@ function pendingCount(job: Job): number {
   return quoteCounts.value[job.id] ?? 0
 }
 
-const visibleJobs = computed(() =>
-  jobsStore.jobs.filter(j => {
-    if ((j.quotes ?? []).some(q => (q as any).professional_id === auth.user?.id)) return false
+function distanceLabel(job: Job): string | null {
+  const d = distanceOf(job)
+  return d == null ? null : `a ${d < 1 ? '<1' : d.toFixed(1).replace('.', ',')} km`
+}
 
-    if (filters.value.urgencias.length && !filters.value.urgencias.includes(j.urgency)) return false
-    if (filters.value.rubros.length && !filters.value.rubros.includes(j.category_id)) return false
-    if (filters.value.maxDistance != null) {
+// El cliente que publicó (para la fila de persona de la tarjeta)
+function clientPerson(job: Job): JobPersonInfo | null {
+  const c = job.client as any
+  if (!c?.full_name) return null
+  return { name: c.full_name, avatarUrl: c.avatar_url, rating: c.rating_avg, ratingCount: c.rating_count, role: 'Cliente' }
+}
+
+// Trabajos que todavía no presupuesté y que pasan los filtros `f`
+function feedMatching(f: JobFilters): Job[] {
+  return jobsStore.jobs.filter(j => {
+    if ((j.quotes ?? []).some(q => (q as any).professional_id === auth.user?.id)) return false
+    if (f.urgencias.length && !f.urgencias.includes(j.urgency)) return false
+    if (f.rubros.length && !f.rubros.includes(j.category_id)) return false
+    if (f.maxDistance != null) {
       const d = distanceOf(j)
-      if (d == null || d > filters.value.maxDistance) return false
+      if (d == null || d > f.maxDistance) return false
     }
     return true
   })
-)
+}
+const visibleJobs = computed(() => feedMatching(filters.value))
+// Para el botón "Ver N trabajos" del panel de filtros
+const countFor = (f: JobFilters) => feedMatching(f).length
 
-// Banner: rubro más pedido
-const topCategory = computed(() => {
-  const counts: Record<string, number> = {}
-  for (const j of jobsStore.jobs) {
-    const name = j.category?.name
-    if (name) counts[name] = (counts[name] ?? 0) + 1
+// Accesos rápidos (los filtros más usados), a un toque
+const CERCA_KM = 10
+const hasLocation = computed(() => auth.profile?.latitude != null && auth.profile?.longitude != null)
+const soloUrgentes = computed({
+  get: () => filters.value.urgencias.includes('urgente'),
+  set: (on: boolean) => {
+    const rest = filters.value.urgencias.filter(u => u !== 'urgente')
+    filters.value = { ...filters.value, urgencias: on ? [...rest, 'urgente'] : rest }
   }
-  const entries = Object.entries(counts).sort((a, b) => b[1] - a[1])
-  return entries.length ? entries[0][0] : null
 })
+const cercaDeMi = computed({
+  get: () => filters.value.maxDistance === CERCA_KM,
+  set: (on: boolean) => { filters.value = { ...filters.value, maxDistance: on ? CERCA_KM : null } }
+})
+
 </script>
 
 <template>
   <div class="px-4 py-4">
+    <!-- Perfil incompleto: qué falta y acceso a completarlo -->
+    <ProfileCompletionCard />
+
     <!-- Solicitudes directas -->
     <div v-if="pendingDirectRequests.length" class="mb-5">
-      <h2 class="text-[11px] font-semibold uppercase tracking-wide text-terracota mb-2">
-        📩 Solicitudes directas para vos · {{ pendingDirectRequests.length }}
+      <h2 class="text-[11px] font-semibold uppercase tracking-wide text-terracota mb-2 px-1">
+        Solicitudes directas para vos · {{ pendingDirectRequests.length }}
       </h2>
       <div class="flex flex-col gap-3">
-        <button
+        <JobCard
           v-for="req in pendingDirectRequests"
           :key="req.id"
-          type="button"
-          class="text-left bg-white rounded-2xl border-2 border-terracota/30 p-4 shadow-[0_1px_3px_rgba(30,42,53,0.06)] active:scale-[0.99] transition-all"
-          @click="router.push(`/professional/jobs/${req.id}`)"
-        >
-          <p class="font-bold text-dark text-sm leading-snug">{{ (req.client as any)?.full_name }} te pidió un presupuesto</p>
-          <p class="text-xs text-azul-medio mt-0.5 line-clamp-2">{{ req.description }}</p>
-        </button>
+          :to="`/professional/jobs/${req.id}`"
+          :title="req.title"
+          :category-name="req.category?.name"
+          :meta="[req.category?.name, timeAgoShort(req.created_at)]"
+          :urgency="req.urgency"
+          :progress="directRequestProgress(req, (req.client as any)?.full_name)"
+          :person="clientPerson(req)"
+        />
       </div>
     </div>
 
-    <!-- Filtros -->
-    <div v-if="categoryIds.length && jobsStore.jobs.length" class="flex justify-end mb-4">
-      <button
-        class="relative inline-flex items-center gap-1.5 bg-azul-acero text-white text-sm font-semibold px-3.5 py-1.5 rounded-full active:scale-95 transition-transform"
-        @click="showFilters = true"
-      >
-        Filtros
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M22 3H2l8 9.46V19l4 2v-8.54L22 3z" />
-        </svg>
-        <span v-if="hasActiveFilters" class="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-amarillo ring-2 ring-crema" />
-      </button>
+    <!-- Filtros: los más usados a un toque y el resto en el panel -->
+    <div v-if="categoryIds.length && jobsStore.jobs.length" class="mb-4 flex items-center gap-2">
+      <AppToggleChip v-model="soloUrgentes" label="Urgentes" />
+      <AppToggleChip v-if="hasLocation" v-model="cercaDeMi" label="Cerca de mí" />
+      <AppFilterButton label="Filtros" :active-count="activeFilterCount" class="ml-auto" @click="showFilters = true" />
     </div>
 
     <AppSpinner v-if="jobsStore.loading" class="py-12" />
@@ -153,51 +187,26 @@ const topCategory = computed(() => {
 
     <!-- Cards -->
     <div v-else class="flex flex-col gap-3">
-      <div
+      <JobCard
         v-for="job in visibleJobs"
         :key="job.id"
-        class="bg-white rounded-2xl border border-azul-medio/10 p-4 shadow-[0_1px_3px_rgba(30,42,53,0.06)]"
-      >
-        <div class="flex items-start justify-between gap-2 mb-2.5">
-          <div class="flex items-center gap-2 flex-wrap">
-            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-azul-medio/15 text-xs font-medium text-dark">
-              <span class="w-1.5 h-1.5 rounded-full bg-azul-medio" />
-              {{ job.category?.name }}
-            </span>
-            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-azul-medio/15 text-xs font-medium" :class="urgencyTextColor(job.urgency)">
-              <span class="w-1.5 h-1.5 rounded-full" :class="urgencyDotColor(job.urgency)" />
-              {{ urgencyLabel(job.urgency) }}
-            </span>
-          </div>
-          <span v-if="distanceOf(job) != null" class="text-xs text-azul-medio shrink-0 mt-1">
-            a {{ distanceOf(job)! < 1 ? '<1' : distanceOf(job)!.toFixed(1) }}km
-          </span>
-        </div>
+        :to="`/professional/jobs/${job.id}`"
+        :title="job.title"
+        :category-name="job.category?.name"
+        :meta="[job.category?.name, job.city, distanceLabel(job), timeAgoShort(job.created_at)]"
+        :urgency="job.urgency"
+        :progress="feedJobProgress(job, pendingCount(job))"
+        :person="clientPerson(job)"
+      />
 
-        <p class="font-bold text-dark text-[15px] leading-snug mb-1">{{ job.title }}</p>
-        <p class="text-xs text-azul-medio mb-3">
-          {{ [job.city, job.province].filter(Boolean).join(', ') }} · Hace {{ timeAgo(job.created_at) }} · {{ quotesCountLabel(pendingCount(job)) }}
-        </p>
-
-        <button
-          class="px-4 py-2 rounded-xl border border-azul-acero text-azul-acero text-sm font-semibold active:scale-95 transition-transform hover:bg-azul-acero/5"
-          @click="router.push(`/professional/jobs/${job.id}`)"
-        >
-          Ver detalles
-        </button>
-      </div>
-
-      <!-- Banner: lo más pedido -->
-      <div v-if="topCategory" class="bg-terracota text-white rounded-2xl px-4 py-3 flex items-center gap-2 mt-1">
-        <span class="text-lg">⚠️</span>
-        <p class="text-sm font-medium">{{ topCategory }} es lo más pedido hoy en tu zona</p>
-      </div>
     </div>
 
     <JobFilterModal
       v-if="showFilters"
       :categories="rubroOptions"
       :initial="filters"
+      :count-for="countFor"
+      :noun="{ singular: 'trabajo', plural: 'trabajos' }"
       @close="showFilters = false"
       @apply="applyFilters"
     />

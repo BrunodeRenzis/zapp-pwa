@@ -9,7 +9,9 @@ import { usePremiumGate } from '@/shared/composables/usePremiumGate'
 import type { CreateJobForm } from '@/modules/jobs/types'
 import LocationPicker from '@/modules/jobs/components/LocationPicker.vue'
 import AppInput from '@/shared/components/AppInput.vue'
-import AppSelect from '@/shared/components/AppSelect.vue'
+import CategoryPicker from '@/shared/components/CategoryPicker.vue'
+import PremiumBadge from '@/shared/components/PremiumBadge.vue'
+import AppSubHeader from '@/shared/components/AppSubHeader.vue'
 
 const router = useRouter()
 const jobsStore = useJobsStore()
@@ -79,7 +81,7 @@ onMounted(async () => {
       .from('jobs')
       .select('id', { count: 'exact', head: true })
       .eq('client_id', auth.user.id)
-      .in('status', ['open', 'quoted', 'in_progress'])
+      .in('status', ['open', 'quoted', 'accepted', 'in_progress'])
     activeJobsCount.value = count ?? 0
   }
 })
@@ -95,14 +97,12 @@ const urgencyPills: { value: CreateJobForm['urgency']; label: string }[] = [
 
 function handleUrgencyChange(val: CreateJobForm['urgency']) {
   if (val === 'urgente' && !auth.planLimits.allows_urgency) {
-    gate('La urgencia "Para hoy" permite que tu trabajo sea visto con prioridad por los profesionales. Disponible en el plan Premium.')
+    gate('La urgencia "Urgente" permite que tu trabajo sea visto con prioridad por los profesionales. Disponible en el plan Premium.')
     form.value.urgency = 'flexible'
     return
   }
   form.value.urgency = val
 }
-
-const categoryOptions = () => jobsStore.categories.map(c => ({ value: c.id, label: c.name }))
 
 async function submit() {
   if (!auth.user?.id) return
@@ -136,44 +136,8 @@ async function submit() {
 </script>
 
 <template>
-  <div class="h-dvh flex flex-col bg-crema w-full max-w-md mx-auto overflow-hidden">
-    <!-- Header app navy -->
-    <header class="sticky top-0 z-20 bg-azul-acero text-white px-4 py-3.5 flex items-center justify-between shrink-0">
-      <span class="w-8 h-8 flex items-center justify-center shrink-0">
-        <svg width="30" height="30" viewBox="0 0 741 762" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <path d="M145.673 107.326L108.85 147.197C98.3008 158.62 80.7723 160.09 68.4684 150.583L25.921 117.708C11.9885 106.942 10.2788 86.5494 22.2244 73.6147L81.3009 9.64624C86.9799 3.49702 94.9697 0 103.34 0H579.75C590.831 0 601.009 6.10769 606.222 15.8851L649.835 97.6794L679.474 153.267C684.178 162.089 684.178 172.674 679.474 181.496L475.624 563.812C471.816 570.954 465.284 576.254 457.511 578.509L424.051 588.217C410.426 592.17 395.894 586.039 389.219 573.52L371.933 541.101C367.23 532.279 367.23 521.693 371.933 512.871L518.983 237.084L548.622 181.496C553.326 172.674 553.326 162.089 548.622 153.267L527.453 113.564C522.24 103.787 512.061 97.6794 500.981 97.6794H167.712C159.341 97.6794 151.352 101.176 145.673 107.326Z" fill="#FEBD00"/>
-          <path d="M595.327 654.674L632.15 614.803C642.699 603.38 660.228 601.91 672.532 611.417L715.079 644.292C729.012 655.058 730.721 675.451 718.776 688.385L659.699 752.354C654.02 758.503 646.03 762 637.66 762H161.25C150.169 762 139.991 755.892 134.778 746.115L91.165 664.321L61.526 608.733C56.8221 599.911 56.8221 589.326 61.526 580.504L265.376 198.188C269.184 191.046 275.716 185.746 283.489 183.491L316.949 173.783C330.574 169.83 345.106 175.961 351.781 188.48L369.067 220.899C373.77 229.721 373.77 240.307 369.067 249.129L222.017 524.916L192.378 580.504C187.674 589.326 187.674 599.911 192.378 608.733L213.547 648.436C218.76 658.213 228.939 664.321 240.019 664.321H573.288C581.659 664.321 589.648 660.824 595.327 654.674Z" fill="#1E2A35"/>
-        </svg>
-      </span>
-      <div class="flex items-center gap-2.5">
-        <span
-          class="text-[10px] font-bold px-2 py-0.5 rounded-full"
-          :class="auth.isPremium ? 'bg-amarillo text-dark' : 'bg-white/15 text-white'"
-        >
-          {{ auth.isPremium ? 'Premium' : 'Free' }}
-        </span>
-        <span class="relative">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" /><path d="M13.73 21a2 2 0 0 1-3.46 0" />
-          </svg>
-          <span class="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-amarillo ring-2 ring-azul-acero" />
-        </span>
-        <div class="w-8 h-8 rounded-full bg-terracota flex items-center justify-center text-sm font-bold text-white">
-          {{ auth.profile?.full_name?.charAt(0)?.toUpperCase() ?? '?' }}
-        </div>
-      </div>
-    </header>
-
-    <!-- Sub-barra Volver -->
-    <div class="relative bg-white border-b border-azul-medio/10 px-4 py-2.5 flex items-center shrink-0">
-      <button
-        class="inline-flex items-center gap-0.5 bg-terracota hover:bg-terracota-dark text-white text-xs font-semibold px-2.5 py-1.5 rounded-full active:scale-95 transition-all"
-        @click="router.back()"
-      >
-        ‹ Volver
-      </button>
-      <h1 class="absolute left-1/2 -translate-x-1/2 text-base font-bold text-dark">Publicar trabajo</h1>
-    </div>
+  <div class="h-full flex flex-col">
+    <AppSubHeader title="Publicar trabajo" fallback="/client/jobs" />
 
     <!-- Body -->
     <form class="flex-1 min-h-0 overflow-y-auto px-4 py-5 flex flex-col gap-5" @submit.prevent="submit">
@@ -181,19 +145,14 @@ async function submit() {
       <div v-if="jobLimitReached" class="p-4 bg-amarillo/10 border border-amarillo/30 rounded-xl">
         <p class="font-semibold text-dark text-sm">Límite de trabajos alcanzado</p>
         <p class="text-xs text-azul-medio mt-1">
-          Con el plan gratuito podés tener hasta {{ maxJobs }} trabajos activos simultáneos. Upgradeá a Premium para publicar sin límites.
+          Con el plan gratuito podés tener hasta {{ maxJobs }} trabajos activos simultáneos. Pasate a Premium para publicar sin límites.
         </p>
       </div>
 
       <!-- Rubro -->
       <div>
         <label class="text-[11px] font-semibold uppercase tracking-wide text-azul-medio block mb-2">Rubro</label>
-        <AppSelect
-          v-model="form.category_id"
-          :options="categoryOptions()"
-          placeholder="Seleccioná un rubro"
-          required
-        />
+        <CategoryPicker v-model="form.category_id" :categories="jobsStore.categories" />
       </div>
 
       <!-- Título -->
@@ -230,7 +189,7 @@ async function submit() {
               <img :src="photoPreviews[i - 1]" class="w-full h-full object-cover" alt="" />
               <button
                 type="button"
-                class="absolute top-1 right-1 w-5 h-5 rounded-full bg-dark/70 text-white flex items-center justify-center"
+                class="absolute top-1 right-1 w-5 h-5 rounded-button bg-dark/70 text-white flex items-center justify-center"
                 @click="removePhoto(i - 1)"
               >
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12" /></svg>
@@ -256,12 +215,12 @@ async function submit() {
       <!-- Urgencia -->
       <div>
         <label class="text-[11px] font-semibold uppercase tracking-wide text-azul-medio block mb-2">Urgencia</label>
-        <div class="flex gap-2">
+        <div class="flex flex-wrap gap-2">
           <button
             v-for="opt in urgencyPills"
             :key="opt.value"
             type="button"
-            class="px-3 py-1 rounded-full text-xs font-semibold border transition-all whitespace-nowrap"
+            class="inline-flex items-center gap-1.5 px-3 py-1 rounded-button text-xs font-semibold border transition-all whitespace-nowrap"
             :class="form.urgency === opt.value
               ? (opt.value === 'urgente'
                   ? 'bg-terracota border-terracota text-white'
@@ -270,6 +229,7 @@ async function submit() {
             @click="handleUrgencyChange(opt.value)"
           >
             {{ opt.label }}
+            <PremiumBadge v-if="opt.value === 'urgente' && !auth.planLimits.allows_urgency" />
           </button>
         </div>
       </div>
@@ -282,10 +242,10 @@ async function submit() {
     </form>
 
     <!-- Footer CTA -->
-    <div class="shrink-0 px-4 py-4 bg-crema border-t border-azul-medio/10 pb-safe">
+    <div class="shrink-0 px-4 py-4 bg-crema border-t border-azul-medio/10">
       <button
-        class="w-full bg-azul-acero hover:bg-azul-acero-dark disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold py-3.5 rounded-xl transition-colors active:scale-[0.99] flex items-center justify-center gap-2"
-        :disabled="!form.category_id || !form.title || !form.description || jobLimitReached || loading"
+        class="w-full bg-azul-acero hover:bg-azul-acero-dark disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold py-3.5 rounded-button transition-colors active:scale-[0.99] flex items-center justify-center gap-2"
+        :disabled="loading || (!jobLimitReached && (!form.category_id || !form.title || !form.description))"
         @click="submit"
       >
         <svg v-if="loading" class="animate-spin h-4 w-4" viewBox="0 0 24 24" fill="none">
@@ -293,6 +253,7 @@ async function submit() {
           <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
         </svg>
         Publicar
+        <PremiumBadge v-if="jobLimitReached && !auth.isPremium" />
       </button>
     </div>
   </div>

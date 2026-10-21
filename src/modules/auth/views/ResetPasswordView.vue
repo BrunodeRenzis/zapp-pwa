@@ -3,6 +3,7 @@ import { ref, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { supabase } from '@/lib/supabase'
 import { useToast } from '@/shared/composables/useToast'
+import { toSpanishError } from '@/lib/errorMessages'
 import AppButton from '@/shared/components/AppButton.vue'
 import AppInput from '@/shared/components/AppInput.vue'
 import AppCard from '@/shared/components/AppCard.vue'
@@ -27,7 +28,7 @@ onMounted(async () => {
   try {
     const { error: err } = await supabase.auth.exchangeCodeForSession(code)
     if (err) {
-      error.value = err.message || 'Link inválido o expirado'
+      error.value = err.message ? toSpanishError(err.message) : 'Link inválido o expirado'
       return
     }
     isValidLink.value = true
@@ -77,7 +78,7 @@ async function handleResetPassword() {
         <p class="text-sm text-red-600">{{ error }}</p>
       </AppCard>
       <AppButton variant="secondary" full @click="router.push('/auth/login')">
-        Volver al login
+        Volver a iniciar sesión
       </AppButton>
     </template>
 

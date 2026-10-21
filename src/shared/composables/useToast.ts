@@ -1,4 +1,5 @@
 import { ref } from 'vue'
+import { toSpanishError } from '@/lib/errorMessages'
 
 export type ToastType = 'success' | 'error' | 'warning' | 'info'
 
@@ -26,8 +27,9 @@ export function useToast() {
   return {
     toasts,
     success: (msg: string) => push(msg, 'success'),
-    error: (msg: string) => push(msg, 'error', 5000),
-    warning: (msg: string) => push(msg, 'warning'),
+    // Los errores pueden venir de Supabase en inglés: se traducen acá, en un solo lugar
+    error: (msg: string) => push(toSpanishError(msg), 'error', 5000),
+    warning: (msg: string) => push(toSpanishError(msg), 'warning'),
     info: (msg: string) => push(msg, 'info'),
     remove
   }

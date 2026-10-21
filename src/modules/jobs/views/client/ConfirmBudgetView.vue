@@ -5,6 +5,7 @@ import { useJobsStore } from '@/modules/jobs/store/jobs.store'
 import { useAuthStore } from '@/modules/auth/store/auth.store'
 import { formatCurrency } from '@/shared/utils/formatters'
 import AppSpinner from '@/shared/components/AppSpinner.vue'
+import AppSubHeader from '@/shared/components/AppSubHeader.vue'
 
 const props = defineProps<{ id: string; quoteId: string }>()
 const router = useRouter()
@@ -38,13 +39,9 @@ const distance = computed(() => {
 </script>
 
 <template>
-  <div class="h-dvh flex flex-col bg-crema w-full max-w-md mx-auto overflow-hidden">
-    <header class="sticky top-0 z-20 bg-azul-acero text-white px-4 py-3.5 flex items-center gap-3 shrink-0">
-      <button class="text-amarillo active:scale-90 transition-transform" @click="router.back()">
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6" /></svg>
-      </button>
-      <h1 class="text-lg font-bold">Confirmar presupuesto</h1>
-    </header>
+  <div class="h-full flex flex-col">
+    <AppSubHeader title="Confirmar presupuesto" :fallback="`/client/jobs/${id}`" />
+
 
     <AppSpinner v-if="loading" class="py-16" />
 
@@ -99,15 +96,15 @@ const distance = computed(() => {
     </div>
 
     <!-- CTAs -->
-    <div v-if="!loading" class="shrink-0 px-4 py-4 bg-crema border-t border-azul-medio/10 pb-safe flex flex-col gap-3">
+    <div v-if="!loading" class="shrink-0 px-4 py-4 bg-crema border-t border-azul-medio/10 flex flex-col gap-3">
       <button
-        class="w-full bg-azul-acero hover:bg-azul-acero-dark text-white font-semibold py-3.5 rounded-xl transition-colors active:scale-[0.99]"
+        class="w-full bg-azul-acero hover:bg-azul-acero-dark text-white font-semibold py-3.5 rounded-button transition-colors active:scale-[0.99]"
         @click="router.push(`/client/jobs/${id}/pay/${quoteId}`)"
       >
         Confirmar y continuar el pago
       </button>
       <button
-        class="w-full border border-terracota text-terracota font-semibold py-3 rounded-xl transition-colors active:scale-[0.99] hover:bg-terracota/5"
+        class="w-full border border-terracota text-terracota font-semibold py-3 rounded-button transition-colors active:scale-[0.99] hover:bg-terracota/5"
         @click="router.back()"
       >
         Cancelar presupuesto

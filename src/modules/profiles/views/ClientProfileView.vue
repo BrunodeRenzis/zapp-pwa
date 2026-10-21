@@ -3,36 +3,48 @@ import { ref, watch } from 'vue'
 import { useAuthStore } from '@/modules/auth/store/auth.store'
 import { useProfiles } from '@/modules/profiles/composables/useProfiles'
 import { useAuth } from '@/modules/auth/composables/useAuth'
-import { useRouter } from 'vue-router'
 import AppInput from '@/shared/components/AppInput.vue'
 import AppButton from '@/shared/components/AppButton.vue'
 import AppCard from '@/shared/components/AppCard.vue'
+import AppCollapsible from '@/shared/components/AppCollapsible.vue'
+import AppMenuRow from '@/shared/components/AppMenuRow.vue'
+import AppSection from '@/shared/components/AppSection.vue'
+import { useToast } from '@/shared/composables/useToast'
+import ProfileAvatar from '@/modules/profiles/components/ProfileAvatar.vue'
 
 const auth = useAuthStore()
 const { updateProfile } = useProfiles()
 const { logout } = useAuth()
-const router = useRouter()
+const toast = useToast()
 
 const loading = ref(false)
-const form = ref({
-  full_name: auth.profile?.full_name ?? '',
-  phone: auth.profile?.phone ?? '',
-  city: auth.profile?.city ?? '',
-  province: auth.profile?.province ?? '',
-  address: auth.profile?.address ?? ''
+// El formulario de datos arranca plegado para no ocupar toda la pantalla
+const editOpen = ref(false)
+
+function profileToForm() {
+  const p = auth.profile
+  return {
+    full_name: p?.full_name ?? '',
+    phone: p?.phone ?? '',
+    city: p?.city ?? '',
+    province: p?.province ?? '',
+    address: p?.address ?? ''
+  }
+}
+
+const form = ref(profileToForm())
+
+// El perfil se recarga solo (tiempo real / al volver a la app): mientras el
+// usuario está editando no se le pisa lo que escribió
+watch(() => auth.profile, (p) => {
+  if (p && !editOpen.value) form.value = profileToForm()
 })
 
-watch(() => auth.profile, (p) => {
-  if (p) {
-    form.value = {
-      full_name: p.full_name ?? '',
-      phone: p.phone ?? '',
-      city: p.city ?? '',
-      province: p.province ?? '',
-      address: p.address ?? ''
-    }
-  }
-})
+// Descarta lo que se editó y vuelve a plegar
+function cancelEdit() {
+  form.value = profileToForm()
+  editOpen.value = false
+}
 
 async function save() {
   loading.value = true
@@ -44,6 +56,9 @@ async function save() {
       province: form.value.province || null,
       address: form.value.address || null
     })
+    editOpen.value = false
+  } catch (e) {
+    toast.error(e instanceof Error ? e.message : 'No pudimos guardar los cambios.')
   } finally {
     loading.value = false
   }
@@ -51,89 +66,86 @@ async function save() {
 </script>
 
 <template>
-  <div class="px-4 py-6">
-    <div class="flex items-center gap-4 mb-6">
-      <div class="w-16 h-16 rounded-full bg-amarillo/20 flex items-center justify-center text-2xl font-bold text-amarillo-dark">
-        {{ auth.profile?.full_name?.charAt(0)?.toUpperCase() ?? '?' }}
+  <!-- Orden: quién sos → Mi actividad → Mi cuenta → salir.
+       La separación entre bloques la da este contenedor (gap-6), no cada bloque. -->
+  <div class="px-4 py-6 flex flex-col gap-6">
+    <!-- Encabezado: foto, nombre y rol; a la derecha, la calificación -->
+    <div class="flex items-center gap-3">
+      <ProfileAvatar :name="auth.profile?.full_name" :url="auth.profile?.avatar_url" tone="amarillo" />
+      <div class="flex-1 min-w-0">
+        <h1 class="text-xl font-bold text-dark leading-tight line-clamp-2 break-words">{{ auth.profile?.full_name }}</h1>
+        <p class="text-sm text-azul-medio">Cliente</p>
       </div>
-      <div>
-        <h1 class="text-xl font-bold text-dark">{{ auth.profile?.full_name }}</h1>
-        <p class="text-sm text-azul-gris">Cliente · DNI {{ auth.profile?.dni }}</p>
+      <div class="shrink-0 text-right">
+        <template v-if="auth.profile?.rating_count">
+          <p class="text-lg font-bold text-dark leading-tight">
+            <span class="text-amarillo">★</span> {{ Number(auth.profile.rating_avg ?? 0).toFixed(1) }}
+          </p>
+          <p class="text-xs text-azul-medio">
+            {{ auth.profile.rating_count }} reseña{{ auth.profile.rating_count === 1 ? '' : 's' }}
+          </p>
+        </template>
+        <p v-else class="text-xs text-azul-medio">Sin reseñas<br />todavía</p>
       </div>
     </div>
 
-    <!-- Mi plan -->
-    <AppCard class="mt-6 mb-2">
-      <div class="flex items-center justify-between">
-        <div>
-          <p class="text-sm font-semibold text-dark">Mi plan</p>
-          <p class="text-xs text-azul-medio mt-0.5">
-            {{ auth.isPremium ? '⚡ Premium activo' : 'Gratuito' }}
-          </p>
-        </div>
-        <button
-          type="button"
-          class="text-xs font-semibold text-azul-acero hover:underline"
-          @click="router.push('/client/plans')"
+    <AppSection title="Mi actividad">
+      <AppCard :padding="false" class="overflow-hidden divide-y divide-azul-gris/10">
+        <AppMenuRow
+          to="/client/plans"
+          tone="amarillo"
+          title="Mi plan"
+          :subtitle="auth.isPremium ? 'Premium activo · Ver mi suscripción' : 'Gratuito · Pasate a Premium'"
         >
-          {{ auth.isPremium ? 'Ver plan' : 'Mejorar plan →' }}
-        </button>
-      </div>
-    </AppCard>
-
-    <!-- Favoritos -->
-    <AppCard class="mb-2">
-      <div class="flex items-center justify-between">
-        <div>
-          <p class="text-sm font-semibold text-dark">♥ Mis favoritos</p>
-          <p class="text-xs text-azul-medio mt-0.5">Los profesionales que guardaste</p>
-        </div>
-        <button
-          type="button"
-          class="text-xs font-semibold text-azul-acero hover:underline shrink-0 ml-3"
-          @click="router.push('/client/search?tab=favoritos')"
+          <template #icon>
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z" /></svg>
+          </template>
+        </AppMenuRow>
+        <AppMenuRow
+          to="/client/search?tab=favoritos"
+          tone="rojo"
+          title="Mis favoritos"
+          subtitle="Los profesionales que guardaste"
         >
-          Ver →
-        </button>
-      </div>
-    </AppCard>
-
-    <!-- Invitá y ganá -->
-    <AppCard class="mb-2">
-      <div class="flex items-center justify-between">
-        <div>
-          <p class="text-sm font-semibold text-dark">🎁 Invitá y ganá</p>
-          <p class="text-xs text-azul-medio mt-0.5">10% de descuento por cada invitado que complete un trabajo</p>
-        </div>
-        <button
-          type="button"
-          class="text-xs font-semibold text-azul-acero hover:underline shrink-0 ml-3"
-          @click="router.push('/client/referrals')"
+          <template #icon>
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" /></svg>
+          </template>
+        </AppMenuRow>
+        <AppMenuRow
+          to="/client/referrals"
+          tone="terracota"
+          title="Invitá y ganá"
+          subtitle="10% de descuento por cada invitado que complete un trabajo"
         >
-          Invitar →
-        </button>
-      </div>
-    </AppCard>
+          <template #icon>
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="4" rx="1" /><path d="M12 8v13" /><path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7" /><path d="M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5" /></svg>
+          </template>
+        </AppMenuRow>
+      </AppCard>
+    </AppSection>
 
-    <AppCard class="mb-4">
-      <div class="flex items-center justify-between mb-3">
-        <p class="text-sm text-azul-gris">Calificación</p>
-        <p class="font-semibold text-dark">⭐ {{ Number(auth.profile?.rating_avg ?? 0).toFixed(1) }} ({{ auth.profile?.rating_count ?? 0 }} reseñas)</p>
-      </div>
-    </AppCard>
+    <AppSection title="Mi cuenta">
+      <AppCollapsible v-model:open="editOpen" title="Mis datos" subtitle="Nombre, teléfono y dirección">
+        <template #icon>
+          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="5" /><path d="M20 21a8 8 0 0 0-16 0" /></svg>
+        </template>
+        <form @submit.prevent="save" class="flex flex-col gap-4">
+          <AppInput v-model="form.full_name" label="Nombre completo" required />
+          <AppInput v-model="form.phone" label="Teléfono" type="tel" />
+          <div class="grid grid-cols-2 gap-3">
+            <AppInput v-model="form.city" label="Ciudad" />
+            <AppInput v-model="form.province" label="Provincia" />
+          </div>
+          <AppInput v-model="form.address" label="Dirección" />
+          <div class="flex gap-3">
+            <AppButton variant="ghost" class="shrink-0" @click="cancelEdit">Cancelar</AppButton>
+            <AppButton type="submit" :loading="loading" class="flex-1">Guardar cambios</AppButton>
+          </div>
+        </form>
+      </AppCollapsible>
+    </AppSection>
 
-    <form @submit.prevent="save" class="flex flex-col gap-4">
-      <AppInput v-model="form.full_name" label="Nombre completo" required />
-      <AppInput v-model="form.phone" label="Teléfono" type="tel" />
-      <div class="grid grid-cols-2 gap-3">
-        <AppInput v-model="form.city" label="Ciudad" />
-        <AppInput v-model="form.province" label="Provincia" />
-      </div>
-      <AppInput v-model="form.address" label="Dirección" />
-      <AppButton type="submit" :loading="loading" full>Guardar cambios</AppButton>
-    </form>
-
-    <AppButton variant="danger" full class="mt-4" @click="logout">
+    <AppButton variant="danger-outline" full @click="logout">
       Cerrar sesión
     </AppButton>
   </div>

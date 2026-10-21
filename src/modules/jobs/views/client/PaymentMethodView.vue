@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
 import { useJobsStore } from '@/modules/jobs/store/jobs.store'
 import { useAuthStore } from '@/modules/auth/store/auth.store'
 import { useToast } from '@/shared/composables/useToast'
@@ -10,9 +9,9 @@ import { startJobCheckout } from '@/modules/jobs/services/jobPayments'
 import { getActiveBenefit, clientDiscountFor } from '@/modules/referrals/services/referrals'
 import type { UserBenefit } from '@/types/database'
 import AppSpinner from '@/shared/components/AppSpinner.vue'
+import AppSubHeader from '@/shared/components/AppSubHeader.vue'
 
 const props = defineProps<{ id: string; quoteId: string }>()
-const router = useRouter()
 const jobsStore = useJobsStore()
 const auth = useAuthStore()
 const toast = useToast()
@@ -61,13 +60,9 @@ async function pay() {
 </script>
 
 <template>
-  <div class="h-dvh flex flex-col bg-crema w-full max-w-md mx-auto overflow-hidden">
-    <header class="sticky top-0 z-20 bg-azul-acero text-white px-4 py-3.5 flex items-center gap-3 shrink-0">
-      <button class="text-amarillo active:scale-90 transition-transform" @click="router.back()">
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6" /></svg>
-      </button>
-      <h1 class="text-lg font-bold">Confirmar presupuesto</h1>
-    </header>
+  <div class="h-full flex flex-col">
+    <AppSubHeader title="Pagar presupuesto" :fallback="`/client/jobs/${id}`" />
+
 
     <AppSpinner v-if="loading" class="py-16" />
 
@@ -116,9 +111,9 @@ async function pay() {
     </div>
 
     <!-- CTA -->
-    <div v-if="!loading" class="shrink-0 px-4 py-4 bg-crema border-t border-azul-medio/10 pb-safe">
+    <div v-if="!loading" class="shrink-0 px-4 py-4 bg-crema border-t border-azul-medio/10">
       <button
-        class="w-full bg-azul-acero hover:bg-azul-acero-dark disabled:opacity-50 text-white font-semibold py-3.5 rounded-xl transition-colors active:scale-[0.99] flex items-center justify-center gap-2"
+        class="w-full bg-azul-acero hover:bg-azul-acero-dark disabled:opacity-50 text-white font-semibold py-3.5 rounded-button transition-colors active:scale-[0.99] flex items-center justify-center gap-2"
         :disabled="paying"
         @click="pay"
       >

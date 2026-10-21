@@ -19,31 +19,36 @@ export const useJobsStore = defineStore('jobs', () => {
     categories.value = data ?? []
   }
 
-  async function fetchClientJobs(clientId: string) {
-    loading.value = true
+  // silent: recarga sin activar `loading` (actualización automática, sin spinner)
+  interface FetchOptions { silent?: boolean }
+
+  async function fetchClientJobs(clientId: string, { silent = false }: FetchOptions = {}) {
+    if (!silent) loading.value = true
     try {
       const { data, error } = await supabase
         .from('jobs')
-        .select('*, category:service_categories(*), quotes:job_quotes!job_quotes_job_id_fkey(id, status)')
+        // Presupuestos con monto y profesional: la tarjeta muestra "desde $X" y,
+        // una vez elegido, quién hace el trabajo y cuánto se paga
+        .select('*, category:service_categories(*), quotes:job_quotes!job_quotes_job_id_fkey(id, status, amount, professional_id, professional:profiles!job_quotes_professional_id_fkey(full_name, avatar_url, rating_avg, rating_count))')
         .eq('client_id', clientId)
         .order('created_at', { ascending: false })
       if (error) throw error
       jobs.value = (data as Job[]) ?? []
     } catch (err) {
       console.error('Error cargando trabajos del cliente:', err)
-      jobs.value = []
+      if (!silent) jobs.value = []
     } finally {
-      loading.value = false
+      if (!silent) loading.value = false
     }
   }
 
-  async function fetchProfessionalFeed(categoryIds: string[]) {
+  async function fetchProfessionalFeed(categoryIds: string[], { silent = false }: FetchOptions = {}) {
     if (!categoryIds.length) { jobs.value = []; return }
-    loading.value = true
+    if (!silent) loading.value = true
     try {
       const { data, error } = await supabase
         .from('jobs')
-        .select('*, category:service_categories(*), client:profiles!jobs_client_id_fkey(full_name, city, rating_avg), quotes:job_quotes!job_quotes_job_id_fkey(id, status, professional_id)')
+        .select('*, category:service_categories(*), client:profiles!jobs_client_id_fkey(full_name, city, rating_avg, rating_count, avatar_url), quotes:job_quotes!job_quotes_job_id_fkey(id, status, professional_id)')
         .in('category_id', categoryIds)
         .in('status', ['open', 'quoted'])
         .eq('is_direct', false)
@@ -52,9 +57,9 @@ export const useJobsStore = defineStore('jobs', () => {
       jobs.value = (data as Job[]) ?? []
     } catch (err) {
       console.error('Error cargando el feed de profesionales:', err)
-      jobs.value = []
+      if (!silent) jobs.value = []
     } finally {
-      loading.value = false
+      if (!silent) loading.value = false
     }
   }
 
@@ -63,7 +68,7 @@ export const useJobsStore = defineStore('jobs', () => {
   async function fetchDirectRequests(professionalId: string) {
     const { data } = await supabase
       .from('jobs')
-      .select('*, category:service_categories(*), client:profiles!jobs_client_id_fkey(full_name, city, rating_avg), quotes:job_quotes!job_quotes_job_id_fkey(id, status, professional_id)')
+      .select('*, category:service_categories(*), client:profiles!jobs_client_id_fkey(full_name, city, rating_avg, rating_count, avatar_url), quotes:job_quotes!job_quotes_job_id_fkey(id, status, professional_id)')
       .eq('is_direct', true)
       .eq('selected_professional_id', professionalId)
       .in('status', ['open', 'quoted'])
@@ -105,15 +110,15 @@ export const useJobsStore = defineStore('jobs', () => {
     return data as Job
   }
 
-  async function fetchJob(id: string) {
-    loading.value = true
+  async function fetchJob(id: string, { silent = false }: FetchOptions = {}) {
+    if (!silent) loading.value = true
     try {
       const { data, error } = await supabase
         .from('jobs')
         .select(`
         *,
         category:service_categories(*),
-        client:profiles!jobs_client_id_fkey(id, full_name, city, rating_avg, avatar_url),
+        client:profiles!jobs_client_id_fkey(id, full_name, city, rating_avg, rating_count, avatar_url),
         quotes:job_quotes!job_quotes_job_id_fkey(*, professional:profiles!job_quotes_professional_id_fkey(id, full_name, rating_avg, rating_count, professional_title, avatar_url, boosted_until, latitude, longitude, is_premium))
       `)
         .eq('id', id)
@@ -122,9 +127,10 @@ export const useJobsStore = defineStore('jobs', () => {
       currentJob.value = data as Job
     } catch (err) {
       console.error('Error cargando el trabajo:', err)
-      currentJob.value = null
+      // En una recarga silenciosa (ej. sin conexión) se conserva lo que ya se ve
+      if (!silent) currentJob.value = null
     } finally {
-      loading.value = false
+      if (!silent) loading.value = false
     }
     return currentJob.value
   }
@@ -195,6 +201,20 @@ export const useJobsStore = defineStore('jobs', () => {
     return counts
   }
 
+  // Trabajos en curso de un profesional: cuentan para el límite de su plan.
+  // No cuenta los que ya finalizó (subió las fotos) y solo esperan que el
+  // cliente confirme: si el cliente tarda, no tiene por qué frenarlo.
+  async function activeJobsCount(professionalId: string): Promise<number> {
+    const { data } = await supabase
+      .from('jobs')
+      .select('status, completion_photos')
+      .eq('selected_professional_id', professionalId)
+      .in('status', ['accepted', 'in_progress'])
+    return ((data ?? []) as Pick<Job, 'status' | 'completion_photos'>[])
+      .filter(j => j.status === 'accepted' || !j.completion_photos?.length)
+      .length
+  }
+
   // ¿El usuario ya denunció a la contraparte? (causa requerida para cancelar en proceso)
   async function hasReportedCounterpart(reporterId: string, reportedId: string): Promise<boolean> {
     const { data } = await supabase
@@ -206,5 +226,5 @@ export const useJobsStore = defineStore('jobs', () => {
     return !!data && data.length > 0
   }
 
-  return { jobs, currentJob, categories, loading, fetchCategories, fetchClientJobs, fetchProfessionalFeed, fetchDirectRequests, fetchJob, createJob, createDirectRequest, cancelJob, hasReportedCounterpart, unpublishedCompletedCount, quoteCounts }
+  return { jobs, currentJob, categories, loading, fetchCategories, fetchClientJobs, fetchProfessionalFeed, fetchDirectRequests, fetchJob, createJob, createDirectRequest, cancelJob, hasReportedCounterpart, unpublishedCompletedCount, activeJobsCount, quoteCounts }
 })

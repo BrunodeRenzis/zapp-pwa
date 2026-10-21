@@ -1,5 +1,7 @@
 import type { RouteRecordRaw } from 'vue-router'
 
+// Una sola ruta por rol con la conversación opcional: /chat (lista) y
+// /chat/:conversationId (abierta) usan la misma vista, que no se vuelve a montar
 const chatRoutes: RouteRecordRaw[] = [
   {
     path: '/client/chat',
@@ -7,13 +9,8 @@ const chatRoutes: RouteRecordRaw[] = [
     meta: { requiresAuth: true, role: 'client' },
     children: [
       {
-        path: '',
+        path: ':conversationId?',
         name: 'client-chat',
-        component: () => import('@/modules/chat/views/ChatView.vue')
-      },
-      {
-        path: ':conversationId',
-        name: 'client-chat-detail',
         component: () => import('@/modules/chat/views/ChatView.vue'),
         props: true
       }
@@ -25,13 +22,8 @@ const chatRoutes: RouteRecordRaw[] = [
     meta: { requiresAuth: true, role: 'professional' },
     children: [
       {
-        path: '',
+        path: ':conversationId?',
         name: 'professional-chat',
-        component: () => import('@/modules/chat/views/ChatView.vue')
-      },
-      {
-        path: ':conversationId',
-        name: 'professional-chat-detail',
         component: () => import('@/modules/chat/views/ChatView.vue'),
         props: true
       }

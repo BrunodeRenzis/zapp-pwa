@@ -300,7 +300,7 @@ async function next() {
 
       <!-- Nav buttons -->
       <div class="flex gap-3">
-        <AppButton v-if="wizard.step > 0" variant="terracota" type="button" @click="prev">
+        <AppButton v-if="wizard.step > 0" variant="terracota" type="button" class="shrink-0 whitespace-nowrap" @click="prev">
           ‹ Atrás
         </AppButton>
         <AppButton

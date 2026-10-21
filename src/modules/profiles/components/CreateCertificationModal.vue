@@ -5,10 +5,13 @@ import { useAuthStore } from '@/modules/auth/store/auth.store'
 import type { ServiceCategory } from '@/types/database'
 import AppInput from '@/shared/components/AppInput.vue'
 import AppButton from '@/shared/components/AppButton.vue'
+import AppIcon from '@/shared/components/AppIcon.vue'
 
 const props = defineProps<{
   modelValue: boolean
   categories: ServiceCategory[]
+  // Aclaración debajo del rubro (p. ej., qué rubros permite el plan)
+  hint?: string
 }>()
 
 const emit = defineEmits<{
@@ -217,18 +220,23 @@ async function submit() {
   <Teleport to="body">
     <div
       v-if="modelValue"
-      class="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 p-0 sm:p-4"
+      class="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/40 backdrop-blur-sm sm:p-4"
       @click.self="close"
     >
-      <div class="bg-white w-100 sm:max-w-md sm:rounded-xl rounded-t-2xl max-h-[90vh] overflow-y-auto p-5">
+      <div class="bg-white w-full max-w-md rounded-t-2xl sm:rounded-2xl max-h-[90vh] overflow-y-auto px-5 pt-5 pb-8">
         <div class="flex items-center justify-between mb-4">
-          <h3 class="text-base font-bold text-dark">Agregar certificación</h3>
-          <button type="button" class="text-azul-gris/60 hover:text-azul-gris text-xl leading-none" @click="close">
-            ×
+          <h3 class="text-lg font-bold text-dark">Agregar acreditación</h3>
+          <button
+            type="button"
+            class="w-8 h-8 -mr-1.5 rounded-button flex items-center justify-center text-terracota hover:bg-terracota/10"
+            aria-label="Cerrar"
+            @click="close"
+          >
+            <AppIcon name="x" :size="20" />
           </button>
         </div>
 
-        <p v-if="errorMsg" class="text-xs text-red-600 bg-red-50 rounded-md p-2 mb-3">
+        <p v-if="errorMsg" class="text-xs text-red-700 bg-red-50 rounded-lg p-2.5 mb-3">
           {{ errorMsg }}
         </p>
 
@@ -239,29 +247,30 @@ async function submit() {
             </label>
             <select
               v-model="form.category_id"
-              class="w-full rounded-md border bg-white px-3 py-2.5 text-sm text-dark placeholder:text-azul-gris/40 transition focus:outline-none focus:ring-2 focus:ring-azul-acero disabled:bg-crema-dark disabled:cursor-not-allowed"
+              class="w-full rounded-md border border-azul-gris/25 hover:border-azul-gris/40 bg-white px-3 py-2.5 text-sm text-dark placeholder:text-azul-gris/40 transition focus:outline-none focus:ring-2 focus:ring-azul-acero disabled:bg-crema-dark disabled:cursor-not-allowed"
               required
             >
-              <option value="" disabled selected>Seleccione una opción</option>
+              <option value="" disabled selected>Seleccioná una opción</option>
               <option v-for="cat in categories" :key="cat.id" :value="cat.id">
                 {{ cat.name }}
               </option>
             </select>
+            <p v-if="hint" class="text-xs text-azul-medio mt-1.5">{{ hint }}</p>
           </div>
 
           <fieldset>
             <label for="accreditation_type" class="text-sm font-medium text-azul-gris">
-              Seleccione el tipo de acreditación <span class="text-terracota ml-0.5">*</span>
+              Tipo de acreditación <span class="text-terracota ml-0.5">*</span>
             </label>
             <select
               v-model="form.accreditation_type"
-              class="w-full rounded-md border bg-white px-3 py-2.5 text-sm text-dark placeholder:text-azul-gris/40 transition focus:outline-none focus:ring-2 focus:ring-azul-acero disabled:bg-crema-dark disabled:cursor-not-allowed"
+              class="w-full rounded-md border border-azul-gris/25 hover:border-azul-gris/40 bg-white px-3 py-2.5 text-sm text-dark placeholder:text-azul-gris/40 transition focus:outline-none focus:ring-2 focus:ring-azul-acero disabled:bg-crema-dark disabled:cursor-not-allowed"
               name="accreditation_type"
               id="accreditation_type"
               required
             >
-              <option value="" selected disabled>Seleccione una opción</option>
-              <option value="Matricula">Matricula</option>
+              <option value="" selected disabled>Seleccioná una opción</option>
+              <option value="Matricula">Matrícula</option>
               <option value="Certificacion">Certificación</option>
               <option value="Formacion-Profesional">Formación profesional</option>
               <option value="Otro">Otro</option>
@@ -270,7 +279,7 @@ async function submit() {
             <AppInput
               v-if="isAccreditationTypeOther"
               v-model="form.accreditation_type_other"
-              label="Ingrese el tipo de acreditación que corresponda a su oficio"
+              label="¿Qué tipo de acreditación es?"
               name="accreditation_type_other"
               required
               class="mt-2"
@@ -282,20 +291,20 @@ async function submit() {
             <div class="flex gap-2">
               <button
                 type="button"
-                class="px-4 py-1.5 rounded-full text-sm font-medium border transition-colors"
+                class="px-4 py-1.5 rounded-button text-sm font-medium border transition-colors"
                 :class="fieldVisibility.expiration_date
                   ? 'bg-azul-acero text-white border-azul-acero'
-                  : 'bg-white text-azul-gris border-azul-gris/25 hover:border-azul-gris/40'"
+                  : 'bg-white text-azul-medio border-azul-medio/25 hover:border-azul-medio/50'"
                 @click="fieldVisibility.expiration_date = true"
               >
                 Sí
               </button>
               <button
                 type="button"
-                class="px-4 py-1.5 rounded-full text-sm font-medium border transition-colors"
+                class="px-4 py-1.5 rounded-button text-sm font-medium border transition-colors"
                 :class="!fieldVisibility.expiration_date
                   ? 'bg-azul-acero text-white border-azul-acero'
-                  : 'bg-white text-azul-gris border-azul-gris/25 hover:border-azul-gris/40'"
+                  : 'bg-white text-azul-medio border-azul-medio/25 hover:border-azul-medio/50'"
                 @click="fieldVisibility.expiration_date = false"
               >
                 No
@@ -330,12 +339,12 @@ async function submit() {
             </label>
             <select
               v-model="form.issuing_institution"
-              class="w-full rounded-md border bg-white px-3 py-2.5 text-sm text-dark placeholder:text-azul-gris/40 transition focus:outline-none focus:ring-2 focus:ring-azul-acero disabled:bg-crema-dark disabled:cursor-not-allowed"
+              class="w-full rounded-md border border-azul-gris/25 hover:border-azul-gris/40 bg-white px-3 py-2.5 text-sm text-dark placeholder:text-azul-gris/40 transition focus:outline-none focus:ring-2 focus:ring-azul-acero disabled:bg-crema-dark disabled:cursor-not-allowed"
               name="issuing_institution"
               id="issuing_institution"
               required
             >
-              <option value="" disabled selected>Seleccione una opción</option>
+              <option value="" disabled selected>Seleccioná una opción</option>
               <option value="COPIME">COPIME</option>
               <option value="IERIC">IERIC</option>
               <option value="MetroGAS">MetroGAS</option>
@@ -345,7 +354,7 @@ async function submit() {
             <AppInput
               v-if="isIssuingInstitutionOther"
               v-model="form.issuing_institution_other"
-              label="Ingrese el nombre de la instituación emisora de su acreditación"
+              label="Nombre del organismo emisor"
               name="issuing_institution_other"
               required
               class="mt-2"
@@ -365,20 +374,20 @@ async function submit() {
             <div class="flex gap-2">
               <button
                 type="button"
-                class="px-4 py-1.5 rounded-full text-sm font-medium border transition-colors"
+                class="px-4 py-1.5 rounded-button text-sm font-medium border transition-colors"
                 :class="fieldVisibility.registration_number
                   ? 'bg-azul-acero text-white border-azul-acero'
-                  : 'bg-white text-azul-gris border-azul-gris/25 hover:border-azul-gris/40'"
+                  : 'bg-white text-azul-medio border-azul-medio/25 hover:border-azul-medio/50'"
                 @click="fieldVisibility.registration_number = true"
               >
                 Sí
               </button>
               <button
                 type="button"
-                class="px-4 py-1.5 rounded-full text-sm font-medium border transition-colors"
+                class="px-4 py-1.5 rounded-button text-sm font-medium border transition-colors"
                 :class="!fieldVisibility.registration_number
                   ? 'bg-azul-acero text-white border-azul-acero'
-                  : 'bg-white text-azul-gris border-azul-gris/25 hover:border-azul-gris/40'"
+                  : 'bg-white text-azul-medio border-azul-medio/25 hover:border-azul-medio/50'"
                 @click="fieldVisibility.registration_number = false"
               >
                 No
@@ -387,7 +396,7 @@ async function submit() {
             <AppInput
               v-if="fieldVisibility.registration_number"
               v-model="form.registration_number"
-              label="Numero de matricula/certificación/otro (opcional)"
+              label="Número de matrícula o certificado (opcional)"
               placeholder="Ej: #123456"
               name="registration_number"
               class="mt-2"
@@ -399,20 +408,20 @@ async function submit() {
             <div class="flex gap-2">
               <button
                 type="button"
-                class="px-4 py-1.5 rounded-full text-sm font-medium border transition-colors"
+                class="px-4 py-1.5 rounded-button text-sm font-medium border transition-colors"
                 :class="fieldVisibility.professional_category_number
                   ? 'bg-azul-acero text-white border-azul-acero'
-                  : 'bg-white text-azul-gris border-azul-gris/25 hover:border-azul-gris/40'"
+                  : 'bg-white text-azul-medio border-azul-medio/25 hover:border-azul-medio/50'"
                 @click="fieldVisibility.professional_category_number = true"
               >
                 Sí
               </button>
               <button
                 type="button"
-                class="px-4 py-1.5 rounded-full text-sm font-medium border transition-colors"
+                class="px-4 py-1.5 rounded-button text-sm font-medium border transition-colors"
                 :class="!fieldVisibility.professional_category_number
                   ? 'bg-azul-acero text-white border-azul-acero'
-                  : 'bg-white text-azul-gris border-azul-gris/25 hover:border-azul-gris/40'"
+                  : 'bg-white text-azul-medio border-azul-medio/25 hover:border-azul-medio/50'"
                 @click="fieldVisibility.professional_category_number = false"
               >
                 No
@@ -421,7 +430,7 @@ async function submit() {
             <AppInput
               v-if="fieldVisibility.professional_category_number"
               v-model="form.professional_category_number"
-              label="Ingrese su categoría profesional (opcional)"
+              label="Categoría profesional (opcional)"
               placeholder="Ej: Categoría 2"
               name="professional_category"
               class="mt-2"
@@ -433,20 +442,20 @@ async function submit() {
             <div class="flex gap-2">
               <button
                 type="button"
-                class="px-4 py-1.5 rounded-full text-sm font-medium border transition-colors"
+                class="px-4 py-1.5 rounded-button text-sm font-medium border transition-colors"
                 :class="fieldVisibility.verification_link
                   ? 'bg-azul-acero text-white border-azul-acero'
-                  : 'bg-white text-azul-gris border-azul-gris/25 hover:border-azul-gris/40'"
+                  : 'bg-white text-azul-medio border-azul-medio/25 hover:border-azul-medio/50'"
                 @click="fieldVisibility.verification_link = true"
               >
                 Sí
               </button>
               <button
                 type="button"
-                class="px-4 py-1.5 rounded-full text-sm font-medium border transition-colors"
+                class="px-4 py-1.5 rounded-button text-sm font-medium border transition-colors"
                 :class="!fieldVisibility.verification_link
                   ? 'bg-azul-acero text-white border-azul-acero'
-                  : 'bg-white text-azul-gris border-azul-gris/25 hover:border-azul-gris/40'"
+                  : 'bg-white text-azul-medio border-azul-medio/25 hover:border-azul-medio/50'"
                 @click="fieldVisibility.verification_link = false"
               >
                 No
@@ -502,7 +511,7 @@ async function submit() {
             />
           </div>
 
-          <AppButton :loading="saving" type="submit" full>Guardar certificación</AppButton>
+          <AppButton :loading="saving" type="submit" full>Guardar acreditación</AppButton>
         </form>
       </div>
     </div>

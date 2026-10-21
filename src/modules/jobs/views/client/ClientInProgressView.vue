@@ -4,11 +4,16 @@ import { useRouter } from 'vue-router'
 import { useJobsStore } from '@/modules/jobs/store/jobs.store'
 import { useAuthStore } from '@/modules/auth/store/auth.store'
 import { useToast } from '@/shared/composables/useToast'
-import { urgencyLabel, timeAgo, jobEstadoLabel, jobEstadoBadge, urgencyDotColor, urgencyTextColor } from '@/shared/utils/formatters'
+import { timeAgoShort } from '@/shared/utils/formatters'
+import { supabase } from '@/lib/supabase'
+import { clientJobProgress, type JobPersonInfo } from '@/modules/jobs/utils/jobProgress'
 import type { Job } from '@/types/database'
 import AppSpinner from '@/shared/components/AppSpinner.vue'
-import JobStatusStepper from '@/modules/jobs/components/JobStatusStepper.vue'
+import JobCard from '@/modules/jobs/components/JobCard.vue'
+import JobOptionsSheet from '@/modules/jobs/components/JobOptionsSheet.vue'
 import ReportJobModal from '@/modules/jobs/components/ReportJobModal.vue'
+import { useLiveRefresh } from '@/shared/composables/useLiveRefresh'
+import AppSegmented from '@/shared/components/AppSegmented.vue'
 
 const router = useRouter()
 const jobs = useJobsStore()
@@ -19,7 +24,6 @@ const toast = useToast()
 // Lo que todavía espera presupuestos vive en "Solicitudes" (ClientJobsView).
 type SubTab = 'en_proceso' | 'finalizado' | 'cancelado'
 const subTab = ref<SubTab>('en_proceso')
-const expandedId = ref<string | null>(null)
 
 // Cancelación
 const cancelTarget = ref<Job | null>(null)
@@ -32,9 +36,30 @@ const reasons = [
   'Otro'
 ]
 
+// Trabajos que el cliente ya calificó (para no pedirle que califique de nuevo)
+const ratedJobs = ref(new Set<string>())
+async function loadRated() {
+  if (!auth.user?.id) return
+  const { data } = await supabase.from('reviews').select('job_id').eq('reviewer_id', auth.user.id)
+  ratedJobs.value = new Set((data ?? []).map((r: { job_id: string }) => r.job_id))
+}
+
 onMounted(() => {
   if (auth.user?.id) jobs.fetchClientJobs(auth.user.id)
+  loadRated()
 })
+
+// Pago acreditado, trabajo finalizado por el profesional, cancelaciones, etc.
+useLiveRefresh(
+  () => [
+    { table: 'jobs', filter: `client_id=eq.${auth.user?.id}` },
+    { table: 'job_payments', filter: `client_id=eq.${auth.user?.id}` }
+  ],
+  async () => {
+    if (!auth.user?.id) return
+    await Promise.all([jobs.fetchClientJobs(auth.user.id, { silent: true }), loadRated()])
+  }
+)
 
 const enProceso = computed(() => jobs.jobs.filter(j => ['accepted', 'in_progress'].includes(j.status)))
 const finalizados = computed(() => jobs.jobs.filter(j => j.status === 'completed'))
@@ -44,15 +69,65 @@ const visibleJobs = computed(() => {
   if (subTab.value === 'cancelado') return cancelados.value
   return enProceso.value
 })
+const subTabOptions = computed(() =>
+  [
+    { value: 'en_proceso', label: 'En proceso', count: enProceso.value.length },
+    { value: 'finalizado', label: 'Finalizados', count: finalizados.value.length },
+    { value: 'cancelado', label: 'Cancelados', count: cancelados.value.length }
+  ].filter(o => o.value === 'en_proceso' || o.count > 0 || o.value === subTab.value)
+)
+const subTabModel = computed({
+  get: () => subTab.value as string,
+  set: (v: string) => { subTab.value = v as SubTab }
+})
+
 const EMPTY_MESSAGES: Record<SubTab, string> = {
   en_proceso: 'No tenés trabajos en proceso.',
   finalizado: 'No tenés trabajos finalizados.',
   cancelado: 'No tenés trabajos cancelados.'
 }
 
-function toggle(id: string) {
-  expandedId.value = expandedId.value === id ? null : id
+// Presupuesto elegido: de ahí salen el profesional y el monto de la tarjeta
+function acceptedQuote(job: Job) {
+  return job.quotes?.find(q => q.id === job.accepted_quote_id) ?? job.quotes?.find(q => q.status === 'accepted')
 }
+
+function personOf(job: Job): JobPersonInfo | null {
+  const pro = (acceptedQuote(job) as any)?.professional
+  if (!pro) return null
+  return {
+    name: pro.full_name ?? 'Profesional',
+    avatarUrl: pro.avatar_url,
+    rating: pro.rating_avg,
+    ratingCount: pro.rating_count,
+    role: 'Profesional'
+  }
+}
+
+function proFirstName(job: Job): string {
+  return personOf(job)?.name.split(' ')[0] ?? 'el profesional'
+}
+
+function progressOf(job: Job) {
+  return clientJobProgress(job, { proName: personOf(job)?.name, rated: ratedJobs.value.has(job.id) })
+}
+
+const AMOUNT_NOTES: Partial<Record<Job['status'], string>> = {
+  accepted: 'A pagar',
+  in_progress: 'En garantía',
+  completed: 'Pagado'
+}
+
+// "Más opciones": denunciar o cancelar, fuera de la vista principal de la tarjeta
+const moreTarget = ref<Job | null>(null)
+const moreOptions = computed(() => {
+  const job = moreTarget.value
+  if (!job) return []
+  return [
+    { label: 'Denunciar al profesional', icon: 'flag' as const, tone: 'terracota' as const, onSelect: () => denunciar(job) },
+    { label: 'Cancelar trabajo', icon: 'x' as const, tone: 'rojo' as const, onSelect: () => openCancel(job) }
+  ]
+})
 
 async function openCancel(job: Job) {
   // Un trabajo EN PROCESO solo se puede cancelar si antes se denunció (causa)
@@ -96,32 +171,8 @@ function onReportSent() {
 
 <template>
   <div class="px-4 py-4 min-h-full">
-    <!-- Sub-tabs -->
-    <div class="flex items-center gap-2 mb-5">
-      <button
-        class="px-3.5 py-1.5 rounded-full text-sm font-semibold transition-all"
-        :class="subTab === 'en_proceso' ? 'bg-azul-acero text-white' : 'bg-white border border-azul-medio/20 text-dark'"
-        @click="subTab = 'en_proceso'"
-      >
-        En proceso<span v-if="enProceso.length"> · {{ enProceso.length }}</span>
-      </button>
-      <button
-        v-if="finalizados.length"
-        class="px-3.5 py-1.5 rounded-full text-sm font-semibold transition-all"
-        :class="subTab === 'finalizado' ? 'bg-azul-acero text-white' : 'bg-white border border-azul-medio/20 text-dark'"
-        @click="subTab = 'finalizado'"
-      >
-        Finalizado<span v-if="finalizados.length"> · {{ finalizados.length }}</span>
-      </button>
-      <button
-        v-if="cancelados.length"
-        class="px-3.5 py-1.5 rounded-full text-sm font-semibold transition-all"
-        :class="subTab === 'cancelado' ? 'bg-azul-acero text-white' : 'bg-white border border-azul-medio/20 text-dark'"
-        @click="subTab = 'cancelado'"
-      >
-        Cancelado<span> · {{ cancelados.length }}</span>
-      </button>
-    </div>
+    <!-- En proceso / Finalizados / Cancelados (las vacías no aparecen) -->
+    <AppSegmented v-model="subTabModel" :options="subTabOptions" label="Estado de los trabajos" class="mb-5" />
 
     <AppSpinner v-if="jobs.loading" class="py-12" />
 
@@ -131,91 +182,31 @@ function onReportSent() {
 
     <!-- Cards -->
     <div v-else class="flex flex-col gap-3">
-      <div
+      <JobCard
         v-for="job in visibleJobs"
         :key="job.id"
-        class="bg-white rounded-2xl border border-azul-medio/10 p-4 shadow-[0_1px_3px_rgba(30,42,53,0.06)]"
-      >
-        <!-- Badges -->
-        <div class="flex items-center gap-2 flex-wrap mb-2.5">
-          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-azul-medio/15 text-xs font-medium text-dark">
-            <span class="w-1.5 h-1.5 rounded-full bg-azul-medio" />
-            {{ job.category?.name }}
-          </span>
-          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-azul-medio/15 text-xs font-medium" :class="urgencyTextColor(job.urgency)">
-            <span class="w-1.5 h-1.5 rounded-full" :class="urgencyDotColor(job.urgency)" />
-            {{ urgencyLabel(job.urgency) }}
-          </span>
-          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold" :class="jobEstadoBadge(job.status)">
-            <span class="w-1.5 h-1.5 rounded-full bg-white/70" />
-            {{ jobEstadoLabel(job.status) }}
-          </span>
-        </div>
-
-        <p class="font-bold text-dark text-[15px] leading-snug mb-1">{{ job.title }}</p>
-        <p class="text-xs text-azul-medio mb-3">
-          {{ [job.city, job.province].filter(Boolean).join(', ') }} · Hace {{ timeAgo(job.created_at) }}
-        </p>
-
-        <!-- Footer: Ver estado + chat/puntuar + chevron -->
-        <div class="flex items-center justify-between gap-2">
-          <div class="flex items-center gap-2 flex-wrap">
-            <button
-              class="px-4 py-2 rounded-xl border border-azul-acero text-azul-acero text-sm font-semibold active:scale-95 transition-transform hover:bg-azul-acero/5"
-              @click="router.push(`/client/jobs/${job.id}`)"
-            >
-              Ver estado
-            </button>
-            <button
-              v-if="job.status === 'in_progress'"
-              class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-dark/40 text-dark text-sm font-semibold active:scale-95 transition-transform"
-              @click="router.push('/client/chat')"
-            >
-              💬 Ir al chat
-            </button>
-            <!-- Aceptado pero sin pagar: el chat se habilita recién con el pago -->
-            <button
-              v-if="job.status === 'accepted' && job.accepted_quote_id"
-              class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-azul-acero hover:bg-azul-acero-dark text-white text-sm font-semibold active:scale-95 transition-all"
-              @click="router.push(`/client/jobs/${job.id}/pay/${job.accepted_quote_id}`)"
-            >
-              💳 Pagar
-            </button>
-            <button
-              v-if="job.status === 'completed'"
-              class="px-4 py-2 rounded-xl bg-green-600 hover:bg-green-700 text-white text-sm font-semibold active:scale-95 transition-all"
-              @click="router.push(`/client/jobs/${job.id}`)"
-            >
-              Puntuar al profesional
-            </button>
-          </div>
-          <button class="text-azul-medio/50 active:scale-90 transition-transform p-1" @click="toggle(job.id)">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" :class="expandedId === job.id ? 'rotate-180' : ''">
-              <path d="M6 9l6 6 6-6" />
-            </svg>
-          </button>
-        </div>
-
-        <!-- Expandido: stepper + acciones -->
-        <div v-if="expandedId === job.id" class="mt-3 pt-3 border-t border-azul-medio/10">
-          <JobStatusStepper :status="job.status" :class="(job.status === 'in_progress' || job.status === 'accepted') ? 'mb-3' : ''" />
-          <div v-if="job.status === 'in_progress' || job.status === 'accepted'" class="flex flex-wrap gap-2">
-            <button
-              class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-terracota text-terracota text-sm font-semibold active:scale-95 transition-transform"
-              @click="denunciar(job)"
-            >
-              🚩 Denunciar
-            </button>
-            <button
-              class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-terracota text-terracota text-sm font-semibold active:scale-95 transition-transform"
-              @click="openCancel(job)"
-            >
-              ✕ Cancelar trabajo
-            </button>
-          </div>
-        </div>
-      </div>
+        :to="`/client/jobs/${job.id}`"
+        :title="job.title"
+        :category-name="job.category?.name"
+        :meta="[job.category?.name, timeAgoShort(job.created_at)]"
+        :progress="progressOf(job)"
+        :person="personOf(job)"
+        :amount="acceptedQuote(job)?.amount ?? null"
+        :amount-note="AMOUNT_NOTES[job.status]"
+        :amount-note-icon="job.status === 'in_progress' ? 'shield' : undefined"
+        :chat="job.status === 'in_progress' ? { to: `/client/chat?job=${job.id}`, label: `Chat con ${proFirstName(job)}` } : null"
+        :show-more="job.status === 'accepted' || job.status === 'in_progress'"
+        @more="moreTarget = job"
+      />
     </div>
+
+    <!-- Más opciones -->
+    <JobOptionsSheet
+      :open="!!moreTarget"
+      :title="moreTarget?.title ?? ''"
+      :options="moreOptions"
+      @update:open="v => { if (!v) moreTarget = null }"
+    />
 
     <!-- Modal cancelar -->
     <Teleport to="body">
@@ -254,7 +245,7 @@ function onReportSent() {
               </div>
 
               <button
-                class="w-full bg-terracota hover:bg-terracota-dark disabled:opacity-50 text-white font-semibold py-3.5 rounded-xl transition-colors active:scale-[0.99] flex items-center justify-center gap-2"
+                class="w-full bg-terracota hover:bg-terracota-dark disabled:opacity-50 text-white font-semibold py-3.5 rounded-button transition-colors active:scale-[0.99] flex items-center justify-center gap-2"
                 :disabled="cancelling"
                 @click="confirmCancel"
               >

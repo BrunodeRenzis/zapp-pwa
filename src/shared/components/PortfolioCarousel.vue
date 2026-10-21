@@ -60,7 +60,7 @@ function goTo(index: number) {
         :key="i"
         type="button"
         :class="[
-          'rounded-full transition-all duration-200',
+          'rounded-button transition-all duration-200',
           currentIndex === i ? 'w-5 h-1.5 bg-azul-acero' : 'w-1.5 h-1.5 bg-azul-medio/30'
         ]"
         @click="goTo(i)"

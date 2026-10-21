@@ -86,7 +86,7 @@ async function share() {
   <div>
     <!-- Header -->
     <div class="bg-azul-acero px-4 pt-6 pb-8 text-white">
-      <button class="inline-flex items-center gap-1 bg-terracota hover:bg-terracota-dark text-white text-sm font-semibold px-3.5 py-1.5 rounded-full active:scale-95 transition-all mb-5" @click="router.back()">
+      <button class="inline-flex items-center gap-1 bg-terracota hover:bg-terracota-dark text-white text-sm font-semibold px-3.5 py-1.5 rounded-button active:scale-95 transition-all mb-5" @click="router.back()">
         ← Volver
       </button>
       <h1 class="text-2xl font-bold leading-tight">Invitá y ganá</h1>
@@ -101,10 +101,10 @@ async function share() {
         <p class="text-sm text-dark/60">Tu código de invitación</p>
         <p class="text-3xl font-bold tracking-widest text-azul-acero mt-1">{{ code }}</p>
         <div class="flex gap-2 mt-4">
-          <button class="flex-1 bg-amarillo hover:bg-amarillo-dark text-dark font-bold py-3 rounded-xl transition-colors active:scale-[0.99]" @click="share">
+          <button class="flex-1 bg-amarillo hover:bg-amarillo-dark text-dark font-bold py-3 rounded-button transition-colors active:scale-[0.99]" @click="share">
             Compartir
           </button>
-          <button class="flex-1 bg-white border border-dark/15 text-dark font-semibold py-3 rounded-xl transition-colors active:scale-[0.99]" @click="copyLink">
+          <button class="flex-1 bg-white border border-dark/15 text-dark font-semibold py-3 rounded-button transition-colors active:scale-[0.99]" @click="copyLink">
             Copiar link
           </button>
         </div>
