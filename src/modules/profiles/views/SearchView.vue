@@ -342,7 +342,6 @@ const filtered = computed(() => {
         v-for="p in filtered"
         :key="p.id"
         :professional="p"
-        :subtitle="p.professional_title || rubrosOf(p).join(' · ') || 'Profesional'"
         :distance-km="p._distance"
       />
     </div>
