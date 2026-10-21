@@ -64,7 +64,7 @@ export function jobEstadoLabel(status: string): string {
   const map: Record<string, string> = {
     open: 'Pendiente',
     quoted: 'Pendiente',
-    accepted: 'En proceso',
+    accepted: 'Pendiente de pago',
     in_progress: 'En proceso',
     completed: 'Finalizado',
     cancelled: 'Cancelado'
@@ -76,7 +76,7 @@ export function jobEstadoBadge(status: string): string {
   const map: Record<string, string> = {
     open: 'bg-dark text-white',
     quoted: 'bg-dark text-white',
-    accepted: 'bg-azul-acero text-white',
+    accepted: 'bg-amarillo text-dark',
     in_progress: 'bg-azul-acero text-white',
     completed: 'bg-green-600 text-white',
     cancelled: 'bg-red-500 text-white'
@@ -101,6 +101,11 @@ export function urgencyTextColor(urgency: string): string {
     flexible: 'text-green-600'
   }
   return map[urgency] ?? 'text-azul-medio'
+}
+
+// "1 presupuesto" / "3 presupuestos"
+export function quotesCountLabel(count: number): string {
+  return `${count} presupuesto${count === 1 ? '' : 's'}`
 }
 
 export function quoteStatusLabel(status: string): string {

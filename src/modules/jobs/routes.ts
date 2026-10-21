@@ -71,11 +71,26 @@ const jobRoutes: RouteRecordRaw[] = [
     props: true,
     meta: { requiresAuth: true, role: 'client' }
   },
+  // Retorno de MercadoPago (back_urls del pago de un trabajo)
   {
     path: '/client/jobs/:id/paid/:quoteId',
     name: 'client-payment-approved',
     component: () => import('@/modules/jobs/views/client/PaymentApprovedView.vue'),
     props: true,
+    meta: { requiresAuth: true, role: 'client' }
+  },
+  {
+    path: '/client/jobs/:id/payment-pending/:quoteId',
+    name: 'client-payment-pending',
+    component: () => import('@/modules/jobs/views/client/PaymentApprovedView.vue'),
+    props: route => ({ id: route.params.id, quoteId: route.params.quoteId, outcome: 'pending' }),
+    meta: { requiresAuth: true, role: 'client' }
+  },
+  {
+    path: '/client/jobs/:id/payment-failed/:quoteId',
+    name: 'client-payment-failed',
+    component: () => import('@/modules/jobs/views/client/PaymentApprovedView.vue'),
+    props: route => ({ id: route.params.id, quoteId: route.params.quoteId, outcome: 'failure' }),
     meta: { requiresAuth: true, role: 'client' }
   },
   {

@@ -591,6 +591,40 @@ function handleAddCertificationClick() {
       </div>
     </AppCard>
 
+    <!-- Mis ganancias -->
+    <AppCard class="mb-2">
+      <div class="flex items-center justify-between">
+        <div>
+          <p class="text-sm font-semibold text-dark">Mis ganancias</p>
+          <p class="text-xs text-azul-medio mt-0.5">Saldo, pagos en garantía y retiros</p>
+        </div>
+        <button
+          type="button"
+          class="text-xs font-semibold text-azul-acero hover:underline"
+          @click="router.push('/professional/earnings')"
+        >
+          Ver →
+        </button>
+      </div>
+    </AppCard>
+
+    <!-- Invitá y ganá -->
+    <AppCard class="mb-2">
+      <div class="flex items-center justify-between">
+        <div>
+          <p class="text-sm font-semibold text-dark">🎁 Invitá y ganá</p>
+          <p class="text-xs text-azul-medio mt-0.5">Un trabajo sin comisión por cada invitado que complete un trabajo</p>
+        </div>
+        <button
+          type="button"
+          class="text-xs font-semibold text-azul-acero hover:underline shrink-0 ml-3"
+          @click="router.push('/professional/referrals')"
+        >
+          Invitar →
+        </button>
+      </div>
+    </AppCard>
+
     <!-- Mi plan -->
     <AppCard class="mb-2">
       <div class="flex items-center justify-between">

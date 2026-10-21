@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { supabase } from '@/lib/supabase'
+import { getLatestJobPayment, refundJobPayment } from '@/modules/jobs/services/jobPayments'
 import type { Job, ServiceCategory } from '@/types/database'
 
 export const useJobsStore = defineStore('jobs', () => {
@@ -57,11 +58,12 @@ export const useJobsStore = defineStore('jobs', () => {
     }
   }
 
-  // Solicitudes directas asignadas a un profesional
+  // Solicitudes directas asignadas a un profesional. Incluye sus presupuestos
+  // para que la vista pueda ocultar las que ya respondió.
   async function fetchDirectRequests(professionalId: string) {
     const { data } = await supabase
       .from('jobs')
-      .select('*, category:service_categories(*), client:profiles!jobs_client_id_fkey(full_name, city, rating_avg)')
+      .select('*, category:service_categories(*), client:profiles!jobs_client_id_fkey(full_name, city, rating_avg), quotes:job_quotes!job_quotes_job_id_fkey(id, status, professional_id)')
       .eq('is_direct', true)
       .eq('selected_professional_id', professionalId)
       .in('status', ['open', 'quoted'])
@@ -112,7 +114,7 @@ export const useJobsStore = defineStore('jobs', () => {
         *,
         category:service_categories(*),
         client:profiles!jobs_client_id_fkey(id, full_name, city, rating_avg, avatar_url),
-        quotes:job_quotes!job_quotes_job_id_fkey(*, professional:profiles!job_quotes_professional_id_fkey(id, full_name, rating_avg, rating_count, professional_title, avatar_url, boosted_until, latitude, longitude))
+        quotes:job_quotes!job_quotes_job_id_fkey(*, professional:profiles!job_quotes_professional_id_fkey(id, full_name, rating_avg, rating_count, professional_title, avatar_url, boosted_until, latitude, longitude, is_premium))
       `)
         .eq('id', id)
         .single()
@@ -134,7 +136,7 @@ export const useJobsStore = defineStore('jobs', () => {
     return data as Job
   }
 
-  async function cancelJob(id: string, reason: string, cancelledBy: string) {
+  async function cancelJob(id: string, reason: string, cancelledBy: string): Promise<{ refunded: boolean }> {
     const { data, error } = await supabase
       .from('jobs')
       .update({ status: 'cancelled', cancelled_by: cancelledBy, cancellation_reason: reason })
@@ -146,6 +148,17 @@ export const useJobsStore = defineStore('jobs', () => {
       throw new Error('No se pudo cancelar el trabajo. Verificá tus permisos o reintentá.')
     }
     if (currentJob.value?.id === id) currentJob.value.status = 'cancelled'
+
+    // Si el trabajo estaba pagado (plata en garantía), se reembolsa por MercadoPago.
+    // La cancelación ya quedó hecha: un fallo acá no la revierte, solo se registra.
+    try {
+      const payment = await getLatestJobPayment(id)
+      if (payment?.status !== 'approved') return { refunded: false }
+      return { refunded: await refundJobPayment(id) }
+    } catch (e) {
+      console.error('[cancelJob] no se pudo reembolsar el pago:', e)
+      return { refunded: false }
+    }
   }
 
   // Trabajos finalizados por el profesional que todavía NO están publicados en su galería.
@@ -165,6 +178,23 @@ export const useJobsStore = defineStore('jobs', () => {
     return (completed as { id: string }[]).filter(c => !pub.has(c.id)).length
   }
 
+  // Presupuestos pendientes por trabajo, de TODOS los profesionales. Un profesional
+  // solo puede leer sus propios presupuestos (RLS), así que el conteo lo hace el
+  // servidor (función job_quote_counts). Si falla, devuelve {} y la vista usa lo visible.
+  async function quoteCounts(jobIds: string[]): Promise<Record<string, number>> {
+    if (!jobIds.length) return {}
+    const { data, error } = await supabase.rpc('job_quote_counts', { p_job_ids: jobIds })
+    if (error) {
+      console.error('Error contando presupuestos:', error)
+      return {}
+    }
+    const counts: Record<string, number> = {}
+    for (const row of (data ?? []) as { job_id: string; quotes_count: number }[]) {
+      counts[row.job_id] = row.quotes_count
+    }
+    return counts
+  }
+
   // ¿El usuario ya denunció a la contraparte? (causa requerida para cancelar en proceso)
   async function hasReportedCounterpart(reporterId: string, reportedId: string): Promise<boolean> {
     const { data } = await supabase
@@ -176,5 +206,5 @@ export const useJobsStore = defineStore('jobs', () => {
     return !!data && data.length > 0
   }
 
-  return { jobs, currentJob, categories, loading, fetchCategories, fetchClientJobs, fetchProfessionalFeed, fetchDirectRequests, fetchJob, createJob, createDirectRequest, cancelJob, hasReportedCounterpart, unpublishedCompletedCount }
+  return { jobs, currentJob, categories, loading, fetchCategories, fetchClientJobs, fetchProfessionalFeed, fetchDirectRequests, fetchJob, createJob, createDirectRequest, cancelJob, hasReportedCounterpart, unpublishedCompletedCount, quoteCounts }
 })

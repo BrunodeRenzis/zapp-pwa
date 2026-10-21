@@ -3,7 +3,7 @@ import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useJobsStore } from '@/modules/jobs/store/jobs.store'
 import { useAuthStore } from '@/modules/auth/store/auth.store'
-import { urgencyLabel, timeAgo, jobEstadoLabel, jobEstadoBadge, urgencyDotColor, urgencyTextColor } from '@/shared/utils/formatters'
+import { urgencyLabel, timeAgo, jobEstadoLabel, jobEstadoBadge, urgencyDotColor, urgencyTextColor, quotesCountLabel } from '@/shared/utils/formatters'
 import { usePremiumGate } from '@/shared/composables/usePremiumGate'
 import AppSpinner from '@/shared/components/AppSpinner.vue'
 import JobStatusStepper from '@/modules/jobs/components/JobStatusStepper.vue'
@@ -27,37 +27,40 @@ function goToCreate() {
   router.push('/client/jobs/create')
 }
 
-type Filtro = 'todos' | 'pendiente' | 'en_proceso' | 'finalizado' | 'cancelado'
+// "Solicitudes" muestra solo lo que todavía busca profesional. Cuando el cliente
+// acepta un presupuesto, el trabajo pasa a "En curso" (ClientInProgressView).
+type Filtro = 'todos' | 'con_presupuestos' | 'sin_presupuestos'
 const filtro = ref<Filtro>('todos')
 const showFilters = ref(false)
 
 const filtros: { key: Filtro; label: string }[] = [
-  { key: 'todos', label: 'Todos' },
-  { key: 'pendiente', label: 'Pendientes' },
-  { key: 'en_proceso', label: 'En proceso' },
-  { key: 'finalizado', label: 'Finalizados' },
-  { key: 'cancelado', label: 'Cancelados' }
+  { key: 'todos', label: 'Todas' },
+  { key: 'con_presupuestos', label: 'Con presupuestos' },
+  { key: 'sin_presupuestos', label: 'Sin presupuestos' }
 ]
 
 onMounted(() => {
   if (auth.user?.id) jobs.fetchClientJobs(auth.user.id)
 })
 
-function matchesFiltro(status: string): boolean {
+function pendingCount(job: any): number {
+  return (job.quotes ?? []).filter((q: any) => q.status === 'pending').length
+}
+
+// Solicitudes activas: todavía sin profesional elegido
+const requests = computed(() => jobs.jobs.filter(j => ['open', 'quoted'].includes(j.status)))
+// Trabajos que ya pasaron a "En curso" (en proceso, finalizados o cancelados)
+const hasJobsInProgressSection = computed(() => jobs.jobs.length > requests.value.length)
+
+function matchesFiltro(job: any): boolean {
   switch (filtro.value) {
-    case 'pendiente': return ['open', 'quoted'].includes(status)
-    case 'en_proceso': return ['accepted', 'in_progress'].includes(status)
-    case 'finalizado': return status === 'completed'
-    case 'cancelado': return status === 'cancelled'
+    case 'con_presupuestos': return pendingCount(job) > 0
+    case 'sin_presupuestos': return pendingCount(job) === 0
     default: return true
   }
 }
 
-const visibleJobs = computed(() => jobs.jobs.filter(j => matchesFiltro(j.status)))
-
-function pendingCount(job: any): number {
-  return (job.quotes ?? []).filter((q: any) => q.status === 'pending').length
-}
+const visibleJobs = computed(() => requests.value.filter(matchesFiltro))
 
 const expandedId = ref<string | null>(null)
 function toggle(id: string) {
@@ -104,7 +107,7 @@ function applyFilters() {
     <!-- Lista -->
     <div v-else class="px-4 py-4">
       <!-- Filtros -->
-        <div class="flex justify-end mb-4">
+        <div v-if="requests.length" class="flex justify-end mb-4">
           <button
             class="inline-flex items-center gap-1.5 bg-azul-acero text-white text-sm font-semibold px-3.5 py-1.5 rounded-full active:scale-95 transition-transform"
             @click="openFilters"
@@ -118,8 +121,20 @@ function applyFilters() {
 
       <AppSpinner v-if="jobs.loading" class="py-12" />
 
+      <!-- Sin solicitudes activas (los demás trabajos están en "En curso") -->
+      <div v-else-if="!requests.length" class="text-center py-16 px-6">
+        <p class="text-sm text-azul-medio">No tenés solicitudes esperando presupuestos.</p>
+        <button
+          v-if="hasJobsInProgressSection"
+          class="mt-3 text-sm font-semibold text-azul-acero hover:underline"
+          @click="router.push('/client/in-progress')"
+        >
+          Ver tus trabajos en curso →
+        </button>
+      </div>
+
       <div v-else-if="!visibleJobs.length" class="text-center py-16 text-azul-medio text-sm">
-        No tenés trabajos en esta categoría.
+        No hay solicitudes con este filtro.
       </div>
 
       <!-- Cards -->
@@ -146,7 +161,7 @@ function applyFilters() {
 
           <p class="font-bold text-dark text-[15px] leading-snug mb-1">{{ job.title }}</p>
           <p class="text-xs text-azul-medio mb-3">
-            {{ [job.city, job.province].filter(Boolean).join(', ') }} · Hace {{ timeAgo(job.created_at) }} · {{ pendingCount(job) }} presupuestos
+            {{ [job.city, job.province].filter(Boolean).join(', ') }} · Hace {{ timeAgo(job.created_at) }} · {{ quotesCountLabel(pendingCount(job)) }}
           </p>
 
           <div class="flex items-center justify-between">
@@ -198,7 +213,7 @@ function applyFilters() {
             </button>
           </div>
 
-          <p class="text-sm font-semibold text-dark mb-2">Estado del trabajo</p>
+          <p class="text-sm font-semibold text-dark mb-2">Presupuestos recibidos</p>
           <div class="flex flex-wrap gap-2 mb-6">
             <button
               v-for="f in filtros"

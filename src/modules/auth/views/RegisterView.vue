@@ -1,12 +1,20 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { ref, watch, onMounted } from 'vue'
+import { useRouter, useRoute } from 'vue-router'
 import type { UserRole } from '@/types/database'
 import type { RegisterWizardState } from '@/modules/auth/types'
 import { useAuth } from '@/modules/auth/composables/useAuth'
 import { useAuthStore } from '@/modules/auth/store/auth.store'
 import { useToast } from '@/shared/composables/useToast'
 import { supabase } from '@/lib/supabase'
+import {
+  checkReferralCode,
+  applyReferralCode,
+  benefitTitle,
+  savePendingReferralCode,
+  getPendingReferralCode,
+  clearPendingReferralCode
+} from '@/modules/referrals/services/referrals'
 import RegisterRoleSelector from '@/modules/auth/components/RegisterRoleSelector.vue'
 import RegisterBaseFormStep from '@/modules/auth/components/RegisterBaseForm.vue'
 import RegisterLocationFormStep from '@/modules/auth/components/RegisterLocationForm.vue'
@@ -14,11 +22,77 @@ import RegisterProfessionalFormStep from '@/modules/auth/components/RegisterProf
 import AppButton from '@/shared/components/AppButton.vue'
 
 const router = useRouter()
+const route = useRoute()
 const auth = useAuthStore()
 const { registerClient, registerProfessional } = useAuth()
 const toast = useToast()
 
 const loading = ref(false)
+
+// ── Código de invitación (referidos) ─────────────────────────────────────────
+// Llega por link (?ref=CODIGO) o se escribe en el primer paso. Se guarda hasta
+// terminar el registro y se aplica recién cuando la cuenta ya existe.
+const referralCode = ref('')
+const referrerName = ref<string | null>(null)
+const showCodeInput = ref(false)
+const codeInput = ref('')
+const codeError = ref('')
+const checkingCode = ref(false)
+
+async function validateReferralCode(code: string): Promise<boolean> {
+  const clean = code.trim().toUpperCase()
+  if (!clean) return false
+  checkingCode.value = true
+  codeError.value = ''
+  try {
+    const name = await checkReferralCode(clean)
+    if (!name) {
+      codeError.value = 'Ese código de invitación no existe.'
+      return false
+    }
+    referralCode.value = clean
+    referrerName.value = name
+    savePendingReferralCode(clean)
+    return true
+  } catch {
+    codeError.value = 'No pudimos validar el código. Probá de nuevo.'
+    return false
+  } finally {
+    checkingCode.value = false
+  }
+}
+
+function removeReferralCode() {
+  referralCode.value = ''
+  referrerName.value = null
+  codeInput.value = ''
+  clearPendingReferralCode()
+}
+
+onMounted(async () => {
+  const fromLink = typeof route.query.ref === 'string' ? route.query.ref : ''
+  const code = fromLink || getPendingReferralCode() || ''
+  if (!code) return
+  if (!(await validateReferralCode(code))) {
+    // Código inválido: lo dejamos a la vista para que lo corrija o lo quite
+    clearPendingReferralCode()
+    codeInput.value = code
+    showCodeInput.value = true
+  }
+})
+
+// Se llama con la cuenta ya creada. Si falla, el registro igual queda hecho.
+async function applyPendingReferral() {
+  if (!referralCode.value) return
+  try {
+    const benefit = await applyReferralCode(referralCode.value)
+    toast.success(`🎁 ¡Ganaste ${benefitTitle(benefit)} por registrarte con una invitación!`)
+  } catch (err: unknown) {
+    toast.warning(`Tu cuenta se creó, pero no pudimos aplicar el código: ${err instanceof Error ? err.message : 'error inesperado'}`)
+  } finally {
+    clearPendingReferralCode()
+  }
+}
 
 // Validación de email duplicado
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -126,6 +200,7 @@ async function next() {
     } else {
       await registerProfessional(base, wizard.value.location, wizard.value.professional)
     }
+    await applyPendingReferral()
     // Entrar directo a la app según el rol
     router.replace(auth.dashboardRoute)
   } catch (err: unknown) {
@@ -180,6 +255,48 @@ async function next() {
         v-else-if="wizard.step === 3"
         v-model="wizard.professional"
       />
+
+      <!-- Código de invitación (solo en el primer paso) -->
+      <div v-if="wizard.step === 0">
+        <div v-if="referrerName" class="rounded-xl bg-green-50 border border-green-200 px-4 py-3 text-sm text-dark">
+          🎁 Te invitó <strong>{{ referrerName }}</strong> (código {{ referralCode }}).
+          Al crear tu cuenta recibís tu beneficio de bienvenida.
+          <button type="button" class="block mt-1 text-xs text-azul-medio underline" @click="removeReferralCode">
+            Quitar código
+          </button>
+        </div>
+        <template v-else>
+          <button
+            v-if="!showCodeInput"
+            type="button"
+            class="text-sm font-semibold text-azul-acero hover:underline"
+            @click="showCodeInput = true"
+          >
+            ¿Tenés un código de invitación?
+          </button>
+          <div v-else class="flex gap-2">
+            <input
+              v-model="codeInput"
+              type="text"
+              autocomplete="off"
+              placeholder="Ej.: AXEL4F2"
+              aria-label="Código de invitación"
+              class="flex-1 min-w-0 rounded-xl border border-dark/15 px-4 py-2.5 text-sm uppercase focus:outline-none focus:ring-2 focus:ring-azul-acero"
+              @keydown.enter.prevent="validateReferralCode(codeInput)"
+            >
+            <AppButton
+              type="button"
+              variant="secondary"
+              :loading="checkingCode"
+              :disabled="!codeInput.trim()"
+              @click="validateReferralCode(codeInput)"
+            >
+              Aplicar
+            </AppButton>
+          </div>
+          <p v-if="codeError" class="text-xs text-red-500 mt-1.5">{{ codeError }}</p>
+        </template>
+      </div>
 
       <!-- Nav buttons -->
       <div class="flex gap-3">

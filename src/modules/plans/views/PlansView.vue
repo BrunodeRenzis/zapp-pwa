@@ -1,28 +1,92 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/modules/auth/store/auth.store'
+import { useToast } from '@/shared/composables/useToast'
+import { usePlatformFee } from '@/shared/composables/usePlatformFee'
+import { formatDate } from '@/shared/utils/formatters'
+import { getPremiumPlan, startPremiumCheckout, cancelSubscription } from '@/modules/plans/services/premium'
+import type { Plan } from '@/types/database'
 
 const router = useRouter()
 const auth = useAuthStore()
+const toast = useToast()
+const { rates, loadFee } = usePlatformFee()
 
 const isPro = computed(() => auth.isProfessional)
+
+// Suscripción vigente (activa o cancelada pero todavía sin vencer)
+const activeSubscription = computed(() => auth.currentPlan ? auth.subscription : null)
+const isCancelled = computed(() => activeSubscription.value?.status === 'cancelled')
+const confirmingCancel = ref(false)
+const cancelling = ref(false)
+
+async function onCancel() {
+  if (cancelling.value || !activeSubscription.value) return
+  cancelling.value = true
+  try {
+    await cancelSubscription()
+    await auth.fetchPlan()
+    confirmingCancel.value = false
+    toast.success(`Cancelaste tu suscripción. Seguís con Premium hasta el ${formatDate(activeSubscription.value!.ends_at!)}.`)
+  } catch (e) {
+    toast.error(e instanceof Error ? e.message : 'No pudimos cancelar la suscripción.')
+  } finally {
+    cancelling.value = false
+  }
+}
+
+// Plan Premium según el rol (se busca al montar para tener su id y precio)
+const premiumPlan = ref<Plan | null>(null)
+const loading = ref(false)
+
+// Precio real del plan, formateado (ej. "$4.999/mes"). Cae al hardcodeado si aún no cargó.
+const premiumPriceLabel = computed(() =>
+  premiumPlan.value
+    ? `$${new Intl.NumberFormat('es-AR').format(premiumPlan.value.price)}/mes`
+    : '$4.990/mes'
+)
+
+onMounted(async () => {
+  loadFee()
+  try {
+    premiumPlan.value = await getPremiumPlan(isPro.value)
+  } catch {
+    // silencioso: si falla, onSubscribe lo reintenta y avisa
+  }
+})
+
+// Inicia el checkout: crea la preferencia (Edge Function) y redirige a MercadoPago
+async function onSubscribe() {
+  if (loading.value) return
+  loading.value = true
+  try {
+    if (!premiumPlan.value) premiumPlan.value = await getPremiumPlan(isPro.value)
+    if (!premiumPlan.value) throw new Error('No encontramos el plan Premium.')
+
+    const initPoint = await startPremiumCheckout(premiumPlan.value.id)
+    window.location.href = initPoint // salimos hacia MercadoPago
+  } catch (e) {
+    toast.error(e instanceof Error ? e.message : 'No pudimos iniciar el pago.')
+    loading.value = false // en éxito no reseteamos porque ya navegamos afuera
+  }
+}
 
 interface Row { label: string; free: string; premium: string }
 
 // Filas del cuadro según el rol
 const rows = computed<Row[]>(() => isPro.value
   ? [
-      { label: 'Precio', free: '$0', premium: '$4.990/mes' },
+      { label: 'Precio', free: '$0', premium: premiumPriceLabel.value },
       { label: 'Cantidad de rubros', free: '1', premium: 'Ilimitados' },
       { label: 'Trabajos simultáneos', free: '3', premium: 'Ilimitados' },
       { label: 'Visibilidad y alcance', free: 'Estándar', premium: 'Mayor' },
-      { label: 'Comisión', free: 'Mayor', premium: 'Menor' },
+      { label: 'Comisión', free: `${rates.value.base}%`, premium: `${rates.value.premium}%` },
       { label: 'Alertas de trabajo', free: 'No', premium: 'Sí' },
       { label: 'Métricas', free: 'No', premium: 'Sí' }
     ]
   : [
-      { label: 'Precio', free: '$0', premium: '$4.990/mes' },
+      { label: 'Precio', free: '$0', premium: premiumPriceLabel.value },
       { label: 'Contactar profesional directo', free: 'No', premium: 'Sí' },
       { label: 'Publicidad', free: 'Sí', premium: 'No' },
       { label: 'Soporte', free: 'Estándar', premium: 'Prioritario' },
@@ -65,23 +129,87 @@ const rows = computed<Row[]>(() => isPro.value
         </div>
       </div>
 
-      <!-- CTA -->
+      <!-- Mi suscripción (vigente) -->
+      <section v-if="activeSubscription" class="mt-6 bg-white rounded-2xl border border-dark/10 p-4 shadow-sm">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="text-sm font-bold text-dark">⚡ Mi suscripción · {{ activeSubscription.plan?.name ?? 'Premium' }}</h2>
+          <span
+            class="text-xs font-semibold px-2.5 py-1 rounded-full shrink-0"
+            :class="isCancelled ? 'bg-dark/10 text-dark/60' : 'bg-green-600 text-white'"
+          >
+            {{ isCancelled ? 'Cancelada' : 'Activa' }}
+          </span>
+        </div>
+        <dl class="mt-3 text-sm flex flex-col gap-1">
+          <div class="flex justify-between">
+            <dt class="text-dark/60">Suscripto desde</dt>
+            <dd class="font-medium text-dark">{{ formatDate(activeSubscription.starts_at) }}</dd>
+          </div>
+          <div class="flex justify-between">
+            <dt class="text-dark/60">{{ isCancelled ? 'Premium hasta' : 'Vence el' }}</dt>
+            <dd class="font-medium text-dark">{{ formatDate(activeSubscription.ends_at!) }}</dd>
+          </div>
+        </dl>
+        <p class="text-xs text-dark/50 mt-2 leading-relaxed">
+          {{ isCancelled
+            ? 'No se renueva: al vencer volvés al plan gratuito. Si querés seguir, renovala.'
+            : 'Para seguir con Premium, renovala antes del vencimiento. Los días se suman, no se pierden.' }}
+        </p>
+
+        <button
+          :disabled="loading"
+          class="mt-4 w-full bg-amarillo hover:bg-amarillo-dark text-dark font-bold py-3 rounded-xl transition-colors active:scale-[0.99] disabled:opacity-60 disabled:cursor-not-allowed"
+          @click="onSubscribe"
+        >
+          {{ loading ? 'Redirigiendo a MercadoPago…' : `⚡ Renovar 30 días (${premiumPriceLabel.replace('/mes', '')})` }}
+        </button>
+
+        <template v-if="!isCancelled">
+          <button
+            v-if="!confirmingCancel"
+            class="mt-2 w-full text-sm font-semibold text-terracota py-2 hover:underline"
+            @click="confirmingCancel = true"
+          >
+            Cancelar suscripción
+          </button>
+          <div v-else class="mt-3 rounded-xl bg-terracota/10 border border-terracota/30 p-3 text-sm text-dark">
+            <p>¿Seguro? Vas a seguir con Premium hasta el <strong>{{ formatDate(activeSubscription.ends_at!) }}</strong> y después no se renueva.</p>
+            <div class="flex gap-2 mt-3">
+              <button class="flex-1 bg-white border border-dark/15 font-semibold py-2 rounded-lg" @click="confirmingCancel = false">
+                Volver
+              </button>
+              <button
+                :disabled="cancelling"
+                class="flex-1 bg-terracota hover:bg-terracota-dark text-white font-semibold py-2 rounded-lg disabled:opacity-60"
+                @click="onCancel"
+              >
+                {{ cancelling ? 'Cancelando…' : 'Sí, cancelar' }}
+              </button>
+            </div>
+          </div>
+        </template>
+      </section>
+
+      <!-- Premium otorgado sin suscripción -->
       <div
-        v-if="auth.isPremium"
+        v-else-if="auth.isPremium"
         class="mt-6 text-center text-sm font-semibold text-azul-acero bg-azul-acero/10 rounded-xl py-3"
       >
         ✓ Ya tenés Premium activo
       </div>
+
       <button
         v-else
-        class="mt-6 w-full bg-amarillo hover:bg-amarillo-dark text-dark font-bold py-3.5 rounded-xl transition-colors active:scale-[0.99] flex items-center justify-center gap-2"
-        @click="() => {}"
+        :disabled="loading"
+        class="mt-6 w-full bg-amarillo hover:bg-amarillo-dark text-dark font-bold py-3.5 rounded-xl transition-colors active:scale-[0.99] flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed"
+        @click="onSubscribe"
       >
-        ⚡ Suscribirme a Premium
+        <template v-if="loading">Redirigiendo a MercadoPago…</template>
+        <template v-else>⚡ Suscribirme a Premium</template>
       </button>
 
       <p class="text-center text-xs text-dark/50 mt-4">
-        Pagos seguros con MercadoPago · Cancelá cuando quieras
+        Pagos seguros con MercadoPago · Pagás de a 30 días, sin renovación automática · Cancelá cuando quieras
       </p>
     </div>
   </div>

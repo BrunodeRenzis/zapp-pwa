@@ -2,7 +2,11 @@
 import { computed } from 'vue'
 import type { JobStatus } from '@/types/database'
 
-const props = defineProps<{ status: JobStatus }>()
+// viewer: quién mira el trabajo (los textos cambian para el profesional)
+const props = withDefaults(
+  defineProps<{ status: JobStatus; viewer?: 'client' | 'professional' }>(),
+  { viewer: 'client' }
+)
 
 const STEPS = ['Publicado', 'Presupuestos', 'En proceso', 'Finalizado']
 
@@ -17,11 +21,13 @@ const currentStep = computed(() => {
   }
 })
 
+const isPro = computed(() => props.viewer === 'professional')
+
 const caption = computed(() => {
   switch (props.status) {
-    case 'open': return 'Esperando presupuestos...'
-    case 'quoted': return 'Tenés presupuestos para revisar'
-    case 'accepted': return 'Presupuesto aceptado, pendiente de pago'
+    case 'open': return isPro.value ? 'Abierto a presupuestos' : 'Esperando presupuestos...'
+    case 'quoted': return isPro.value ? 'Recibiendo presupuestos' : 'Tenés presupuestos para revisar'
+    case 'accepted': return isPro.value ? 'Presupuesto aceptado, esperando el pago del cliente' : 'Presupuesto aceptado, pendiente de pago'
     case 'in_progress': return 'Trabajo en proceso...'
     case 'completed': return 'Trabajo finalizado'
     case 'cancelled': return 'Trabajo cancelado'

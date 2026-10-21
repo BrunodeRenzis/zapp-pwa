@@ -5,7 +5,8 @@ import { useAuthStore } from '@/modules/auth/store/auth.store'
 import { useToast } from '@/shared/composables/useToast'
 import { usePlatformFee } from '@/shared/composables/usePlatformFee'
 import { formatCurrency } from '@/shared/utils/formatters'
-import type { Job } from '@/types/database'
+import { getActiveBenefit, commissionWaivedFor } from '@/modules/referrals/services/referrals'
+import type { Job, UserBenefit } from '@/types/database'
 
 const props = defineProps<{ job: Job }>()
 const emit = defineEmits<{ close: []; sent: [] }>()
@@ -19,10 +20,35 @@ const message = ref('')
 const startDate = ref('')
 const submitting = ref(false)
 
-onMounted(loadFee)
+// Beneficio "trabajo sin comisión" (referidos) disponible para este profesional
+const waiver = ref<UserBenefit | null>(null)
+
+onMounted(async () => {
+  await loadFee()
+  if (auth.user?.id) {
+    waiver.value = await getActiveBenefit(auth.user.id, 'commission_waiver').catch(() => null)
+  }
+})
 
 const amountNum = computed(() => parseFloat(amount.value) || 0)
 const feeBreakdown = computed(() => amountNum.value > 0 ? breakdown(amountNum.value) : null)
+
+// Comisión que efectivamente se descuenta, con el beneficio aplicado si hay uno
+const commission = computed(() => {
+  const b = feeBreakdown.value
+  if (!b) return null
+  const waived = waiver.value ? commissionWaivedFor(b.fee, waiver.value) : 0
+  const fee = b.fee - waived
+  return { fee, waived, net: amountNum.value - fee }
+})
+
+// % efectivo: 0 si se bonifica toda, parcial si la comisión supera el tope del beneficio
+const commissionPercentLabel = computed(() => {
+  const c = commission.value
+  if (!c || !c.waived) return String(feePercent.value)
+  const pct = Math.round((c.fee / amountNum.value) * 1000) / 10
+  return Number.isInteger(pct) ? String(pct) : pct.toFixed(1).replace('.', ',')
+})
 
 async function submit() {
   if (!auth.user?.id || !amountNum.value) return
@@ -37,9 +63,7 @@ async function submit() {
       estimated_duration: null
     })
     if (error) throw new Error(error.message)
-    if (props.job.status === 'open') {
-      await supabase.from('jobs').update({ status: 'quoted' }).eq('id', props.job.id)
-    }
+    // El paso del trabajo a "quoted" lo hace el trigger trg_mark_job_quoted en la base
     emit('sent')
   } catch (err: unknown) {
     toast.error(err instanceof Error ? err.message : 'Error al enviar presupuesto')
@@ -73,16 +97,22 @@ async function submit() {
           />
         </div>
 
-        <!-- Fee -->
-        <div v-if="feeBreakdown" class="rounded-xl bg-azul-acero/8 border border-azul-acero/20 px-3.5 py-2.5 text-sm mb-4">
+        <!-- Comisión -->
+        <div v-if="commission" class="rounded-xl bg-azul-acero/8 border border-azul-acero/20 px-3.5 py-2.5 text-sm mb-4">
           <div class="flex justify-between text-azul-medio">
-            <span>Fee de la plataforma ({{ feePercent }}%)</span>
-            <span class="text-terracota font-medium">- {{ formatCurrency(feeBreakdown.fee) }}</span>
+            <span>Comisión de la plataforma ({{ commissionPercentLabel }}%)</span>
+            <span class="text-terracota font-medium">- {{ formatCurrency(commission.fee) }}</span>
           </div>
+          <p v-if="commission.waived > 0" class="text-xs text-green-700 mt-1">
+            🎁 Beneficio por invitación: no pagás {{ formatCurrency(commission.waived) }} de comisión (normalmente {{ feePercent }}%).
+          </p>
           <div class="flex justify-between font-bold text-dark border-t border-azul-acero/15 mt-1.5 pt-1.5">
             <span>Vos recibís</span>
-            <span class="text-azul-acero">{{ formatCurrency(feeBreakdown.net) }}</span>
+            <span class="text-azul-acero">{{ formatCurrency(commission.net) }}</span>
           </div>
+          <p v-if="commission.waived > 0" class="text-[11px] text-azul-medio mt-1.5 leading-snug">
+            Se usa en el primer trabajo que te paguen. Si ese cliente usa su propio descuento por invitación, tu beneficio queda para el siguiente.
+          </p>
         </div>
 
         <!-- Mensaje -->

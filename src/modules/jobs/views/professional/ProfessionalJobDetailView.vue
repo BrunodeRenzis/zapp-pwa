@@ -4,7 +4,7 @@ import { useRouter } from 'vue-router'
 import { useJobsStore } from '@/modules/jobs/store/jobs.store'
 import { useAuthStore } from '@/modules/auth/store/auth.store'
 import { useToast } from '@/shared/composables/useToast'
-import { urgencyLabel, formatCurrency, timeAgo, jobEstadoLabel, jobEstadoBadge, urgencyDotColor, urgencyTextColor } from '@/shared/utils/formatters'
+import { urgencyLabel, formatCurrency, timeAgo, jobEstadoLabel, jobEstadoBadge, urgencyDotColor, urgencyTextColor, quotesCountLabel } from '@/shared/utils/formatters'
 import AppSpinner from '@/shared/components/AppSpinner.vue'
 import AppButton from '@/shared/components/AppButton.vue'
 import SendQuoteModal from '@/modules/jobs/components/SendQuoteModal.vue'
@@ -21,29 +21,46 @@ const toast = useToast()
 const showQuoteModal = ref(false)
 const showCancelModal = ref(false)
 const showReportModal = ref(false)
+// Presupuestos pendientes del trabajo, de todos los profesionales (los cuenta el servidor)
+const quotesCount = ref(0)
 
 onMounted(async () => {
   const loaded = await jobsStore.fetchJob(props.id)
   const me = auth.user?.id
-  // Acceso permitido si: el trabajo está asignado a mí, o es un trabajo
-  // público abierto (sin asignar) disponible para presupuestar.
+  // Acceso permitido si: el trabajo está asignado a mí, es un trabajo público
+  // abierto (sin asignar) para presupuestar, o ya le mandé un presupuesto
+  // (lo puedo ver aunque lo hayan rechazado, para saber en qué quedó).
   const allowed = !!loaded && (
     loaded.selected_professional_id === me ||
-    (!loaded.is_direct && loaded.selected_professional_id == null && ['open', 'quoted'].includes(loaded.status))
+    (!loaded.is_direct && loaded.selected_professional_id == null && ['open', 'quoted'].includes(loaded.status)) ||
+    (loaded.quotes ?? []).some(q => q.professional_id === me)
   )
   if (!allowed) {
     toast.error('No tenés acceso a este trabajo.')
     router.replace('/professional/feed')
+    return
   }
+  quotesCount.value = (await jobsStore.quoteCounts([props.id]))[props.id] ?? 0
 })
 
 const job = computed(() => jobsStore.currentJob)
 const myQuote = computed(() => job.value?.quotes?.find(q => q.professional_id === auth.user?.id))
 const canQuote = computed(() => job.value?.status === 'open' || job.value?.status === 'quoted')
 const isSelectedPro = computed(() => job.value?.selected_professional_id === auth.user?.id)
-const isActiveWork = computed(() =>
-  isSelectedPro.value && (job.value?.status === 'accepted' || job.value?.status === 'in_progress')
-)
+const isActiveWork = computed(() => isSelectedPro.value && job.value?.status === 'in_progress')
+// Solicitud directa aceptada: el cliente todavía no pagó, así que no se puede finalizar
+const awaitingPayment = computed(() => isSelectedPro.value && job.value?.status === 'accepted')
+
+// Estado de mi presupuesto según en qué quedó el trabajo
+const myQuoteLabel = computed(() => {
+  const q = myQuote.value
+  if (!q) return ''
+  if (job.value?.status === 'cancelled') return '✕ Trabajo cancelado'
+  if (q.status === 'accepted') return awaitingPayment.value ? '✅ Aceptado · esperando el pago del cliente' : '✅ Aceptado'
+  if (q.status === 'rejected') return '❌ Rechazado'
+  if (q.status === 'withdrawn') return 'Retirado'
+  return '⏳ Pendiente'
+})
 // El profesional ya finalizó (subió fotos): queda a la espera de que el cliente confirme
 const alreadyFinalized = computed(() => (job.value?.completion_photos?.length ?? 0) > 0)
 // El stepper se muestra siempre (incluye la fase de presupuestos pendientes)
@@ -63,11 +80,16 @@ const distanceKm = computed<number | null>(() => {
   return haversineKm(cLat, cLng, j.latitude, j.longitude)
 })
 
+// Trabajos finalizados sin publicar que se toleran antes de bloquear. La regla del
+// producto es 0; para pruebas locales se sube con VITE_MAX_UNPUBLISHED_JOBS en
+// .env.local (archivo que no se commitea).
+const MAX_UNPUBLISHED_JOBS = Number(import.meta.env.VITE_MAX_UNPUBLISHED_JOBS) || 0
+
 // No se puede tomar un trabajo nuevo si hay trabajos finalizados sin publicar en la galería
 async function requestQuote() {
   if (!auth.user?.id) return
   const pendientes = await jobsStore.unpublishedCompletedCount(auth.user.id)
-  if (pendientes > 0) {
+  if (pendientes > MAX_UNPUBLISHED_JOBS) {
     const plural = pendientes > 1
     toast.error(`Tenés ${pendientes} trabajo${plural ? 's' : ''} finalizado${plural ? 's' : ''} sin publicar en tu galería. Subí las fotos del antes y después para publicarlo${plural ? 's' : ''} antes de tomar un nuevo trabajo.`)
     return
@@ -142,11 +164,11 @@ async function requestCancel() {
 
         <h1 class="text-lg font-bold text-dark leading-snug mb-1 wrap-break-word">{{ job.title }}</h1>
         <p class="text-xs text-azul-medio" :class="showStepper ? 'mb-3' : 'mb-4'">
-          {{ [job.city, job.province].filter(Boolean).join(', ') }} · Hace {{ timeAgo(job.created_at) }} · {{ job.quotes?.length ?? 0 }} presupuestos
+          {{ [job.city, job.province].filter(Boolean).join(', ') }} · Hace {{ timeAgo(job.created_at) }}<template v-if="canQuote"> · {{ quotesCountLabel(quotesCount) }}</template>
         </p>
 
         <!-- Stepper (solo cuando el trabajo arrancó) -->
-        <JobStatusStepper v-if="showStepper" :status="job.status" class="mb-4" />
+        <JobStatusStepper v-if="showStepper" :status="job.status" viewer="professional" class="mb-4" />
 
         <!-- Detalles -->
         <h2 class="text-sm font-semibold text-azul-acero mb-1">Detalles del trabajo</h2>
@@ -162,16 +184,23 @@ async function requestCancel() {
           </div>
         </template>
 
-        <!-- Presupuesto ya enviado (pendiente) -->
+        <!-- Presupuesto ya enviado (pendiente, aceptado esperando pago, rechazado o cancelado) -->
         <div v-if="myQuote && !isActiveWork && job.status !== 'completed'" class="mt-4 pt-4 border-t border-azul-medio/10">
           <p class="text-sm font-semibold text-dark mb-1">Tu presupuesto</p>
           <p class="text-xl font-bold text-azul-acero">{{ formatCurrency(myQuote.amount) }}</p>
           <p v-if="myQuote.message" class="text-sm text-azul-medio mt-1">{{ myQuote.message }}</p>
-          <p class="text-xs text-azul-medio mt-2">
-            Estado: {{ myQuote.status === 'rejected' ? '❌ Rechazado' : '⏳ Pendiente' }}
-          </p>
+          <p class="text-xs text-azul-medio mt-2">Estado: {{ myQuoteLabel }}</p>
         </div>
       </div>
+
+      <!-- Aceptado pero sin pagar: el trabajo todavía no arrancó (solo se puede cancelar) -->
+      <button
+        v-if="awaitingPayment"
+        class="w-full inline-flex items-center justify-center gap-1.5 border border-terracota text-terracota text-sm font-semibold py-3 rounded-xl transition-colors active:scale-[0.99] hover:bg-terracota/5 mt-4"
+        @click="requestCancel"
+      >
+        ✕ Cancelar trabajo
+      </button>
 
       <!-- CTA Enviar presupuesto -->
       <button

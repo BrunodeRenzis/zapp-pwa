@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import { onClickOutside } from '@vueuse/core'
-import { useRouter } from 'vue-router'
+import { useRouter, useRoute } from 'vue-router'
 import { supabase } from '@/lib/supabase'
 import { useAuthStore } from '@/modules/auth/store/auth.store'
 import type { Profile, ServiceCategory } from '@/types/database'
 import AppSpinner from '@/shared/components/AppSpinner.vue'
+import ProfessionalListCard from '@/modules/profiles/components/ProfessionalListCard.vue'
+import FavoritesPanel from '@/modules/favorites/components/FavoritesPanel.vue'
 
 interface ProRow extends Profile {
   services?: { category?: { id: string; name: string } }[]
@@ -13,7 +15,19 @@ interface ProRow extends Profile {
 }
 
 const router = useRouter()
+const route = useRoute()
 const auth = useAuthStore()
+
+// Pestañas Buscar / Favoritos, sincronizadas con ?tab=favoritos para poder
+// abrir Favoritos directo (desde el perfil) y que "atrás" vuelva a la pestaña.
+type Tab = 'buscar' | 'favoritos'
+const tabFromRoute = (): Tab => route.query.tab === 'favoritos' ? 'favoritos' : 'buscar'
+const tab = ref<Tab>(tabFromRoute())
+watch(() => route.query.tab, () => { tab.value = tabFromRoute() })
+function selectTab(next: Tab) {
+  if (tab.value === next) return
+  router.replace({ query: next === 'favoritos' ? { tab: 'favoritos' } : {} })
+}
 
 const pros = ref<ProRow[]>([])
 const categories = ref<ServiceCategory[]>([])
@@ -183,6 +197,38 @@ const filtered = computed(() => {
 
 <template>
   <div class="px-4 py-4">
+    <!-- Pestañas -->
+    <div role="tablist" aria-label="Profesionales" class="grid grid-cols-2 gap-1 bg-white border border-azul-medio/15 rounded-full p-1 mb-4">
+      <button
+        id="tab-buscar"
+        role="tab"
+        type="button"
+        :aria-selected="tab === 'buscar'"
+        aria-controls="panel-profesionales"
+        class="rounded-full py-2 text-sm font-semibold transition-colors"
+        :class="tab === 'buscar' ? 'bg-azul-acero text-white' : 'text-dark'"
+        @click="selectTab('buscar')"
+      >
+        Buscar
+      </button>
+      <button
+        id="tab-favoritos"
+        role="tab"
+        type="button"
+        :aria-selected="tab === 'favoritos'"
+        aria-controls="panel-profesionales"
+        class="rounded-full py-2 text-sm font-semibold transition-colors"
+        :class="tab === 'favoritos' ? 'bg-azul-acero text-white' : 'text-dark'"
+        @click="selectTab('favoritos')"
+      >
+        ♥ Favoritos
+      </button>
+    </div>
+
+    <div id="panel-profesionales" role="tabpanel" :aria-labelledby="tab === 'favoritos' ? 'tab-favoritos' : 'tab-buscar'">
+    <FavoritesPanel v-if="tab === 'favoritos'" />
+
+    <template v-else>
     <!-- Buscador -->
     <div class="relative mb-3">
       <svg
@@ -318,7 +364,7 @@ const filtered = computed(() => {
 
     <!-- Lista de profesionales verificados -->
     <div v-else class="flex flex-col gap-3">
-      <button
+      <ProfessionalListCard
         v-for="p in filtered"
         :key="p.id"
         type="button"

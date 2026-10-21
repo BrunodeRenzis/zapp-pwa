@@ -5,7 +5,7 @@ import { useJobsStore } from '@/modules/jobs/store/jobs.store'
 import { useAuthStore } from '@/modules/auth/store/auth.store'
 import { supabase } from '@/lib/supabase'
 import type { Job } from '@/types/database'
-import { urgencyLabel, timeAgo, urgencyDotColor, urgencyTextColor } from '@/shared/utils/formatters'
+import { urgencyLabel, timeAgo, urgencyDotColor, urgencyTextColor, quotesCountLabel } from '@/shared/utils/formatters'
 import AppSpinner from '@/shared/components/AppSpinner.vue'
 import JobFilterModal from '@/modules/jobs/components/JobFilterModal.vue'
 import type { JobFilters } from '@/modules/jobs/components/JobFilterModal.vue'
@@ -15,6 +15,13 @@ const jobsStore = useJobsStore()
 const auth = useAuthStore()
 const categoryIds = ref<string[]>([])
 const directRequests = ref<Job[]>([])
+// Presupuestos pendientes por trabajo, de todos los profesionales (los cuenta el servidor)
+const quoteCounts = ref<Record<string, number>>({})
+
+// Solicitudes directas que todavía no respondí: las ya presupuestadas pasan a "Presupuestos"
+const pendingDirectRequests = computed(() =>
+  directRequests.value.filter(r => !(r.quotes ?? []).some(q => q.professional_id === auth.user?.id))
+)
 
 const showFilters = ref(false)
 const filters = ref<JobFilters>({ estado: 'todos', urgencias: [], rubros: [], maxDistance: null })
@@ -48,6 +55,7 @@ onMounted(async () => {
     jobsStore.fetchDirectRequests(auth.user.id)
   ])
   directRequests.value = direct
+  quoteCounts.value = await jobsStore.quoteCounts(jobsStore.jobs.map(j => j.id))
 })
 
 function haversineKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
@@ -65,7 +73,7 @@ function distanceOf(job: Job): number | null {
 }
 
 function pendingCount(job: Job): number {
-  return (job.quotes ?? []).filter(q => q.status === 'pending').length
+  return quoteCounts.value[job.id] ?? 0
 }
 
 const visibleJobs = computed(() =>
@@ -97,13 +105,13 @@ const topCategory = computed(() => {
 <template>
   <div class="px-4 py-4">
     <!-- Solicitudes directas -->
-    <div v-if="directRequests.length" class="mb-5">
+    <div v-if="pendingDirectRequests.length" class="mb-5">
       <h2 class="text-[11px] font-semibold uppercase tracking-wide text-terracota mb-2">
-        📩 Solicitudes directas para vos · {{ directRequests.length }}
+        📩 Solicitudes directas para vos · {{ pendingDirectRequests.length }}
       </h2>
       <div class="flex flex-col gap-3">
         <button
-          v-for="req in directRequests"
+          v-for="req in pendingDirectRequests"
           :key="req.id"
           type="button"
           class="text-left bg-white rounded-2xl border-2 border-terracota/30 p-4 shadow-[0_1px_3px_rgba(30,42,53,0.06)] active:scale-[0.99] transition-all"
@@ -168,7 +176,7 @@ const topCategory = computed(() => {
 
         <p class="font-bold text-dark text-[15px] leading-snug mb-1">{{ job.title }}</p>
         <p class="text-xs text-azul-medio mb-3">
-          {{ [job.city, job.province].filter(Boolean).join(', ') }} · Hace {{ timeAgo(job.created_at) }} · {{ pendingCount(job) }} presupuestos
+          {{ [job.city, job.province].filter(Boolean).join(', ') }} · Hace {{ timeAgo(job.created_at) }} · {{ quotesCountLabel(pendingCount(job)) }}
         </p>
 
         <button
