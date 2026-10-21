@@ -47,6 +47,7 @@ export interface Profile {
   dni: string | null
   created_at: string
   updated_at: string
+  is_verified: boolean
 }
 
 export interface ServiceCategory {
@@ -289,6 +290,29 @@ export interface PortfolioItem {
     rating: number
     comment: string | null
   } | null
+}
+
+export interface Certifications { 
+  id: string,
+  professional_id: string,
+  category_id: string,
+  accreditation_type: string,
+  accreditation_type_other: string | null,
+  issuing_institution: string,
+  issuing_institution_other: string | null,
+  professional_title: string,
+  registration_number: string | null,
+  professional_category_number: string | null,
+  issuing_date: string | null,
+  expiration_date: string | null,
+  verification_link: string | null,
+  description: string | null,
+  license_url: string,
+  is_active: boolean,
+  is_checked: boolean,
+  is_expired: boolean,
+  created_at: string,
+  updated_at: string,
 }
 
 // ─── Supabase Database type ───────────────────────────────────────────────────

@@ -6,8 +6,17 @@ import { useAuthStore } from '@/modules/auth/store/auth.store'
 import { useToast } from '@/shared/composables/useToast'
 import { usePremiumGate } from '@/shared/composables/usePremiumGate'
 import { timeAgo, formatCurrency } from '@/shared/utils/formatters'
-import type { Profile, PortfolioItem } from '@/types/database'
+import type { Profile, PortfolioItem, Certifications } from '@/types/database'
 import AppSpinner from '@/shared/components/AppSpinner.vue'
+import AppCard from '@/shared/components/AppCard.vue'
+import ArrowIcon from '@/assets/icons/ArrowIcon.vue'
+import AlertIcon from '@/assets/icons/AlertIcon.vue'
+import CertificationIcon from '@/assets/icons/CertificationIcon.vue'
+import VerifiedIcon from '@/assets/icons/VerifiedIcon.vue'
+import { Swiper, SwiperSlide } from 'swiper/vue'
+import { Pagination } from 'swiper/modules'
+import 'swiper/css'
+import 'swiper/css/pagination'
 import FavoriteButton from '@/modules/favorites/components/FavoriteButton.vue'
 
 interface ReviewRow {
@@ -30,15 +39,76 @@ const categories = ref<string[]>([])
 const reviews = ref<ReviewRow[]>([])
 const loading = ref(true)
 
-// Presupuesto activo (llegó desde "Ver perfil" de un presupuesto)
+const certifications = ref<Certifications[]>([])
+const allCategories = ref<{ id: string; name: string }[]>([])
+const selectedCategoryId = ref<string | null>(null)
+
 const fromJob = computed(() => route.query.fromJob as string | undefined)
 const quoteId = computed(() => route.query.q as string | undefined)
 const activeQuoteAmount = ref<number | null>(null)
 
 const isClientView = computed(() => router.currentRoute.value.path.startsWith('/client'))
 
+const certificationCategories = computed(() => {
+  const seen = new Map<string, { id: string; name: string }>()
+
+  for (const cert of certifications.value) {
+    if (!cert.category_id || seen.has(cert.category_id)) continue
+    seen.set(cert.category_id, {
+      id: cert.category_id,
+      name: allCategories.value.find(c => c.id === cert.category_id)?.name ?? 'Sin rubro'
+    })
+  }
+
+  return Array.from(seen.values())
+})
+
+const filteredCertifications = computed(() => {
+  if (!selectedCategoryId.value) return certifications.value
+  return certifications.value.filter(c => c.category_id === selectedCategoryId.value)
+})
+
+function selectCategory(catId: string) {
+  selectedCategoryId.value = catId
+}
+
+function isCertificationExpired(certification: Certifications): boolean {
+  if (certification.is_expired) return true
+  if (!certification.expiration_date) return false
+
+  const [year, month, day] = certification.expiration_date.slice(0, 10).split('-').map(Number)
+  if (!year || !month || !day) return false
+
+  const expiration = new Date(year, month - 1, day)
+  const today = new Date()
+  today.setHours(0, 0, 0, 0)
+
+  return today > expiration
+}
+
+function formatCertDate(value: string | null): string {
+  if (!value) return '—'
+  const [year, month, day] = value.slice(0, 10).split('-')
+  if (!year || !month || !day) return value
+  return `${day}-${month}-${year}`
+}
+
+function certificationType(certification: Certifications): string {
+  if (certification.accreditation_type === 'Otro') {
+    return certification.accreditation_type_other || 'Otro'
+  }
+  return certification.accreditation_type || '—'
+}
+
+function certificationInstitution(certification: Certifications): string {
+  if (certification.issuing_institution === 'Otro') {
+    return certification.issuing_institution_other || 'Otro'
+  }
+  return certification.issuing_institution || '—'
+}
+
 onMounted(async () => {
-  const [profileRes, portfolioRes, catsRes, reviewsRes] = await Promise.all([
+  const [profileRes, portfolioRes, catsRes, reviewsRes, certsRes, allCatsRes] = await Promise.all([
     supabase.from('profiles').select('*').eq('id', props.id).single(),
     supabase
       .from('portfolio_items')
@@ -55,7 +125,16 @@ onMounted(async () => {
       .select('rating, comment, created_at, reviewer:profiles!reviews_reviewer_id_fkey(full_name)')
       .eq('reviewed_id', props.id)
       .order('created_at', { ascending: false })
-      .limit(10)
+      .limit(10),
+    // Solo certificaciones aprobadas: revisadas por el backoffice y activas
+    supabase
+      .from('certifications')
+      .select('*')
+      .eq('professional_id', props.id)
+      .eq('is_checked', true)
+      .eq('is_active', true)
+      .order('created_at', { ascending: false }),
+    supabase.from('service_categories').select('id, name')
   ])
 
   profile.value = profileRes.data as Profile
@@ -67,6 +146,10 @@ onMounted(async () => {
     created_at: r.created_at,
     reviewer: Array.isArray(r.reviewer) ? r.reviewer[0] : r.reviewer
   }))
+
+  allCategories.value = (allCatsRes.data ?? []) as { id: string; name: string }[]
+  certifications.value = (certsRes.data ?? []) as Certifications[]
+  selectedCategoryId.value = certificationCategories.value[0]?.id ?? null
 
   // Si vengo desde un presupuesto, traigo el monto para el banner
   if (quoteId.value) {
@@ -121,7 +204,6 @@ function contactDirect() {
 
     <template v-else-if="profile">
       <div class="px-4 pt-4 pb-28">
-        <!-- Header -->
         <div class="flex items-center gap-4 mb-4">
           <div class="w-16 h-16 rounded-full bg-azul-medio/10 flex items-center justify-center shrink-0 overflow-hidden">
             <img v-if="profile.avatar_url" :src="profile.avatar_url" class="w-full h-full object-cover" alt="" />
@@ -130,6 +212,10 @@ function contactDirect() {
           <div class="min-w-0 flex-1">
             <div class="flex items-center gap-2">
               <h1 class="text-xl font-bold text-dark leading-tight">{{ profile.full_name }}</h1>
+              <VerifiedIcon
+                v-if="profile.is_verified === true"
+                class="w-4 h-4 shrink-0 text-azul-acero"
+              />
               <span v-if="profile.is_premium" class="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-amarillo/20 text-amarillo-dark">★ PRO</span>
             </div>
             <p class="text-sm text-azul-medio">
@@ -145,7 +231,6 @@ function contactDirect() {
           <FavoriteButton v-if="auth.isClient" :professional-id="profile.id" />
         </div>
 
-        <!-- Rubros -->
         <div v-if="categories.length" class="flex flex-wrap gap-2 mb-4">
           <span
             v-for="cat in categories"
@@ -157,12 +242,113 @@ function contactDirect() {
           </span>
         </div>
 
-        <!-- Descripción -->
         <p v-if="profile.description" class="text-sm text-azul-medio leading-relaxed mb-6">
           {{ profile.description }}
         </p>
 
-        <!-- Galería -->
+        <h2 class="text-[11px] font-semibold uppercase tracking-wide text-azul-medio mb-2">Acreditaciones</h2>
+        <div v-if="!certifications.length" class="text-sm text-azul-medio/70 bg-crema/60 rounded-xl py-6 text-center mb-6">
+          {{ profile.full_name }} todavía no tiene acreditaciones verificadas.
+        </div>
+        <div v-else class="mb-6">
+          <!-- Filtro por rubro -->
+          <div v-if="certificationCategories.length" class="flex flex-wrap gap-2 mb-1">
+            <button
+              v-for="cat in certificationCategories"
+              :key="cat.id"
+              type="button"
+              class="mb-2 px-3 py-1.5 rounded-full text-xs font-medium border transition-all"
+              :class="selectedCategoryId === cat.id
+                ? 'bg-terracota text-white border-terracota'
+                : 'bg-white text-azul-medio border-azul-medio/25 hover:border-terracota/50'"
+              @click="selectCategory(cat.id)"
+            >
+              {{ cat.name }}
+            </button>
+          </div>
+
+          <Swiper
+            :key="selectedCategoryId ?? 'all'"
+            :modules="[Pagination]"
+            :pagination="filteredCertifications.length > 1 ? { clickable: true } : false"
+            :space-between="16"
+            :slides-per-view="1"
+            class="certifications-swiper"
+            :class="filteredCertifications.length > 1 ? 'pb-8' : ''"
+          >
+            <SwiperSlide v-for="certification in filteredCertifications" :key="certification.id">
+              <AppCard :padding="false">
+                <div class="relative">
+                  <div class="p-4">
+                    <div class="flex items-center justify-between mb-3">
+                      <span class="inline-block text-[11px] font-semibold px-2.5 py-1 rounded-full bg-green-100 text-green-700">
+                        Acreditación aprobada
+                      </span>
+                    </div>
+
+                    <div class="flex text-center gap-3 flex-col mb-2">
+                      <div class="flex flex-row justify-start gap-2">
+                        <p><strong>Tipo de acreditación</strong>:</p>
+                        <p>{{ certificationType(certification) }}</p>
+                      </div>
+                      <div class="flex flex-row justify-start gap-2">
+                        <p><strong>Organismo emisor</strong>:</p>
+                        <p>{{ certificationInstitution(certification) }}</p>
+                      </div>
+                      <div class="flex flex-row justify-start gap-2">
+                        <p><strong>Titulo otorgado</strong>:</p>
+                        <p>{{ certification.professional_title }}</p>
+                      </div>
+                      <div class="flex flex-row justify-start gap-2" v-if="certification.registration_number">
+                        <p><strong>Numero de matricula</strong>:</p>
+                        <p>{{ certification.registration_number }}</p>
+                      </div>
+                      <div class="flex flex-row justify-start gap-2" v-if="certification.professional_category_number">
+                        <p><strong>Categoría del profesional</strong>:</p>
+                        <p>{{ certification.professional_category_number }}</p>
+                      </div>
+                      <div class="flex flex-col justify-start align-start gap-2" v-if="certification.issuing_date || certification.expiration_date">
+                        <p class="text-left"><strong>Vigencia de la acreditación</strong>:</p>
+                        <p class="text-left">{{ `Desde ${formatCertDate(certification.issuing_date)}, hasta ${formatCertDate(certification.expiration_date)}` }}</p>
+                      </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 text-center gap-2">
+                      <a
+                        v-if="certification.verification_link"
+                        :href="certification.verification_link"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="bg-terracota hover:bg-terracota/90 rounded-sm text-white p-[5px] flex flex-row justify-between items-center"
+                      >
+                        Ir al registro institucional <ArrowIcon class="w-[10px]" />
+                      </a>
+                      <a
+                        v-if="certification.license_url"
+                        :href="certification.license_url"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="bg-azul-acero hover:bg-azul-acero/90 rounded-sm text-white p-[5px] flex flex-row justify-between items-end"
+                      >
+                        Ver matricula <CertificationIcon class="w-[20px]" />
+                      </a>
+                    </div>
+                  </div>
+
+                  <!-- Overlay si la acreditación venció -->
+                  <div
+                    v-if="isCertificationExpired(certification)"
+                    class="absolute inset-0 flex flex-col items-center justify-center gap-1 bg-white/60 backdrop-blur-sm rounded-xl"
+                  >
+                    <AlertIcon />
+                    <p class="text-red-600"><strong>La acreditación expiró.</strong></p>
+                  </div>
+                </div>
+              </AppCard>
+            </SwiperSlide>
+          </Swiper>
+        </div>
+
         <h2 class="text-[11px] font-semibold uppercase tracking-wide text-azul-medio mb-2">Galería de trabajos</h2>
         <div v-if="!portfolioItems.length" class="text-sm text-azul-medio/70 bg-crema/60 rounded-xl py-6 text-center mb-6">
           {{ profile.full_name }} todavía no tiene trabajos en su galería.
@@ -183,7 +369,6 @@ function contactDirect() {
           </button>
         </div>
 
-        <!-- Reseñas -->
         <h2 class="text-[11px] font-semibold uppercase tracking-wide text-azul-medio mb-2">Reseñas</h2>
         <div v-if="!reviews.length" class="text-sm text-azul-medio/70 bg-crema/60 rounded-xl py-6 text-center">
           Todavía no tiene reseñas.
@@ -204,7 +389,6 @@ function contactDirect() {
         </div>
       </div>
 
-      <!-- Banner: presupuesto activo (vine desde un presupuesto) -->
       <div v-if="isClientView && quoteId" class="fixed bottom-[60px] left-1/2 -translate-x-1/2 w-full max-w-md px-4 py-3 bg-terracota text-white flex items-center gap-3">
         <div class="flex-1 min-w-0">
           <p class="text-xs/none opacity-90">Presupuesto de {{ profile.full_name }}</p>
@@ -220,7 +404,6 @@ function contactDirect() {
         </button>
       </div>
 
-      <!-- Botón contactar (cliente, sin presupuesto activo) -->
       <div v-else-if="isClientView" class="fixed bottom-[60px] left-1/2 -translate-x-1/2 w-full max-w-md px-4 py-3 bg-crema/95 backdrop-blur border-t border-azul-medio/10">
         <button
           class="w-full bg-azul-acero hover:bg-azul-acero-dark text-white font-semibold py-3.5 rounded-xl transition-colors active:scale-[0.99] flex items-center justify-center gap-2"
