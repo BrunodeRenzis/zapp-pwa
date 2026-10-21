@@ -1,0 +1,136 @@
+// =============================================================================
+// Edge Function: create-preference
+// -----------------------------------------------------------------------------
+// Equivalente al CheckoutController::iniciar() del final de referencia (Laravel).
+// Crea una "preferencia" de MercadoPago (Checkout Pro) del lado del servidor,
+// porque el ACCESS TOKEN es SECRETO y no puede vivir en el frontend.
+//
+// Flujo:
+//   1. Verifica que quien llama esté autenticado (JWT de Supabase).
+//   2. Lee el plan desde la tabla `plans` con service role (precio autoritativo:
+//      así el usuario no puede falsear el monto desde el navegador).
+//   3. Crea la preferencia en la API de MercadoPago.
+//   4. Devuelve { init_point, preference_id } para redirigir al usuario.
+//
+// Estado: BORRADOR. Falta cargar los secrets y desplegar (ver supabase/functions/README.md).
+// =============================================================================
+
+// @ts-nocheck  -- se ejecuta en Deno (Supabase), no en el TS del proyecto Vue.
+// Versión fija: un redeploy no debe cambiar el comportamiento de la librería
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.117.3'
+
+// --- CORS: la function vive en *.supabase.co, distinto dominio que la app ---
+const corsHeaders = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers':
+    'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+}
+
+Deno.serve(async (req) => {
+  // Preflight CORS
+  if (req.method === 'OPTIONS') {
+    return new Response('ok', { headers: corsHeaders })
+  }
+
+  try {
+    // --- 1. Autenticación: identificar al usuario por su JWT ------------------
+    const authHeader = req.headers.get('Authorization') ?? ''
+    const supabaseUrl = Deno.env.get('SUPABASE_URL')!
+    const anonKey = Deno.env.get('SUPABASE_ANON_KEY')!
+    const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
+
+    const supabaseAuth = createClient(supabaseUrl, anonKey, {
+      global: { headers: { Authorization: authHeader } },
+    })
+    // El token va explícito: getUser() sin argumentos depende de la versión de supabase-js
+    const token = authHeader.replace(/^Bearer\s+/i, '')
+    const { data: { user }, error: userErr } = await supabaseAuth.auth.getUser(token)
+    if (userErr || !user) {
+      console.error('[create-preference] sesión inválida:', userErr?.message)
+      return json({ error: 'No autenticado' }, 401)
+    }
+
+    // --- 2. Leer el plan con service role (precio confiable) ------------------
+    const { plan_id } = await req.json().catch(() => ({}))
+    if (!plan_id) {
+      return json({ error: 'Falta plan_id' }, 400)
+    }
+
+    const supabaseAdmin = createClient(supabaseUrl, serviceKey)
+    const { data: plan, error: planErr } = await supabaseAdmin
+      .from('plans')
+      .select('id, name, price, is_active')
+      .eq('id', plan_id)
+      .maybeSingle()
+
+    if (planErr || !plan) {
+      return json({ error: 'Plan no encontrado' }, 404)
+    }
+    if (!plan.is_active || plan.price <= 0) {
+      return json({ error: 'Plan no disponible para pago' }, 400)
+    }
+
+    // --- 3. Crear la preferencia en MercadoPago ------------------------------
+    const accessToken = Deno.env.get('MERCADOPAGO_ACCESS_TOKEN')!
+    const frontendUrl = Deno.env.get('FRONTEND_URL') ?? 'http://localhost:5173'
+    // MercadoPago solo acepta auto_return con back_urls HTTPS. En localhost se omite.
+    const isHttps = frontendUrl.startsWith('https://')
+
+    // external_reference: "userId:planId" para que un futuro webhook sepa a
+    // quién activar el premium (deja el camino preparado sin implementarlo aún).
+    const externalReference = `${user.id}:${plan.id}`
+
+    const preferenceBody = {
+      items: [
+        {
+          title: `Suscripción ${plan.name}`,
+          quantity: 1,
+          unit_price: Number(plan.price), // OJO: verificar unidad de `price` (ARS enteros vs centavos)
+          currency_id: 'ARS',
+        },
+      ],
+      // No fijamos `payer`: MP usa los datos del usuario logueado en el checkout.
+      // (Fijar payer.email con un mail distinto al del comprador traba el botón "Pagar".)
+      back_urls: {
+        success: `${frontendUrl}/plans/checkout/success`,
+        pending: `${frontendUrl}/plans/checkout/pending`,
+        failure: `${frontendUrl}/plans/checkout/failure`,
+      },
+      ...(isHttps ? { auto_return: 'approved' } : {}),
+      external_reference: externalReference,
+      metadata: { user_id: user.id, plan_id: plan.id },
+      // Preparado para el webhook (fase 2): MP notificará acá los pagos.
+      notification_url: `${supabaseUrl}/functions/v1/mp-webhook`,
+    }
+
+    const mpRes = await fetch('https://api.mercadopago.com/checkout/preferences', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${accessToken}`,
+      },
+      body: JSON.stringify(preferenceBody),
+    })
+
+    const preference = await mpRes.json()
+    if (!mpRes.ok) {
+      return json({ error: 'MercadoPago rechazó la preferencia', detail: preference }, 502)
+    }
+
+    // --- 4. Devolver el punto de inicio del checkout -------------------------
+    return json({
+      init_point: preference.init_point,
+      preference_id: preference.id,
+    })
+  } catch (e) {
+    return json({ error: 'Error interno', detail: String(e) }, 500)
+  }
+})
+
+function json(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+  })
+}

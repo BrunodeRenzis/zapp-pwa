@@ -15,7 +15,9 @@ const jobs = useJobsStore()
 const auth = useAuthStore()
 const toast = useToast()
 
-type SubTab = 'en_proceso' | 'finalizado'
+// "En curso" agrupa todo lo que pasa después de elegir profesional.
+// Lo que todavía espera presupuestos vive en "Solicitudes" (ClientJobsView).
+type SubTab = 'en_proceso' | 'finalizado' | 'cancelado'
 const subTab = ref<SubTab>('en_proceso')
 const expandedId = ref<string | null>(null)
 
@@ -36,7 +38,17 @@ onMounted(() => {
 
 const enProceso = computed(() => jobs.jobs.filter(j => ['accepted', 'in_progress'].includes(j.status)))
 const finalizados = computed(() => jobs.jobs.filter(j => j.status === 'completed'))
-const visibleJobs = computed(() => subTab.value === 'en_proceso' ? enProceso.value : finalizados.value)
+const cancelados = computed(() => jobs.jobs.filter(j => j.status === 'cancelled'))
+const visibleJobs = computed(() => {
+  if (subTab.value === 'finalizado') return finalizados.value
+  if (subTab.value === 'cancelado') return cancelados.value
+  return enProceso.value
+})
+const EMPTY_MESSAGES: Record<SubTab, string> = {
+  en_proceso: 'No tenés trabajos en proceso.',
+  finalizado: 'No tenés trabajos finalizados.',
+  cancelado: 'No tenés trabajos cancelados.'
+}
 
 function toggle(id: string) {
   expandedId.value = expandedId.value === id ? null : id
@@ -101,12 +113,20 @@ function onReportSent() {
       >
         Finalizado<span v-if="finalizados.length"> · {{ finalizados.length }}</span>
       </button>
+      <button
+        v-if="cancelados.length"
+        class="px-3.5 py-1.5 rounded-full text-sm font-semibold transition-all"
+        :class="subTab === 'cancelado' ? 'bg-azul-acero text-white' : 'bg-white border border-azul-medio/20 text-dark'"
+        @click="subTab = 'cancelado'"
+      >
+        Cancelado<span> · {{ cancelados.length }}</span>
+      </button>
     </div>
 
     <AppSpinner v-if="jobs.loading" class="py-12" />
 
     <div v-else-if="!visibleJobs.length" class="text-center py-16 text-azul-medio text-sm">
-      {{ subTab === 'en_proceso' ? 'No tenés trabajos en proceso.' : 'No tenés trabajos finalizados.' }}
+      {{ EMPTY_MESSAGES[subTab] }}
     </div>
 
     <!-- Cards -->
@@ -147,11 +167,19 @@ function onReportSent() {
               Ver estado
             </button>
             <button
-              v-if="job.status === 'in_progress' || job.status === 'accepted'"
+              v-if="job.status === 'in_progress'"
               class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-dark/40 text-dark text-sm font-semibold active:scale-95 transition-transform"
               @click="router.push('/client/chat')"
             >
               💬 Ir al chat
+            </button>
+            <!-- Aceptado pero sin pagar: el chat se habilita recién con el pago -->
+            <button
+              v-if="job.status === 'accepted' && job.accepted_quote_id"
+              class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-azul-acero hover:bg-azul-acero-dark text-white text-sm font-semibold active:scale-95 transition-all"
+              @click="router.push(`/client/jobs/${job.id}/pay/${job.accepted_quote_id}`)"
+            >
+              💳 Pagar
             </button>
             <button
               v-if="job.status === 'completed'"

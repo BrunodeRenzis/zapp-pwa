@@ -1,11 +1,14 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { supabase } from '@/lib/supabase'
 import { useJobsStore } from '@/modules/jobs/store/jobs.store'
 import { useAuthStore } from '@/modules/auth/store/auth.store'
 import { useToast } from '@/shared/composables/useToast'
 import { formatCurrency } from '@/shared/utils/formatters'
+import { usePlatformFee } from '@/shared/composables/usePlatformFee'
+import { startJobCheckout } from '@/modules/jobs/services/jobPayments'
+import { getActiveBenefit, clientDiscountFor } from '@/modules/referrals/services/referrals'
+import type { UserBenefit } from '@/types/database'
 import AppSpinner from '@/shared/components/AppSpinner.vue'
 
 const props = defineProps<{ id: string; quoteId: string }>()
@@ -13,52 +16,46 @@ const router = useRouter()
 const jobsStore = useJobsStore()
 const auth = useAuthStore()
 const toast = useToast()
+const { rates, loadFee } = usePlatformFee()
 
 const loading = ref(true)
 const paying = ref(false)
-const method = ref<'saldo' | 'tarjeta'>('saldo')
-
-const methods = [
-  { value: 'saldo' as const, label: 'Dinero en MercadoPago', hint: 'Saldo disponible', icon: 'M2 7h20v10H2z M2 11h20' },
-  { value: 'tarjeta' as const, label: 'Tarjeta de Crédito/Débito', hint: 'Visa · Master · Amex', icon: 'M2 5h20v14H2z M2 10h20' }
-]
+// Descuento por invitación disponible (se aplica solo en el servidor al crear la preferencia)
+const benefit = ref<UserBenefit | null>(null)
 
 onMounted(async () => {
-  await jobsStore.fetchJob(props.id)
+  const loadBenefit = auth.user?.id
+    ? getActiveBenefit(auth.user.id, 'client_discount').catch(() => null)
+    : Promise.resolve(null)
+  const [, active] = await Promise.all([jobsStore.fetchJob(props.id), loadBenefit, loadFee()])
+  benefit.value = active
   loading.value = false
 })
 
 const job = computed(() => jobsStore.currentJob)
 const quote = computed(() => job.value?.quotes?.find(q => q.id === props.quoteId))
 const pro = computed(() => (quote.value as any)?.professional)
+// Comisión de este trabajo (menor si el profesional es Premium): el descuento
+// sale de ahí, así que nunca la supera
+const jobCommission = computed(() => {
+  if (!quote.value) return 0
+  const pct = pro.value?.is_premium ? rates.value.premium : rates.value.base
+  return Math.round(quote.value.amount * pct) / 100
+})
+const discount = computed(() =>
+  benefit.value && quote.value ? clientDiscountFor(quote.value.amount, benefit.value, jobCommission.value) : 0
+)
 
-// Pago SIMULADO: acepta el presupuesto, arranca el trabajo y abre el chat
+// Crea la preferencia en el servidor y redirige a MercadoPago. El trabajo
+// arranca cuando mp-webhook confirma el pago (ya no se inicia desde acá).
 async function pay() {
-  if (!job.value || !quote.value || !auth.user?.id) return
+  if (!job.value || !quote.value || paying.value) return
   paying.value = true
   try {
-    const proId = quote.value.professional_id
-    const { error } = await supabase
-      .from('jobs')
-      .update({ status: 'in_progress', selected_professional_id: proId, accepted_quote_id: quote.value.id })
-      .eq('id', job.value.id)
-    if (error) throw new Error(error.message)
-
-    await supabase.from('job_quotes').update({ status: 'rejected' }).eq('job_id', job.value.id).neq('id', quote.value.id)
-    await supabase.from('job_quotes').update({ status: 'accepted' }).eq('id', quote.value.id)
-
-    const { error: convError } = await supabase.from('conversations').insert({
-      job_id: job.value.id,
-      client_id: auth.user.id,
-      professional_id: proId
-    })
-    if (convError) console.error('Conv error:', convError)
-
-    router.replace(`/client/jobs/${props.id}/paid/${props.quoteId}?m=${method.value}`)
+    window.location.href = await startJobCheckout(job.value.id, quote.value.id)
   } catch (err: unknown) {
-    toast.error(err instanceof Error ? err.message : 'Error al procesar el pago')
-  } finally {
-    paying.value = false
+    toast.error(err instanceof Error ? err.message : 'Error al iniciar el pago')
+    paying.value = false // en éxito no reseteamos porque ya navegamos afuera
   }
 }
 </script>
@@ -85,35 +82,37 @@ async function pay() {
           <span class="text-azul-medio">Profesional</span>
           <span class="font-medium text-dark text-right">{{ pro?.full_name }}</span>
         </div>
+        <!-- Beneficio por invitación: el monto final lo calcula el servidor con la misma fórmula -->
+        <template v-if="discount > 0">
+          <div class="flex justify-between text-sm py-1 mt-2">
+            <span class="text-azul-medio">Presupuesto</span>
+            <span class="font-medium text-dark">{{ formatCurrency(quote.amount) }}</span>
+          </div>
+          <div class="flex justify-between text-sm py-1">
+            <span class="text-green-700">🎁 Descuento por invitación</span>
+            <span class="font-medium text-green-700">−{{ formatCurrency(discount) }}</span>
+          </div>
+        </template>
         <div class="flex justify-between items-center border-t border-azul-medio/10 mt-2 pt-3">
           <span class="font-bold text-dark">Total</span>
-          <span class="text-xl font-bold text-azul-acero">{{ formatCurrency(quote.amount) }}</span>
+          <span class="text-xl font-bold text-azul-acero">{{ formatCurrency(quote.amount - discount) }}</span>
         </div>
       </div>
 
-      <!-- Método de pago -->
+      <!-- Método de pago: lo elige el cliente dentro de MercadoPago -->
       <h2 class="text-base font-bold text-dark mb-3">Método de pago</h2>
-      <div class="flex flex-col gap-2.5">
-        <button
-          v-for="m in methods"
-          :key="m.value"
-          type="button"
-          class="flex items-center gap-3 px-4 py-3 rounded-2xl border bg-white text-left transition-colors"
-          :class="method === m.value ? 'border-azul-acero' : 'border-azul-medio/20'"
-          @click="method = m.value"
-        >
-          <span class="w-10 h-10 rounded-lg bg-azul-acero/10 flex items-center justify-center text-azul-acero shrink-0">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path :d="m.icon" /></svg>
-          </span>
-          <div class="flex-1 min-w-0">
-            <p class="font-semibold text-dark text-sm">{{ m.label }}</p>
-            <p class="text-xs text-azul-medio">{{ m.hint }}</p>
-          </div>
-          <span class="w-4 h-4 rounded-full border-2 shrink-0 flex items-center justify-center" :class="method === m.value ? 'border-azul-acero' : 'border-azul-medio/30'">
-            <span v-if="method === m.value" class="w-2 h-2 rounded-full bg-azul-acero" />
-          </span>
-        </button>
+      <div class="flex items-center gap-3 px-4 py-3 rounded-2xl border border-azul-acero bg-white">
+        <span class="w-10 h-10 rounded-lg bg-azul-acero/10 flex items-center justify-center text-azul-acero shrink-0">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 5h20v14H2z M2 10h20" /></svg>
+        </span>
+        <div class="flex-1 min-w-0">
+          <p class="font-semibold text-dark text-sm">MercadoPago</p>
+          <p class="text-xs text-azul-medio">Dinero en cuenta, tarjeta de crédito o débito</p>
+        </div>
       </div>
+      <p class="text-xs text-azul-medio mt-3 leading-relaxed">
+        El monto queda retenido en garantía y se libera al profesional cuando confirmás que el trabajo está terminado.
+      </p>
     </div>
 
     <!-- CTA -->
@@ -127,7 +126,7 @@ async function pay() {
           <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
           <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
         </svg>
-        Continuar con MercadoPago
+        {{ paying ? 'Redirigiendo a MercadoPago…' : 'Continuar con MercadoPago' }}
       </button>
     </div>
   </div>

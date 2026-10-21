@@ -32,6 +32,10 @@ export default defineConfig({
       }
     })
   ],
+  server: {
+    // Permite exponer el dev server por túneles (ngrok) para probar MercadoPago.
+    allowedHosts: ['.ngrok-free.dev', '.ngrok-free.app']
+  },
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url))

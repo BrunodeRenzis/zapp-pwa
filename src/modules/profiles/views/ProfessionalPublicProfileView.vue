@@ -8,6 +8,7 @@ import { usePremiumGate } from '@/shared/composables/usePremiumGate'
 import { timeAgo, formatCurrency } from '@/shared/utils/formatters'
 import type { Profile, PortfolioItem } from '@/types/database'
 import AppSpinner from '@/shared/components/AppSpinner.vue'
+import FavoriteButton from '@/modules/favorites/components/FavoriteButton.vue'
 
 interface ReviewRow {
   rating: number
@@ -126,7 +127,7 @@ function contactDirect() {
             <img v-if="profile.avatar_url" :src="profile.avatar_url" class="w-full h-full object-cover" alt="" />
             <span v-else class="text-2xl font-bold text-azul-medio">{{ profile.full_name?.charAt(0)?.toUpperCase() ?? '?' }}</span>
           </div>
-          <div class="min-w-0">
+          <div class="min-w-0 flex-1">
             <div class="flex items-center gap-2">
               <h1 class="text-xl font-bold text-dark leading-tight">{{ profile.full_name }}</h1>
               <span v-if="profile.is_premium" class="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-amarillo/20 text-amarillo-dark">★ PRO</span>
@@ -140,6 +141,8 @@ function contactDirect() {
               <span class="text-azul-medio text-xs">· {{ profile.rating_count ?? 0 }} reseñas</span>
             </div>
           </div>
+          <!-- Favoritos: solo para clientes -->
+          <FavoriteButton v-if="auth.isClient" :professional-id="profile.id" />
         </div>
 
         <!-- Rubros -->

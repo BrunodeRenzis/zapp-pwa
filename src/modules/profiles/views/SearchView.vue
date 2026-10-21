@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import { onClickOutside } from '@vueuse/core'
-import { useRouter } from 'vue-router'
+import { useRouter, useRoute } from 'vue-router'
 import { supabase } from '@/lib/supabase'
 import { useAuthStore } from '@/modules/auth/store/auth.store'
 import type { Profile, ServiceCategory } from '@/types/database'
 import AppSpinner from '@/shared/components/AppSpinner.vue'
+import ProfessionalListCard from '@/modules/profiles/components/ProfessionalListCard.vue'
+import FavoritesPanel from '@/modules/favorites/components/FavoritesPanel.vue'
 
 interface ProRow extends Profile {
   services?: { category?: { id: string; name: string } }[]
@@ -13,7 +15,19 @@ interface ProRow extends Profile {
 }
 
 const router = useRouter()
+const route = useRoute()
 const auth = useAuthStore()
+
+// Pestañas Buscar / Favoritos, sincronizadas con ?tab=favoritos para poder
+// abrir Favoritos directo (desde el perfil) y que "atrás" vuelva a la pestaña.
+type Tab = 'buscar' | 'favoritos'
+const tabFromRoute = (): Tab => route.query.tab === 'favoritos' ? 'favoritos' : 'buscar'
+const tab = ref<Tab>(tabFromRoute())
+watch(() => route.query.tab, () => { tab.value = tabFromRoute() })
+function selectTab(next: Tab) {
+  if (tab.value === next) return
+  router.replace({ query: next === 'favoritos' ? { tab: 'favoritos' } : {} })
+}
 
 const pros = ref<ProRow[]>([])
 const categories = ref<ServiceCategory[]>([])
@@ -114,6 +128,38 @@ const filtered = computed(() => {
 
 <template>
   <div class="px-4 py-4">
+    <!-- Pestañas -->
+    <div role="tablist" aria-label="Profesionales" class="grid grid-cols-2 gap-1 bg-white border border-azul-medio/15 rounded-full p-1 mb-4">
+      <button
+        id="tab-buscar"
+        role="tab"
+        type="button"
+        :aria-selected="tab === 'buscar'"
+        aria-controls="panel-profesionales"
+        class="rounded-full py-2 text-sm font-semibold transition-colors"
+        :class="tab === 'buscar' ? 'bg-azul-acero text-white' : 'text-dark'"
+        @click="selectTab('buscar')"
+      >
+        Buscar
+      </button>
+      <button
+        id="tab-favoritos"
+        role="tab"
+        type="button"
+        :aria-selected="tab === 'favoritos'"
+        aria-controls="panel-profesionales"
+        class="rounded-full py-2 text-sm font-semibold transition-colors"
+        :class="tab === 'favoritos' ? 'bg-azul-acero text-white' : 'text-dark'"
+        @click="selectTab('favoritos')"
+      >
+        ♥ Favoritos
+      </button>
+    </div>
+
+    <div id="panel-profesionales" role="tabpanel" :aria-labelledby="tab === 'favoritos' ? 'tab-favoritos' : 'tab-buscar'">
+    <FavoritesPanel v-if="tab === 'favoritos'" />
+
+    <template v-else>
     <!-- Buscador -->
     <div class="relative mb-3">
       <svg class="absolute left-3 top-1/2 -translate-y-1/2 text-azul-medio/50" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -199,39 +245,15 @@ const filtered = computed(() => {
 
     <!-- Lista -->
     <div v-else class="flex flex-col gap-3">
-      <button
+      <ProfessionalListCard
         v-for="p in filtered"
         :key="p.id"
-        type="button"
-        class="flex items-center gap-3 bg-white rounded-2xl border border-azul-medio/10 p-3.5 text-left shadow-[0_1px_3px_rgba(30,42,53,0.06)] active:scale-[0.99] transition-all w-full"
-        @click="router.push(`/client/professionals/${p.id}`)"
-      >
-        <div class="w-12 h-12 rounded-full bg-azul-medio/10 flex items-center justify-center shrink-0 overflow-hidden">
-          <img v-if="p.avatar_url" :src="p.avatar_url" class="w-full h-full object-cover" alt="" />
-          <span v-else class="text-azul-medio font-bold">{{ p.full_name?.charAt(0)?.toUpperCase() }}</span>
-        </div>
-
-        <div class="flex-1 min-w-0">
-          <div class="flex items-center gap-1.5">
-            <p class="font-bold text-dark text-sm leading-tight truncate">{{ p.full_name }}</p>
-            <span v-if="p.is_premium" class="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-amarillo/20 text-amarillo-dark shrink-0">★ PRO</span>
-          </div>
-          <p class="text-xs text-azul-medio truncate">
-            {{ p.professional_title || rubrosOf(p).join(' · ') || 'Profesional' }}
-          </p>
-          <div class="flex items-center gap-1.5 text-xs mt-0.5">
-            <span class="text-amarillo">★</span>
-            <span class="font-medium text-dark">{{ Number(p.rating_avg ?? 0).toFixed(1) }}</span>
-            <span class="text-azul-medio/60">({{ p.rating_count ?? 0 }})</span>
-            <template v-if="p._distance != null">
-              <span class="text-azul-medio/40">·</span>
-              <span class="text-azul-medio">a {{ p._distance < 1 ? '<1' : p._distance.toFixed(1) }} km</span>
-            </template>
-          </div>
-        </div>
-
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-azul-medio/40 shrink-0"><path d="M9 18l6-6-6-6" /></svg>
-      </button>
+        :professional="p"
+        :subtitle="p.professional_title || rubrosOf(p).join(' · ') || 'Profesional'"
+        :distance-km="p._distance"
+      />
+    </div>
+    </template>
     </div>
   </div>
 </template>
