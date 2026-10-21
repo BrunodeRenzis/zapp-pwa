@@ -5,6 +5,7 @@ import type { ServiceCategory } from '@/types/database'
 import { supabase } from '@/lib/supabase'
 import AppInput from '@/shared/components/AppInput.vue'
 import AppSpinner from '@/shared/components/AppSpinner.vue'
+import CategoryPicker from '@/shared/components/CategoryPicker.vue'
 
 const props = defineProps<{ modelValue: RegisterProfessionalForm }>()
 const emit = defineEmits<{ 'update:modelValue': [v: RegisterProfessionalForm] }>()
@@ -42,8 +43,7 @@ function removeLicense() {
   emit('update:modelValue', { ...props.modelValue, license_file: null })
 }
 
-function selectCategory(e: Event) {
-  const id = (e.target as HTMLSelectElement).value
+function selectCategory(id: string) {
   update('category_ids', id ? [id] : [])
 }
 </script>
@@ -85,7 +85,7 @@ function selectCategory(e: Event) {
         <img :src="licensePreview" class="w-full max-h-52 object-cover rounded-xl border border-azul-medio/15" alt="Certificado" />
         <button
           type="button"
-          class="absolute top-2 right-2 w-7 h-7 rounded-full bg-dark/70 text-white flex items-center justify-center"
+          class="absolute top-2 right-2 w-7 h-7 rounded-button bg-dark/70 text-white flex items-center justify-center"
           @click="removeLicense"
         >
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12" /></svg>
@@ -97,16 +97,14 @@ function selectCategory(e: Event) {
       <label class="text-sm font-medium text-azul-medio block mb-2">
         Rubro principal <span class="text-terracota">*</span>
       </label>
+      <p class="text-xs text-azul-medio/70 -mt-1 mb-2">Elegí tu rubro principal. Después vas a poder agregar otros desde tu perfil.</p>
       <AppSpinner v-if="loadingCats" size="sm" />
-      <select
+      <CategoryPicker
         v-else
-        :value="modelValue.category_ids[0] ?? ''"
-        class="w-full rounded-md border border-azul-medio/25 bg-white px-3 py-2.5 text-sm text-dark focus:outline-none focus:ring-2 focus:ring-azul-acero"
-        @change="selectCategory"
-      >
-        <option value="" disabled>Seleccione su rubro principal, luego podrá agregar otros.</option>
-        <option v-for="cat in categories" :key="cat.id" :value="cat.id">{{ cat.name }}</option>
-      </select>
+        :model-value="modelValue.category_ids[0] ?? ''"
+        :categories="categories"
+        @update:model-value="selectCategory"
+      />
     </div>
 
     <div>

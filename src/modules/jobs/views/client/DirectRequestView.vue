@@ -7,6 +7,8 @@ import { useAuthStore } from '@/modules/auth/store/auth.store'
 import { useToast } from '@/shared/composables/useToast'
 import type { Profile } from '@/types/database'
 import AppSpinner from '@/shared/components/AppSpinner.vue'
+import CategoryPicker from '@/shared/components/CategoryPicker.vue'
+import AppSubHeader from '@/shared/components/AppSubHeader.vue'
 
 const props = defineProps<{ id: string }>()
 const router = useRouter()
@@ -121,13 +123,9 @@ async function submit() {
 </script>
 
 <template>
-  <div class="h-dvh flex flex-col bg-crema w-full max-w-md mx-auto overflow-hidden">
-    <header class="sticky top-0 z-20 bg-azul-acero text-white px-4 py-4 flex items-center gap-3 shrink-0">
-      <button class="active:scale-90 transition-transform" aria-label="Cerrar" @click="router.back()">
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12" /></svg>
-      </button>
-      <h1 class="text-lg font-bold">Pedir presupuesto</h1>
-    </header>
+  <div class="h-full flex flex-col">
+    <AppSubHeader title="Pedir presupuesto" :fallback="`/client/professionals/${id}`" />
+
 
     <AppSpinner v-if="loading" class="py-16" />
 
@@ -152,18 +150,7 @@ async function submit() {
         <!-- Rubro -->
         <div v-if="rubros.length > 1">
           <label class="text-[11px] font-semibold uppercase tracking-wide text-azul-medio block mb-2">Rubro</label>
-          <div class="flex flex-wrap gap-2">
-            <button
-              v-for="r in rubros"
-              :key="r.id"
-              type="button"
-              class="px-3.5 py-2 rounded-full text-sm font-semibold border transition-all"
-              :class="form.category_id === r.id ? 'bg-azul-acero border-azul-acero text-white' : 'bg-white border-azul-medio/25 text-azul-medio'"
-              @click="form.category_id = r.id"
-            >
-              {{ r.name }}
-            </button>
-          </div>
+          <CategoryPicker v-model="form.category_id" :categories="rubros" />
         </div>
 
         <!-- Descripción -->
@@ -198,7 +185,7 @@ async function submit() {
             </button>
             <div v-for="(src, i) in photoPreviews" :key="i" class="relative w-20 h-20 rounded-xl overflow-hidden border border-azul-medio/15">
               <img :src="src" class="w-full h-full object-cover" alt="" />
-              <button type="button" class="absolute top-1 right-1 w-5 h-5 rounded-full bg-dark/70 text-white flex items-center justify-center" @click="removePhoto(i)">
+              <button type="button" class="absolute top-1 right-1 w-5 h-5 rounded-button bg-dark/70 text-white flex items-center justify-center" @click="removePhoto(i)">
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12" /></svg>
               </button>
             </div>
@@ -213,7 +200,7 @@ async function submit() {
               v-for="opt in urgencyPills"
               :key="opt.value"
               type="button"
-              class="px-4 py-2 rounded-full text-sm font-semibold border transition-all"
+              class="px-4 py-2 rounded-button text-sm font-semibold border transition-all"
               :class="form.urgency === opt.value
                 ? (opt.value === 'urgente' ? 'bg-terracota border-terracota text-white' : 'bg-azul-acero border-azul-acero text-white')
                 : 'bg-white border-azul-medio/25 text-azul-medio'"
@@ -225,9 +212,9 @@ async function submit() {
         </div>
       </form>
 
-      <div class="shrink-0 px-4 py-4 bg-crema border-t border-azul-medio/10 pb-safe">
+      <div class="shrink-0 px-4 py-4 bg-crema border-t border-azul-medio/10">
         <button
-          class="w-full bg-azul-acero hover:bg-azul-acero-dark disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold py-3.5 rounded-xl transition-colors active:scale-[0.99] flex items-center justify-center gap-2"
+          class="w-full bg-azul-acero hover:bg-azul-acero-dark disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold py-3.5 rounded-button transition-colors active:scale-[0.99] flex items-center justify-center gap-2"
           :disabled="!form.category_id || !form.description.trim() || submitting"
           @click="submit"
         >

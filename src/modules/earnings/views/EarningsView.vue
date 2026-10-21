@@ -12,6 +12,7 @@ import {
 } from '@/modules/earnings/services/earnings'
 import type { WithdrawalRequest } from '@/types/database'
 import AppSpinner from '@/shared/components/AppSpinner.vue'
+import { useLiveRefresh } from '@/shared/composables/useLiveRefresh'
 
 const router = useRouter()
 const auth = useAuthStore()
@@ -39,21 +40,30 @@ const WITHDRAWAL_STATUS: Record<string, string> = {
   rejected: 'Rechazado'
 }
 
-async function load() {
+async function load(silent = false) {
   if (!auth.user?.id) return
-  loading.value = true
+  if (!silent) loading.value = true
   try {
     const data = await fetchEarnings(auth.user.id)
     payments.value = data.payments
     withdrawals.value = data.withdrawals
   } catch {
-    toast.error('No pudimos cargar tus ganancias.')
+    if (!silent) toast.error('No pudimos cargar tus ganancias.')
   } finally {
-    loading.value = false
+    if (!silent) loading.value = false
   }
 }
 
-onMounted(load)
+onMounted(() => load())
+
+// Pagos que entran en garantía o se liberan, y retiros que se procesan
+useLiveRefresh(
+  () => [
+    { table: 'job_payments', filter: `professional_id=eq.${auth.user?.id}` },
+    { table: 'withdrawal_requests', filter: `professional_id=eq.${auth.user?.id}` }
+  ],
+  () => load(true)
+)
 
 function openForm() {
   // Precargamos el último CVU/alias usado
@@ -81,7 +91,7 @@ async function submitWithdrawal() {
   <div>
     <!-- Header -->
     <div class="bg-azul-acero px-4 pt-6 pb-8 text-white">
-      <button class="inline-flex items-center gap-1 bg-terracota hover:bg-terracota-dark text-white text-sm font-semibold px-3.5 py-1.5 rounded-full active:scale-95 transition-all mb-5" @click="router.back()">
+      <button class="inline-flex items-center gap-1 bg-terracota hover:bg-terracota-dark text-white text-sm font-semibold px-3.5 py-1.5 rounded-button active:scale-95 transition-all mb-5" @click="router.back()">
         ← Volver
       </button>
       <h1 class="text-2xl font-bold leading-tight">Mis ganancias</h1>
@@ -123,10 +133,10 @@ async function submitWithdrawal() {
             class="w-full rounded-xl border border-dark/15 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-azul-acero"
           >
           <div class="flex gap-2 mt-1">
-            <button type="button" class="flex-1 bg-white border border-dark/15 text-dark font-semibold py-3 rounded-xl" @click="showForm = false">
+            <button type="button" class="flex-1 bg-white border border-dark/15 text-dark font-semibold py-3 rounded-button" @click="showForm = false">
               Cancelar
             </button>
-            <button type="submit" :disabled="submitting" class="flex-1 bg-amarillo hover:bg-amarillo-dark text-dark font-bold py-3 rounded-xl disabled:opacity-60">
+            <button type="submit" :disabled="submitting" class="flex-1 bg-amarillo hover:bg-amarillo-dark text-dark font-bold py-3 rounded-button disabled:opacity-60">
               {{ submitting ? 'Enviando…' : `Retirar ${formatCurrency(totals.available)}` }}
             </button>
           </div>
@@ -134,7 +144,7 @@ async function submitWithdrawal() {
         <button
           v-else
           :disabled="totals.available <= 0"
-          class="mt-4 w-full bg-amarillo hover:bg-amarillo-dark text-dark font-bold py-3.5 rounded-xl transition-colors active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed"
+          class="mt-4 w-full bg-amarillo hover:bg-amarillo-dark text-dark font-bold py-3.5 rounded-button transition-colors active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed"
           @click="openForm"
         >
           Solicitar retiro

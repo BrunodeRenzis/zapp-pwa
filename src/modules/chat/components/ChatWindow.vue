@@ -1,9 +1,12 @@
 <script setup lang="ts">
 import { ref, watch, nextTick, computed } from 'vue'
 import type { Conversation, Message } from '@/types/database'
-import { formatCurrency } from '@/shared/utils/formatters'
+import { formatCurrency, formatDayLabel } from '@/shared/utils/formatters'
+import { otherParty, isReadOnly } from '@/modules/chat/utils'
 import MessageBubble from './MessageBubble.vue'
 import AppSpinner from '@/shared/components/AppSpinner.vue'
+import AppIcon from '@/shared/components/AppIcon.vue'
+import CategoryIcon from '@/shared/components/CategoryIcon.vue'
 
 const props = defineProps<{
   conversation: Conversation
@@ -16,105 +19,158 @@ const props = defineProps<{
 const emit = defineEmits<{ send: [body: string]; back: []; continue: [] }>()
 
 const input = ref('')
-const messagesEnd = ref<HTMLDivElement | null>(null)
+const textarea = ref<HTMLTextAreaElement | null>(null)
+const scroller = ref<HTMLDivElement | null>(null)
 
-watch(() => props.messages.length, async () => {
-  await nextTick()
-  messagesEnd.value?.scrollIntoView({ behavior: 'smooth' })
+const other = computed(() => otherParty(props.conversation, props.userId))
+const otherIsPro = computed(() => props.conversation.professional_id !== props.userId)
+const job = computed(() => props.conversation.job)
+const readOnly = computed(() => isReadOnly(props.conversation))
+
+const AMOUNT_NOTES: Record<string, string> = { accepted: 'a pagar', in_progress: 'en garantía', completed: 'pagado' }
+const amountNote = computed(() => AMOUNT_NOTES[job.value?.status ?? ''] ?? '')
+
+// Mensajes con un separador cada vez que cambia el día ("Hoy", "Ayer", "12 de octubre")
+type Item = { type: 'day'; key: string; label: string } | { type: 'msg'; key: string; msg: Message }
+const items = computed<Item[]>(() => {
+  const out: Item[] = []
+  let lastDay = ''
+  for (const m of props.messages) {
+    const day = new Date(m.created_at).toDateString()
+    if (day !== lastDay) {
+      out.push({ type: 'day', key: `d-${day}`, label: formatDayLabel(m.created_at) })
+      lastDay = day
+    }
+    out.push({ type: 'msg', key: m.id, msg: m })
+  }
+  return out
 })
+
+// Siempre se ve el último mensaje: al abrir (de golpe) y al llegar uno (suave)
+async function scrollToBottom(smooth: boolean) {
+  await nextTick()
+  const el = scroller.value
+  if (el) el.scrollTo({ top: el.scrollHeight, behavior: smooth ? 'smooth' : 'auto' })
+}
+watch(() => props.loading, (l) => { if (!l) scrollToBottom(false) })
+watch(() => props.messages.length, () => scrollToBottom(true))
+
+// El campo crece con el texto (hasta ~5 líneas). El alto suma el borde: con
+// box-sizing border-box, usar solo scrollHeight deja 2px de menos y aparece
+// una barra de desplazamiento. La barra solo se muestra pasado el máximo.
+const MAX_INPUT_HEIGHT = 120
+function autoGrow() {
+  const el = textarea.value
+  if (!el) return
+  el.style.height = 'auto'
+  const border = el.offsetHeight - el.clientHeight
+  const needed = el.scrollHeight + border
+  el.style.height = `${Math.min(needed, MAX_INPUT_HEIGHT)}px`
+  el.style.overflowY = needed > MAX_INPUT_HEIGHT ? 'auto' : 'hidden'
+}
 
 function send() {
   const body = input.value.trim()
-  if (!body) return
+  if (!body || readOnly.value) return
   emit('send', body)
   input.value = ''
+  nextTick(autoGrow)
 }
-
-const other = computed(() => {
-  return props.conversation.client_id === props.userId
-    ? (props.conversation as any).professional
-    : (props.conversation as any).client
-})
-
-const subtitle = computed(() => {
-  const title = other.value?.professional_title
-  return title ? `${title} · En línea` : 'En línea'
-})
 </script>
 
 <template>
   <div class="flex flex-col h-full bg-crema">
-    <!-- Header navy -->
-    <div class="flex items-center gap-3 px-4 py-3 bg-azul-acero shrink-0">
-      <button class="text-amarillo shrink-0 active:scale-90 transition-transform" @click="emit('back')">
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M19 12H5M12 19l-7-7 7-7" />
-        </svg>
+    <!-- Cabecera: con quién hablo -->
+    <div class="flex items-center gap-3 px-3 py-2.5 bg-white border-b border-azul-medio/15 shrink-0">
+      <button
+        type="button"
+        class="w-9 h-9 rounded-button flex items-center justify-center text-azul-acero hover:bg-azul-acero/10 active:scale-90 transition-all shrink-0"
+        aria-label="Volver a las conversaciones"
+        @click="emit('back')"
+      >
+        <AppIcon name="arrow-left" :size="20" />
       </button>
-      <div class="w-10 h-10 rounded-full bg-terracota flex items-center justify-center shrink-0 overflow-hidden">
+      <div class="w-10 h-10 rounded-full bg-terracota/15 text-terracota flex items-center justify-center font-bold overflow-hidden shrink-0">
         <img v-if="other?.avatar_url" :src="other.avatar_url" class="w-full h-full object-cover" alt="" />
-        <svg v-else width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" />
-        </svg>
+        <template v-else>{{ other?.full_name?.charAt(0)?.toUpperCase() ?? '?' }}</template>
       </div>
       <div class="min-w-0">
-        <p class="font-semibold text-white text-[15px] leading-tight truncate">{{ other?.full_name }}</p>
-        <p class="text-xs text-white/75 leading-tight truncate">{{ subtitle }}</p>
+        <p class="font-semibold text-dark text-[15px] leading-tight truncate">{{ other?.full_name }}</p>
+        <p class="text-xs text-azul-medio leading-tight truncate">
+          {{ otherIsPro ? (other?.professional_title || 'Profesional') : 'Cliente' }}
+        </p>
       </div>
     </div>
 
-    <!-- Banner presupuesto acordado -->
-    <div
-      v-if="agreedAmount"
-      class="flex items-center gap-3 mx-4 mt-4 px-4 py-3 rounded-xl bg-terracota text-white shadow-[0_1px_3px_rgba(30,42,53,0.12)]"
+    <!-- Franja del trabajo: de qué se habla, cuánto se acordó y acceso al detalle -->
+    <button
+      v-if="job"
+      type="button"
+      class="flex items-center gap-2.5 px-4 py-2 text-left text-[13px] shrink-0 transition-colors"
+      :class="readOnly ? 'bg-red-500/10 text-red-700' : 'bg-azul-acero/10 text-azul-acero hover:bg-azul-acero/15'"
+      @click="emit('continue')"
     >
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="shrink-0">
-        <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" /><path d="M22 4 12 14.01l-3-3" />
-      </svg>
-      <p class="flex-1 text-sm font-medium leading-tight">
-        Presupuesto final acordado: <span class="font-bold">{{ formatCurrency(agreedAmount) }}</span>
-      </p>
-      <button
-        class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-azul-acero hover:bg-azul-acero-dark text-white text-sm font-semibold shrink-0 active:scale-95 transition-all"
-        @click="emit('continue')"
-      >
-        Ver detalles
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7" /></svg>
-      </button>
-    </div>
+      <CategoryIcon :name="job.category?.name" :size="18" />
+      <span class="flex-1 min-w-0">
+        <span class="block font-semibold truncate">{{ job.title }}</span>
+        <span v-if="readOnly" class="block text-xs">Trabajo cancelado</span>
+        <span v-else-if="agreedAmount" class="block text-xs">{{ formatCurrency(agreedAmount) }} {{ amountNote }}</span>
+      </span>
+      <span class="shrink-0 font-semibold whitespace-nowrap">Ver trabajo ›</span>
+    </button>
 
     <!-- Mensajes -->
-    <div class="flex-1 overflow-y-auto px-4 py-4">
+    <div ref="scroller" class="flex-1 min-h-0 overflow-y-auto px-4 py-3 flex flex-col gap-2">
       <AppSpinner v-if="loading" class="py-8" />
+      <div v-else-if="!messages.length" class="m-auto text-center px-6">
+        <p class="text-sm font-semibold text-dark">Todavía no hay mensajes</p>
+        <p class="text-xs text-azul-medio mt-1">
+          Escribile a {{ other?.full_name?.split(' ')[0] ?? 'la otra persona' }} para coordinar los detalles del trabajo.
+        </p>
+      </div>
       <template v-else>
-        <MessageBubble
-          v-for="msg in messages"
-          :key="msg.id"
-          :message="msg"
-          :user-id="userId"
-        />
-        <div ref="messagesEnd" />
+        <template v-for="item in items" :key="item.key">
+          <span
+            v-if="item.type === 'day'"
+            class="self-center text-[11px] font-medium text-azul-medio bg-white border border-azul-medio/15 rounded-full px-3 py-0.5 my-1"
+          >
+            {{ item.label }}
+          </span>
+          <MessageBubble v-else :message="item.msg" :mine="item.msg.sender_id === userId" />
+        </template>
       </template>
     </div>
 
-    <!-- Input -->
-    <div class="px-4 py-3 bg-crema shrink-0">
-      <div class="flex items-center gap-2 bg-white rounded-full border border-azul-medio/20 pl-4 pr-1.5 py-1.5 shadow-[0_1px_3px_rgba(30,42,53,0.06)]">
+    <!-- Trabajo cancelado: solo lectura -->
+    <div
+      v-if="readOnly"
+      class="flex items-center justify-center gap-2 px-4 py-3 bg-white border-t border-azul-medio/15 text-sm text-azul-medio-dark shrink-0"
+    >
+      <AppIcon name="lock" :size="16" />
+      Este trabajo fue cancelado. El chat queda solo para leer.
+    </div>
+
+    <!-- Escribir -->
+    <div v-else class="px-3 py-2.5 bg-white border-t border-azul-medio/15 shrink-0">
+      <div class="flex items-end gap-2">
         <textarea
+          ref="textarea"
           v-model="input"
           rows="1"
-          placeholder="Escriba un mensaje.."
-          class="flex-1 bg-transparent text-sm text-dark placeholder:text-azul-medio/50 focus:outline-none resize-none max-h-24 py-1.5 border-0 focus:ring-0"
+          placeholder="Escribí un mensaje…"
+          aria-label="Mensaje"
+          class="flex-1 rounded-3xl border border-azul-medio/25 bg-crema/40 px-4 py-2.5 text-sm text-dark placeholder:text-azul-medio/70 focus:outline-none focus:ring-2 focus:ring-azul-acero focus:border-transparent resize-none overflow-y-hidden max-h-[120px]"
+          @input="autoGrow"
           @keydown.enter.exact.prevent="send"
         />
         <button
+          type="button"
           :disabled="!input.trim()"
-          class="w-9 h-9 rounded-full bg-azul-acero text-white flex items-center justify-center shrink-0 disabled:opacity-40 transition-opacity active:scale-95"
+          aria-label="Enviar mensaje"
+          class="w-10 h-10 rounded-button bg-azul-acero hover:bg-azul-acero-dark text-white flex items-center justify-center shrink-0 disabled:opacity-40 transition-all active:scale-95"
           @click="send"
         >
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M22 2 11 13M22 2l-7 20-4-9-9-4 20-7z" />
-          </svg>
+          <AppIcon name="send" :size="18" />
         </button>
       </div>
     </div>

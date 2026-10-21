@@ -67,7 +67,7 @@ function goToDashboard() {
 </script>
 
 <template>
-  <div class="min-h-screen bg-crema flex items-center justify-center px-4">
+  <div class="min-h-full flex items-center justify-center px-4 py-8">
     <div class="bg-white rounded-2xl border border-dark/10 shadow-sm max-w-sm w-full p-8 text-center">
 
       <!-- Esperando confirmación del webhook (solo en éxito) -->
@@ -81,7 +81,7 @@ function goToDashboard() {
         <div class="mx-auto w-16 h-16 rounded-full bg-amarillo/20 flex items-center justify-center text-3xl">⏳</div>
         <h1 class="mt-5 text-xl font-bold text-dark">Pago recibido</h1>
         <p class="mt-2 text-sm text-dark/60">Estamos acreditando tu pago. Puede demorar unos segundos.</p>
-        <button class="mt-6 w-full bg-azul-acero hover:bg-azul-acero-dark text-white font-bold py-3.5 rounded-xl transition-colors active:scale-[0.99]" @click="recheck">
+        <button class="mt-6 w-full bg-azul-acero hover:bg-azul-acero-dark text-white font-bold py-3.5 rounded-button transition-colors active:scale-[0.99]" @click="recheck">
           Actualizar
         </button>
       </template>
@@ -94,7 +94,7 @@ function goToDashboard() {
           Tu plan <strong>Premium</strong> está activo<template v-if="endsAt"> hasta el <strong>{{ formatDate(endsAt) }}</strong></template>.
           Disfrutá de todos los beneficios.
         </p>
-        <button class="mt-6 w-full bg-amarillo hover:bg-amarillo-dark text-dark font-bold py-3.5 rounded-xl transition-colors active:scale-[0.99]" @click="goToDashboard">
+        <button class="mt-6 w-full bg-amarillo hover:bg-amarillo-dark text-dark font-bold py-3.5 rounded-button transition-colors active:scale-[0.99]" @click="goToDashboard">
           Ir a mi panel
         </button>
       </template>
@@ -104,7 +104,7 @@ function goToDashboard() {
         <div class="mx-auto w-16 h-16 rounded-full bg-amarillo/20 flex items-center justify-center text-3xl">⏳</div>
         <h1 class="mt-5 text-xl font-bold text-dark">Pago pendiente</h1>
         <p class="mt-2 text-sm text-dark/60">MercadoPago está procesando tu pago. Cuando se acredite, tu Premium se activa automáticamente.</p>
-        <button class="mt-6 w-full bg-azul-acero hover:bg-azul-acero-dark text-white font-bold py-3.5 rounded-xl transition-colors active:scale-[0.99]" @click="goToPlans">
+        <button class="mt-6 w-full bg-azul-acero hover:bg-azul-acero-dark text-white font-bold py-3.5 rounded-button transition-colors active:scale-[0.99]" @click="goToPlans">
           Volver a planes
         </button>
       </template>
@@ -114,7 +114,7 @@ function goToDashboard() {
         <div class="mx-auto w-16 h-16 rounded-full bg-red-500/10 flex items-center justify-center text-3xl text-red-500">✕</div>
         <h1 class="mt-5 text-xl font-bold text-dark">El pago no se completó</h1>
         <p class="mt-2 text-sm text-dark/60">No se realizó ningún cargo. Podés intentarlo nuevamente cuando quieras.</p>
-        <button class="mt-6 w-full bg-terracota hover:bg-terracota-dark text-white font-bold py-3.5 rounded-xl transition-colors active:scale-[0.99]" @click="goToPlans">
+        <button class="mt-6 w-full bg-terracota hover:bg-terracota-dark text-white font-bold py-3.5 rounded-button transition-colors active:scale-[0.99]" @click="goToPlans">
           Reintentar
         </button>
       </template>

@@ -7,6 +7,7 @@ import { formatCurrency, formatDate } from '@/shared/utils/formatters'
 import { getLatestJobPayment } from '@/modules/jobs/services/jobPayments'
 import type { JobPayment } from '@/types/database'
 import AppSpinner from '@/shared/components/AppSpinner.vue'
+import AppIcon from '@/shared/components/AppIcon.vue'
 
 // Retorno de MercadoPago (back_urls). La ruta define el resultado.
 const props = withDefaults(
@@ -69,7 +70,7 @@ async function recheck() {
 </script>
 
 <template>
-  <div class="min-h-dvh bg-crema flex flex-col w-full max-w-md mx-auto">
+  <div class="min-h-full flex flex-col">
     <!-- Esperando la confirmación del webhook -->
     <div v-if="loading" class="flex-1 flex flex-col items-center justify-center">
       <AppSpinner />
@@ -113,19 +114,20 @@ async function recheck() {
       <!-- Acciones -->
       <div class="w-full max-w-sm flex flex-col gap-3">
         <button
-          class="w-full bg-azul-acero hover:bg-azul-acero-dark text-white font-semibold py-3.5 rounded-xl transition-colors active:scale-[0.99] flex items-center justify-center gap-2"
-          @click="router.replace('/client/chat')"
+          class="w-full bg-azul-acero hover:bg-azul-acero-dark text-white font-semibold py-3.5 rounded-button transition-colors active:scale-[0.99] flex items-center justify-center gap-2"
+          @click="router.replace(`/client/chat?job=${id}`)"
         >
-          💬 Ir al chat con {{ proName.split(' ')[0] }}
+          <AppIcon name="message" :size="18" />
+          Ir al chat con {{ proName.split(' ')[0] }}
         </button>
         <button
-          class="w-full bg-white border border-azul-medio/25 text-dark font-semibold py-3.5 rounded-xl transition-colors active:scale-[0.99]"
+          class="w-full bg-white border border-azul-medio/25 text-dark font-semibold py-3.5 rounded-button transition-colors active:scale-[0.99]"
           @click="router.replace('/client/jobs')"
         >
           Volver al inicio
         </button>
         <button
-          class="w-full border border-terracota text-terracota font-semibold py-3 rounded-xl transition-colors active:scale-[0.99] hover:bg-terracota/5"
+          class="w-full border border-terracota text-terracota font-semibold py-3 rounded-button transition-colors active:scale-[0.99] hover:bg-terracota/5"
           @click="toast.info('El comprobante descargable estará disponible próximamente.')"
         >
           Ver mi comprobante
@@ -139,10 +141,10 @@ async function recheck() {
       <h1 class="text-2xl font-bold text-dark mb-2">Pago recibido</h1>
       <p class="text-sm text-azul-medio mb-6 max-w-sm">Estamos acreditando tu pago. Puede demorar unos segundos; cuando se confirme, el trabajo arranca y se abre el chat.</p>
       <div class="w-full max-w-sm flex flex-col gap-3">
-        <button class="w-full bg-azul-acero hover:bg-azul-acero-dark text-white font-semibold py-3.5 rounded-xl transition-colors active:scale-[0.99]" @click="recheck">
+        <button class="w-full bg-azul-acero hover:bg-azul-acero-dark text-white font-semibold py-3.5 rounded-button transition-colors active:scale-[0.99]" @click="recheck">
           Actualizar
         </button>
-        <button class="w-full bg-white border border-azul-medio/25 text-dark font-semibold py-3.5 rounded-xl transition-colors active:scale-[0.99]" @click="router.replace(`/client/jobs/${id}`)">
+        <button class="w-full bg-white border border-azul-medio/25 text-dark font-semibold py-3.5 rounded-button transition-colors active:scale-[0.99]" @click="router.replace(`/client/jobs/${id}`)">
           Ver el trabajo
         </button>
       </div>
@@ -153,7 +155,7 @@ async function recheck() {
       <div class="w-24 h-24 rounded-full bg-amarillo/20 flex items-center justify-center mb-5 text-4xl">⏳</div>
       <h1 class="text-2xl font-bold text-dark mb-2">Pago pendiente</h1>
       <p class="text-sm text-azul-medio mb-6 max-w-sm">MercadoPago está procesando tu pago. Cuando se acredite, el trabajo arranca automáticamente y se abre el chat con el profesional.</p>
-      <button class="w-full max-w-sm bg-azul-acero hover:bg-azul-acero-dark text-white font-semibold py-3.5 rounded-xl transition-colors active:scale-[0.99]" @click="router.replace(`/client/jobs/${id}`)">
+      <button class="w-full max-w-sm bg-azul-acero hover:bg-azul-acero-dark text-white font-semibold py-3.5 rounded-button transition-colors active:scale-[0.99]" @click="router.replace(`/client/jobs/${id}`)">
         Volver al trabajo
       </button>
     </div>
@@ -164,10 +166,10 @@ async function recheck() {
       <h1 class="text-2xl font-bold text-dark mb-2">El pago no se completó</h1>
       <p class="text-sm text-azul-medio mb-6 max-w-sm">No se realizó ningún cargo. Podés intentarlo nuevamente.</p>
       <div class="w-full max-w-sm flex flex-col gap-3">
-        <button class="w-full bg-terracota hover:bg-terracota-dark text-white font-semibold py-3.5 rounded-xl transition-colors active:scale-[0.99]" @click="router.replace(`/client/jobs/${id}/pay/${quoteId}`)">
+        <button class="w-full bg-terracota hover:bg-terracota-dark text-white font-semibold py-3.5 rounded-button transition-colors active:scale-[0.99]" @click="router.replace(`/client/jobs/${id}/pay/${quoteId}`)">
           Reintentar el pago
         </button>
-        <button class="w-full bg-white border border-azul-medio/25 text-dark font-semibold py-3.5 rounded-xl transition-colors active:scale-[0.99]" @click="router.replace(`/client/jobs/${id}`)">
+        <button class="w-full bg-white border border-azul-medio/25 text-dark font-semibold py-3.5 rounded-button transition-colors active:scale-[0.99]" @click="router.replace(`/client/jobs/${id}`)">
           Volver al trabajo
         </button>
       </div>

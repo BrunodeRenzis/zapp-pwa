@@ -4,25 +4,40 @@ import { useRouter } from 'vue-router'
 import { useJobsStore } from '@/modules/jobs/store/jobs.store'
 import { useAuthStore } from '@/modules/auth/store/auth.store'
 import { useToast } from '@/shared/composables/useToast'
-import { urgencyLabel, formatCurrency, timeAgo, jobEstadoLabel, jobEstadoBadge, urgencyDotColor, urgencyTextColor, quotesCountLabel } from '@/shared/utils/formatters'
+import { usePremiumGate } from '@/shared/composables/usePremiumGate'
+import { formatCurrency, timeAgoShort } from '@/shared/utils/formatters'
+import { proJobProgress, feedJobProgress, type JobPersonInfo } from '@/modules/jobs/utils/jobProgress'
 import AppSpinner from '@/shared/components/AppSpinner.vue'
 import AppButton from '@/shared/components/AppButton.vue'
 import SendQuoteModal from '@/modules/jobs/components/SendQuoteModal.vue'
-import JobStatusStepper from '@/modules/jobs/components/JobStatusStepper.vue'
+import JobCardHeader from '@/modules/jobs/components/JobCardHeader.vue'
+import JobPerson from '@/modules/jobs/components/JobPerson.vue'
+import JobProgressBar from '@/modules/jobs/components/JobProgressBar.vue'
 import CancelJobModal from '@/modules/jobs/components/CancelJobModal.vue'
 import ReportJobModal from '@/modules/jobs/components/ReportJobModal.vue'
+import PremiumBadge from '@/shared/components/PremiumBadge.vue'
+import AppIcon from '@/shared/components/AppIcon.vue'
+import { useLiveRefresh } from '@/shared/composables/useLiveRefresh'
+import JobOptionsSheet from '@/modules/jobs/components/JobOptionsSheet.vue'
 
 const props = defineProps<{ id: string }>()
 const router = useRouter()
 const jobsStore = useJobsStore()
 const auth = useAuthStore()
 const toast = useToast()
+const { gate } = usePremiumGate()
 
 const showQuoteModal = ref(false)
 const showCancelModal = ref(false)
 const showReportModal = ref(false)
 // Presupuestos pendientes del trabajo, de todos los profesionales (los cuenta el servidor)
 const quotesCount = ref(0)
+// Trabajos en curso del profesional: si ya llegó al límite del plan gratuito,
+// el botón de presupuestar muestra la marca Premium antes de tocarlo
+const activeCount = ref(0)
+const quoteLimitReached = computed(() =>
+  !auth.isPremium && activeCount.value >= auth.planLimits.max_active_jobs
+)
 
 onMounted(async () => {
   const loaded = await jobsStore.fetchJob(props.id)
@@ -40,8 +55,25 @@ onMounted(async () => {
     router.replace('/professional/feed')
     return
   }
-  quotesCount.value = (await jobsStore.quoteCounts([props.id]))[props.id] ?? 0
+  const [counts, enCurso] = await Promise.all([
+    jobsStore.quoteCounts([props.id]),
+    me && !auth.isPremium ? jobsStore.activeJobsCount(me) : Promise.resolve(0)
+  ])
+  quotesCount.value = counts[props.id] ?? 0
+  activeCount.value = enCurso
 })
+
+// El cliente acepta, paga, cancela o confirma la finalización: se ve sin recargar
+useLiveRefresh(
+  [
+    { table: 'jobs', filter: `id=eq.${props.id}` },
+    { table: 'job_quotes', filter: `job_id=eq.${props.id}` }
+  ],
+  async () => {
+    await jobsStore.fetchJob(props.id, { silent: true })
+    quotesCount.value = (await jobsStore.quoteCounts([props.id]))[props.id] ?? 0
+  }
+)
 
 const job = computed(() => jobsStore.currentJob)
 const myQuote = computed(() => job.value?.quotes?.find(q => q.professional_id === auth.user?.id))
@@ -55,16 +87,50 @@ const awaitingPayment = computed(() => isSelectedPro.value && job.value?.status 
 const myQuoteLabel = computed(() => {
   const q = myQuote.value
   if (!q) return ''
-  if (job.value?.status === 'cancelled') return '✕ Trabajo cancelado'
-  if (q.status === 'accepted') return awaitingPayment.value ? '✅ Aceptado · esperando el pago del cliente' : '✅ Aceptado'
-  if (q.status === 'rejected') return '❌ Rechazado'
+  if (job.value?.status === 'cancelled') return 'Trabajo cancelado'
+  if (q.status === 'accepted') return awaitingPayment.value ? 'Aceptado · esperando el pago del cliente' : 'Aceptado'
+  if (q.status === 'rejected') return 'Rechazado'
   if (q.status === 'withdrawn') return 'Retirado'
-  return '⏳ Pendiente'
+  return 'Pendiente'
 })
 // El profesional ya finalizó (subió fotos): queda a la espera de que el cliente confirme
 const alreadyFinalized = computed(() => (job.value?.completion_photos?.length ?? 0) > 0)
-// El stepper se muestra siempre (incluye la fase de presupuestos pendientes)
-const showStepper = computed(() => !!job.value)
+// "Más opciones": cancelar (y denunciar al cliente si el trabajo está en proceso)
+const showOptions = ref(false)
+const moreOptions = computed(() => {
+  if (awaitingPayment.value) {
+    return [{ label: 'Cancelar trabajo', icon: 'x' as const, tone: 'rojo' as const, onSelect: requestCancel }]
+  }
+  if (isActiveWork.value && !alreadyFinalized.value) {
+    return [
+      { label: 'Denunciar al cliente', icon: 'flag' as const, tone: 'terracota' as const, onSelect: () => { showReportModal.value = true } },
+      { label: 'Cancelar trabajo', icon: 'x' as const, tone: 'rojo' as const, onSelect: requestCancel }
+    ]
+  }
+  return []
+})
+
+// El cliente del trabajo (fila de persona de la cabecera)
+const clientPerson = computed<JobPersonInfo | null>(() => {
+  const c = job.value?.client as any
+  if (!c?.full_name) return null
+  return { name: c.full_name, avatarUrl: c.avatar_url, rating: c.rating_avg, ratingCount: c.rating_count, role: 'Cliente' }
+})
+
+// Etiqueta y avance (los mismos que en las tarjetas de Inicio y Mis presupuestos)
+const progress = computed(() =>
+  !myQuote.value && canQuote.value
+    ? feedJobProgress(job.value!, quotesCount.value)
+    : proJobProgress(job.value!, {
+        meId: auth.user?.id,
+        myQuoteStatus: myQuote.value?.status,
+        clientName: clientPerson.value?.name
+      })
+)
+
+function distanceLabel(km: number | null): string | null {
+  return km == null ? null : `a ${km < 1 ? '<1' : km.toFixed(1).replace('.', ',')} km`
+}
 
 function haversineKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
   const R = 6371
@@ -85,13 +151,23 @@ const distanceKm = computed<number | null>(() => {
 // .env.local (archivo que no se commitea).
 const MAX_UNPUBLISHED_JOBS = Number(import.meta.env.VITE_MAX_UNPUBLISHED_JOBS) || 0
 
-// No se puede tomar un trabajo nuevo si hay trabajos finalizados sin publicar en la galería
+// Antes de presupuestar: no puede haber trabajos finalizados sin publicar en la
+// galería, ni más trabajos en curso de los que permite el plan.
 async function requestQuote() {
   if (!auth.user?.id) return
-  const pendientes = await jobsStore.unpublishedCompletedCount(auth.user.id)
+  const [pendientes, enCurso] = await Promise.all([
+    jobsStore.unpublishedCompletedCount(auth.user.id),
+    jobsStore.activeJobsCount(auth.user.id)
+  ])
   if (pendientes > MAX_UNPUBLISHED_JOBS) {
     const plural = pendientes > 1
     toast.error(`Tenés ${pendientes} trabajo${plural ? 's' : ''} finalizado${plural ? 's' : ''} sin publicar en tu galería. Subí las fotos del antes y después para publicarlo${plural ? 's' : ''} antes de tomar un nuevo trabajo.`)
+    return
+  }
+  activeCount.value = enCurso
+  const maxActive = auth.planLimits.max_active_jobs
+  if (enCurso >= maxActive) {
+    gate(`Con el plan gratuito podés tener hasta ${maxActive} trabajos en curso a la vez. Terminá alguno o pasate a Premium para tomar trabajos sin límite.`)
     return
   }
   showQuoteModal.value = true
@@ -131,7 +207,7 @@ async function requestCancel() {
 <template>
   <div class="px-4 py-5">
     <button
-      class="inline-flex items-center gap-1 bg-terracota hover:bg-terracota-dark text-white text-sm font-semibold px-3 py-1.5 rounded-full active:scale-95 transition-all mb-5"
+      class="inline-flex items-center gap-1 bg-terracota hover:bg-terracota-dark text-white text-sm font-semibold px-3 py-1.5 rounded-button active:scale-95 transition-all mb-5"
       @click="router.back()"
     >
       ‹ Volver
@@ -140,38 +216,43 @@ async function requestCancel() {
     <AppSpinner v-if="jobsStore.loading && !job" class="py-16" />
 
     <template v-else-if="job">
-      <div class="bg-white rounded-2xl border border-azul-medio/10 p-4 shadow-[0_1px_3px_rgba(30,42,53,0.06)]">
-        <!-- Badges + distancia -->
-        <div class="flex items-start justify-between gap-2 mb-3">
-          <div class="flex items-center gap-2 flex-wrap">
-            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-azul-medio/15 text-xs font-medium text-dark">
-              <span class="w-1.5 h-1.5 rounded-full bg-azul-medio" />
-              {{ job.category?.name }}
-            </span>
-            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-azul-medio/15 text-xs font-medium" :class="urgencyTextColor(job.urgency)">
-              <span class="w-1.5 h-1.5 rounded-full" :class="urgencyDotColor(job.urgency)" />
-              {{ urgencyLabel(job.urgency) }}
-            </span>
-            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold" :class="jobEstadoBadge(job.status)">
-              <span class="w-1.5 h-1.5 rounded-full bg-white/70" />
-              {{ jobEstadoLabel(job.status) }}
-            </span>
-          </div>
-          <span v-if="distanceKm != null" class="text-xs text-azul-medio whitespace-nowrap shrink-0 mt-1">
-            a {{ distanceKm < 1 ? '<1' : distanceKm.toFixed(1).replace('.', ',') }}km
-          </span>
-        </div>
+      <div class="bg-white rounded-xl shadow-sm border border-azul-gris/10 p-4">
+        <JobCardHeader
+          :title="job.title"
+          :category-name="job.category?.name"
+          :meta="[job.category?.name, job.city, distanceLabel(distanceKm), timeAgoShort(job.created_at)]"
+          :urgency="canQuote ? job.urgency : null"
+          :status-label="progress.statusLabel"
+          :status-tone="progress.statusTone"
+          large
+          heading-tag="h1"
+        />
 
-        <h1 class="text-lg font-bold text-dark leading-snug mb-1 wrap-break-word">{{ job.title }}</h1>
-        <p class="text-xs text-azul-medio" :class="showStepper ? 'mb-3' : 'mb-4'">
-          {{ [job.city, job.province].filter(Boolean).join(', ') }} · Hace {{ timeAgo(job.created_at) }}<template v-if="canQuote"> · {{ quotesCountLabel(quotesCount) }}</template>
-        </p>
+        <!-- El cliente (y, si el trabajo es mío, lo que cobro) -->
+        <JobPerson
+          v-if="clientPerson"
+          :person="clientPerson"
+          :amount="isSelectedPro && job.status !== 'accepted' ? (myQuote?.amount ?? null) : null"
+          amount-note="Tu presupuesto"
+          class="mt-4 pt-4 border-t border-azul-gris/10"
+        >
+          <template #action>
+            <RouterLink
+              v-if="isSelectedPro && (job.status === 'in_progress' || job.status === 'completed')"
+              :to="`/professional/chat?job=${job.id}`"
+              class="w-9 h-9 rounded-button bg-azul-acero/10 text-azul-acero hover:bg-azul-acero/15 flex items-center justify-center shrink-0 transition-colors"
+              :aria-label="`Chat con ${clientPerson?.name.split(' ')[0]}`"
+              :title="`Chat con ${clientPerson?.name.split(' ')[0]}`"
+            >
+              <AppIcon name="message" :size="18" />
+            </RouterLink>
+          </template>
+        </JobPerson>
 
-        <!-- Stepper (solo cuando el trabajo arrancó) -->
-        <JobStatusStepper v-if="showStepper" :status="job.status" viewer="professional" class="mb-4" />
+        <JobProgressBar v-if="progress.step != null" :step="progress.step" :label="progress.stepLabel" class="mt-4" />
 
         <!-- Detalles -->
-        <h2 class="text-sm font-semibold text-azul-acero mb-1">Detalles del trabajo</h2>
+        <h2 class="text-sm font-semibold text-azul-acero mt-4 mb-1">Detalles del trabajo</h2>
         <p class="text-sm text-dark leading-relaxed wrap-break-word whitespace-pre-line">{{ job.description }}</p>
 
         <!-- Fotos -->
@@ -193,63 +274,56 @@ async function requestCancel() {
         </div>
       </div>
 
-      <!-- Aceptado pero sin pagar: el trabajo todavía no arrancó (solo se puede cancelar) -->
-      <button
-        v-if="awaitingPayment"
-        class="w-full inline-flex items-center justify-center gap-1.5 border border-terracota text-terracota text-sm font-semibold py-3 rounded-xl transition-colors active:scale-[0.99] hover:bg-terracota/5 mt-4"
-        @click="requestCancel"
-      >
-        ✕ Cancelar trabajo
-      </button>
-
       <!-- CTA Enviar presupuesto -->
       <button
         v-if="!myQuote && canQuote"
-        class="w-full bg-azul-acero hover:bg-azul-acero-dark text-white font-semibold py-3.5 rounded-xl transition-colors active:scale-[0.99] mt-4"
+        class="w-full bg-azul-acero hover:bg-azul-acero-dark text-white font-semibold py-3.5 rounded-button transition-colors active:scale-[0.99] mt-4 flex items-center justify-center gap-2"
         @click="requestQuote"
       >
         Enviar presupuesto
+        <PremiumBadge v-if="quoteLimitReached" />
       </button>
 
       <!-- Acciones de trabajo en proceso -->
       <template v-if="isActiveWork">
         <!-- Ya finalizado por el profesional: esperando confirmación del cliente -->
-        <div v-if="alreadyFinalized" class="mt-4 rounded-xl bg-amarillo/15 border border-amarillo/40 px-4 py-3 text-center">
-          <p class="text-sm font-semibold text-dark">✓ Trabajo finalizado</p>
-          <p class="text-xs text-azul-medio mt-0.5">Esperando que el cliente confirme la finalización.</p>
+        <div v-if="alreadyFinalized" class="mt-4 flex items-center gap-2.5 rounded-lg px-3 py-2.5 bg-amarillo/30 text-dark">
+          <AppIcon name="clock" :size="16" />
+          <p class="text-[13px] leading-snug">
+            Subiste las fotos. Esperando que {{ clientPerson?.name.split(' ')[0] ?? 'el cliente' }} confirme la finalización.
+          </p>
         </div>
-        <template v-else>
-          <!-- Finalizar arriba -->
-          <button
-            class="w-full bg-amarillo hover:bg-amarillo-dark text-dark font-semibold py-3.5 rounded-xl transition-colors active:scale-[0.99] mt-4"
-            @click="router.push(`/professional/jobs/${job.id}/finish`)"
-          >
-            Finalizar trabajo
-          </button>
-          <!-- Denunciar + Cancelar abajo -->
-          <div class="flex gap-3 mt-3">
-            <button
-              class="flex-1 inline-flex items-center justify-center gap-1.5 border border-terracota text-terracota text-sm font-semibold py-3 rounded-xl transition-colors active:scale-[0.99] hover:bg-terracota/5"
-              @click="showReportModal = true"
-            >
-              🚩 Denunciar al cliente
-            </button>
-            <button
-              class="flex-1 inline-flex items-center justify-center gap-1.5 border border-terracota text-terracota text-sm font-semibold py-3 rounded-xl transition-colors active:scale-[0.99] hover:bg-terracota/5"
-              @click="requestCancel"
-            >
-              ✕ Cancelar trabajo
-            </button>
-          </div>
-        </template>
+        <!-- Finalizar (acción principal) -->
+        <button
+          v-else
+          class="w-full bg-amarillo hover:bg-amarillo-dark text-dark font-semibold py-3.5 rounded-button transition-colors active:scale-[0.99] mt-4 inline-flex items-center justify-center gap-2"
+          @click="router.push(`/professional/jobs/${job.id}/finish`)"
+        >
+          <AppIcon name="camera" :size="18" />
+          Finalizar trabajo
+        </button>
+
       </template>
 
       <!-- Completado: ir al chat / calificar -->
       <div v-if="job.status === 'completed' && isSelectedPro" class="mt-4">
         <AppButton variant="secondary" full @click="router.push(`/professional/jobs/${job.id}/rate-client`)">
-          ⭐ Calificar al cliente
+          <AppIcon name="star" :size="16" />
+          Calificar al cliente
         </AppButton>
       </div>
+
+      <!-- Acciones secundarias (denunciar, cancelar): en un menú, no en primer plano -->
+      <button
+        v-if="moreOptions.length"
+        type="button"
+        class="mx-auto mt-4 flex items-center gap-1.5 text-sm font-semibold text-azul-medio-dark py-2 px-4 rounded-button hover:bg-azul-medio/10 transition-colors"
+        @click="showOptions = true"
+      >
+        <AppIcon name="more" :size="18" />
+        Más opciones
+      </button>
+      <JobOptionsSheet v-model:open="showOptions" :title="job.title" :options="moreOptions" />
     </template>
 
     <!-- Modales -->

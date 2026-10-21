@@ -1,15 +1,17 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
 import { supabase } from '@/lib/supabase'
 import { useAuthStore } from '@/modules/auth/store/auth.store'
-import { formatCurrency, timeAgo } from '@/shared/utils/formatters'
+import { timeAgoShort } from '@/shared/utils/formatters'
+import { proJobProgress, type JobPersonInfo } from '@/modules/jobs/utils/jobProgress'
 import AppSpinner from '@/shared/components/AppSpinner.vue'
-import JobStatusStepper from '@/modules/jobs/components/JobStatusStepper.vue'
+import JobCard from '@/modules/jobs/components/JobCard.vue'
 import JobFilterModal from '@/modules/jobs/components/JobFilterModal.vue'
 import type { JobFilters } from '@/modules/jobs/components/JobFilterModal.vue'
+import { useLiveRefresh } from '@/shared/composables/useLiveRefresh'
+import AppSegmented from '@/shared/components/AppSegmented.vue'
+import AppFilterButton from '@/shared/components/AppFilterButton.vue'
 
-const router = useRouter()
 const auth = useAuthStore()
 const quotes = ref<any[]>([])
 const ratedJobs = ref<Set<string>>(new Set())
@@ -18,9 +20,9 @@ const loading = ref(true)
 type Filtro = 'todos' | 'pendiente' | 'aceptado' | 'en_proceso' | 'finalizado' | 'cancelado'
 const showFilters = ref(false)
 const filters = ref<JobFilters>({ estado: 'todos', urgencias: [], rubros: [], maxDistance: null })
-const hasActiveFilters = computed(() =>
-  filters.value.estado !== 'todos' || filters.value.urgencias.length > 0 ||
-  filters.value.rubros.length > 0 || filters.value.maxDistance != null
+// Filtros del panel (sin el estado, que se elige con las pestañas)
+const activeFilterCount = computed(() =>
+  filters.value.urgencias.length + filters.value.rubros.length + (filters.value.maxDistance != null ? 1 : 0)
 )
 const rubroOptions = computed(() => {
   const map = new Map<string, string>()
@@ -35,10 +37,10 @@ function applyFilters(f: JobFilters) {
   showFilters.value = false
 }
 
-onMounted(async () => {
+async function load() {
   if (!auth.user?.id) return
   const me = auth.user.id
-  const jobSelect = 'id, client_id, category_id, title, city, province, latitude, longitude, urgency, status, created_at, category:service_categories(name)'
+  const jobSelect = 'id, client_id, category_id, title, city, province, latitude, longitude, urgency, status, created_at, selected_professional_id, accepted_quote_id, completion_photos, category:service_categories(name), client:profiles!jobs_client_id_fkey(full_name, avatar_url, rating_avg, rating_count)'
 
   const [quotesRes, assignedRes] = await Promise.all([
     // Mis cotizaciones (pendientes / aceptadas / rechazadas)
@@ -84,8 +86,21 @@ onMounted(async () => {
     .eq('reviewer_id', me)
   ratedJobs.value = new Set((myReviews ?? []).map((r: any) => r.job_id))
 
+  // Primera carga con presupuestos pero ninguno activo: se abre el historial
+  if (loading.value && quotes.value.length && !quotes.value.some(q => inBucket(q, 'activos'))) bucket.value = 'historial'
   loading.value = false
-})
+}
+
+onMounted(load)
+
+// Presupuestos aceptados o rechazados y cambios de estado de mis trabajos
+useLiveRefresh(
+  () => [
+    { table: 'job_quotes', filter: `professional_id=eq.${auth.user?.id}` },
+    { table: 'jobs', filter: `selected_professional_id=eq.${auth.user?.id}` }
+  ],
+  load
+)
 
 interface Estado { key: Filtro; label: string; cls: string }
 function estadoOf(q: any): Estado {
@@ -112,10 +127,10 @@ function distanceOf(q: any): number | null {
   return haversineKm(cLat, cLng, jLat, jLng)
 }
 
-const visibleQuotes = computed(() => quotes.value.filter(q => {
-  const f = filters.value
+// Presupuestos que pasan los filtros `f` del panel (urgencia, rubro, distancia)
+function panelMatching(f: JobFilters) {
+  return quotes.value.filter(q => {
   const j = (q as any).job
-  if (f.estado !== 'todos' && estadoOf(q).key !== f.estado) return false
   if (f.urgencias.length && !f.urgencias.includes(j?.urgency)) return false
   if (f.rubros.length && !f.rubros.includes(j?.category_id)) return false
   if (f.maxDistance != null) {
@@ -123,16 +138,57 @@ const visibleQuotes = computed(() => quotes.value.filter(q => {
     if (d == null || d > f.maxDistance) return false
   }
   return true
-}))
-
-const expandedId = ref<string | null>(null)
-function toggle(id: string) {
-  expandedId.value = expandedId.value === id ? null : id
+  })
 }
+const panelFiltered = computed(() => panelMatching(filters.value))
+
+
+// Activos (pendientes, aceptados, en proceso) o Historial (finalizados,
+// cancelados, rechazados): así se separan los pedidos en curso de los terminados
+type Bucket = 'activos' | 'historial'
+const bucket = ref<Bucket>('activos')
+const ACTIVE_KEYS = ['pendiente', 'aceptado', 'en_proceso']
+const inBucket = (q: any, b: Bucket) => ACTIVE_KEYS.includes(estadoOf(q).key) === (b === 'activos')
+
+const visibleQuotes = computed(() => panelFiltered.value.filter(q => inBucket(q, bucket.value)))
+const bucketOptions = computed(() => [
+  { value: 'activos', label: 'Activos', count: panelFiltered.value.filter(q => inBucket(q, 'activos')).length },
+  { value: 'historial', label: 'Historial', count: panelFiltered.value.filter(q => inBucket(q, 'historial')).length }
+])
+const bucketModel = computed({
+  get: () => bucket.value as string,
+  set: (v: string) => { bucket.value = v as Bucket }
+})
+// Para el botón "Ver N presupuestos" del panel (dentro del grupo elegido)
+const countFor = (f: JobFilters) => panelMatching(f).filter(q => inBucket(q, bucket.value)).length
+
 
 // ¿El trabajo está activo (aceptado / en proceso) y es de este profesional?
-function isActiveWork(q: any): boolean {
-  return q.status === 'accepted' && ['accepted', 'in_progress'].includes(q.job?.status)
+function distanceLabel(q: any): string | null {
+  const d = distanceOf(q)
+  return d == null ? null : `a ${d < 1 ? '<1' : d.toFixed(1).replace('.', ',')} km`
+}
+
+// El cliente del trabajo (para la fila de persona de la tarjeta)
+function clientPerson(q: any): JobPersonInfo | null {
+  const c = Array.isArray(q.job?.client) ? q.job.client[0] : q.job?.client
+  if (!c?.full_name) return null
+  return { name: c.full_name, avatarUrl: c.avatar_url, rating: c.rating_avg, ratingCount: c.rating_count, role: 'Cliente' }
+}
+
+function progressOf(q: any) {
+  return proJobProgress(q.job, {
+    meId: auth.user?.id,
+    myQuoteStatus: q.status,
+    clientName: clientPerson(q)?.name,
+    rated: ratedJobs.value.has(q.job_id)
+  })
+}
+
+// El chat se habilita recién cuando el cliente pagó (trabajo en proceso)
+function chatOf(q: any) {
+  if (q.status !== 'accepted' || q.job?.status !== 'in_progress') return null
+  return { to: `/professional/chat?job=${q.job_id}`, label: `Chat con ${clientPerson(q)?.name.split(' ')[0] ?? 'el cliente'}` }
 }
 </script>
 
@@ -147,108 +203,33 @@ function isActiveWork(q: any): boolean {
     </div>
 
     <template v-else>
-      <!-- Filtros -->
-      <div class="flex justify-end mb-4">
-        <button
-          class="relative inline-flex items-center gap-1.5 bg-azul-acero text-white text-sm font-semibold px-3.5 py-1.5 rounded-full active:scale-95 transition-transform"
-          @click="showFilters = true"
-        >
-          Filtros
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M22 3H2l8 9.46V19l4 2v-8.54L22 3z" />
-          </svg>
-          <span v-if="hasActiveFilters" class="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-amarillo ring-2 ring-crema" />
-        </button>
+      <!-- Activos / Historial + resto de los filtros en el panel -->
+      <div class="mb-4 flex items-center gap-2">
+        <AppSegmented v-model="bucketModel" :options="bucketOptions" label="Presupuestos" class="flex-1" />
+        <AppFilterButton :active-count="activeFilterCount" @click="showFilters = true" />
       </div>
 
       <div v-if="!visibleQuotes.length" class="text-center py-16 text-azul-medio text-sm">
-        No tenés presupuestos en esta categoría.
+        <template v-if="activeFilterCount">No hay presupuestos con estos filtros.</template>
+        <template v-else-if="bucket === 'activos'">No tenés presupuestos activos.</template>
+        <template v-else>Todavía no hay trabajos en tu historial.</template>
       </div>
 
       <!-- Cards -->
       <div v-else class="flex flex-col gap-3">
-        <div
+        <JobCard
           v-for="quote in visibleQuotes"
           :key="quote.id"
-          class="bg-white rounded-2xl border border-azul-medio/10 p-4 shadow-[0_1px_3px_rgba(30,42,53,0.06)]"
-        >
-          <div class="flex items-start justify-between gap-2 mb-2.5">
-            <div class="flex items-center gap-2 flex-wrap">
-              <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-azul-medio/15 text-xs font-medium text-dark">
-                <span class="w-1.5 h-1.5 rounded-full bg-azul-medio" />
-                {{ (quote as any).job?.category?.name }}
-              </span>
-              <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold" :class="estadoOf(quote).cls">
-                <span class="w-1.5 h-1.5 rounded-full bg-white/70" />
-                {{ estadoOf(quote).label }}
-              </span>
-            </div>
-            <div class="text-right shrink-0">
-              <p v-if="quote.amount != null" class="text-base font-bold text-azul-acero">{{ formatCurrency(quote.amount) }}</p>
-              <span v-if="distanceOf(quote) != null" class="text-xs text-azul-medio">
-                a {{ distanceOf(quote)! < 1 ? '<1' : distanceOf(quote)!.toFixed(1) }}km
-              </span>
-            </div>
-          </div>
-
-          <p class="font-bold text-dark text-[15px] leading-snug mb-1">{{ (quote as any).job?.title }}</p>
-          <p class="text-xs text-azul-medio mb-3">
-            {{ [(quote as any).job?.city, (quote as any).job?.province].filter(Boolean).join(', ') }} · Hace {{ timeAgo(quote.created_at) }}
-          </p>
-
-          <div class="flex items-center justify-between gap-2">
-            <div class="flex items-center gap-2">
-              <button
-                class="px-4 py-2 rounded-xl border border-azul-acero text-azul-acero text-sm font-semibold active:scale-95 transition-transform hover:bg-azul-acero/5"
-                @click="router.push(`/professional/jobs/${quote.job_id}`)"
-              >
-                Ver detalles
-              </button>
-              <button
-                v-if="isActiveWork(quote)"
-                class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-dark/40 text-dark text-sm font-semibold active:scale-95 transition-transform"
-                @click="router.push('/professional/chat')"
-              >
-                💬 Ir al chat
-              </button>
-            </div>
-            <button class="text-azul-medio/50 active:scale-90 transition-transform p-1" @click="toggle(quote.id)">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" :class="expandedId === quote.id ? 'rotate-180' : ''">
-                <path d="M6 9l6 6 6-6" />
-              </svg>
-            </button>
-          </div>
-
-          <!-- Expandido -->
-          <div v-if="expandedId === quote.id" class="mt-3 pt-3 border-t border-azul-medio/10">
-            <JobStatusStepper :status="(quote as any).job?.status" viewer="professional" class="mb-3" />
-
-            <!-- Finalizado: calificar / ya calificado -->
-            <template v-if="(quote as any).job?.status === 'completed'">
-              <template v-if="ratedJobs.has(quote.job_id)">
-                <p class="text-xs text-azul-medio mb-2">Ya calificaste a este cliente</p>
-                <button
-                  class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-azul-acero/40 text-white text-sm font-semibold cursor-default"
-                  disabled
-                >
-                  ⭐ Calificar al cliente
-                </button>
-              </template>
-              <button
-                v-else
-                class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-azul-acero hover:bg-azul-acero-dark text-white text-sm font-semibold active:scale-95 transition-all"
-                @click="router.push(`/professional/jobs/${quote.job_id}/rate-client`)"
-              >
-                ⭐ Calificar al cliente
-              </button>
-            </template>
-
-            <p v-else-if="(quote as any).job?.status === 'cancelled'" class="text-xs text-red-500">Este trabajo fue cancelado.</p>
-            <p v-else-if="isActiveWork(quote)" class="text-xs text-azul-medio/60">Coordiná con el cliente desde el chat.</p>
-            <p v-else-if="quote.message" class="text-sm text-azul-medio">{{ quote.message }}</p>
-            <p v-else class="text-xs text-azul-medio/60">Presupuesto pendiente de respuesta del cliente.</p>
-          </div>
-        </div>
+          :to="`/professional/jobs/${quote.job_id}`"
+          :title="quote.job?.title"
+          :category-name="quote.job?.category?.name"
+          :meta="[quote.job?.category?.name, quote.job?.city, distanceLabel(quote), timeAgoShort(quote.created_at)]"
+          :progress="progressOf(quote)"
+          :person="clientPerson(quote)"
+          :amount="quote.amount"
+          amount-note="Tu presupuesto"
+          :chat="chatOf(quote)"
+        />
       </div>
     </template>
 
@@ -256,8 +237,9 @@ function isActiveWork(q: any): boolean {
     <JobFilterModal
       v-if="showFilters"
       :categories="rubroOptions"
-      :show-estado="true"
       :initial="filters"
+      :count-for="countFor"
+      :noun="{ singular: 'presupuesto', plural: 'presupuestos' }"
       @close="showFilters = false"
       @apply="applyFilters"
     />

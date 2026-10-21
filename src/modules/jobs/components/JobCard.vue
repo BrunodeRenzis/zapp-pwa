@@ -1,93 +1,70 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import type { Job } from '@/types/database'
-import { urgencyLabel, timeAgo } from '@/shared/utils/formatters'
+import type { RouteLocationRaw } from 'vue-router'
+import type { IconName } from '@/shared/utils/icons'
+import type { JobPersonInfo, JobProgress } from '@/modules/jobs/utils/jobProgress'
+import AppIcon from '@/shared/components/AppIcon.vue'
+import JobCardHeader from './JobCardHeader.vue'
+import JobPerson from './JobPerson.vue'
+import JobProgressBar from './JobProgressBar.vue'
+import JobNextStep from './JobNextStep.vue'
 
-const props = defineProps<{
-  job: Job
-  variant?: 'client' | 'professional'
+// Tarjeta de trabajo de todo el proceso (Solicitudes, En curso, Inicio y Mis
+// presupuestos). Responde tres preguntas: qué es, con quién y qué hay que hacer
+// ahora. Toda la tarjeta lleva al detalle; adentro solo son tocables la acción
+// del próximo paso, el chat y "Más opciones".
+defineProps<{
+  to: RouteLocationRaw
+  title: string
+  categoryName?: string | null
+  meta?: (string | null | undefined | false)[]
+  urgency?: string | null
+  progress: JobProgress
+  person?: JobPersonInfo | null
+  amount?: number | null
+  amountNote?: string
+  amountNoteIcon?: IconName
+  chat?: { to: RouteLocationRaw; label: string } | null
+  showMore?: boolean
 }>()
 
-defineEmits<{ click: [] }>()
-
-// Estilo del punto/color de urgencia (pill blanca + punto de color)
-const urgencyDot = computed(() => {
-  const map: Record<string, string> = {
-    urgente: 'bg-terracota',
-    esta_semana: 'bg-amber-500',
-    flexible: 'bg-azul-medio/50'
-  }
-  return map[props.job.urgency] ?? 'bg-azul-medio/50'
-})
-const urgencyText = computed(() => {
-  const map: Record<string, string> = {
-    urgente: 'text-terracota',
-    esta_semana: 'text-amber-600',
-    flexible: 'text-azul-medio'
-  }
-  return map[props.job.urgency] ?? 'text-azul-medio'
-})
-
-const pendingQuotes = computed(() =>
-  (props.job.quotes ?? []).filter(q => q.status === 'pending').length
-)
-const locationText = computed(() =>
-  [props.job.city, props.job.province].filter(Boolean).join(', ')
-)
+defineEmits<{ more: [] }>()
 </script>
 
 <template>
-  <div
-    class="bg-white rounded-2xl border border-azul-medio/10 p-4 shadow-[0_1px_3px_rgba(30,42,53,0.06)] active:scale-[0.99] cursor-pointer transition-all hover:shadow-md"
-    @click="$emit('click')"
-  >
-    <!-- Badges -->
-    <div class="flex items-center gap-2 mb-3">
-      <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-azul-medio/15 text-xs font-medium text-dark">
-        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="text-azul-medio">
-          <path d="M14.7 6.3a4 4 0 0 0-5.4 5.4l-6 6a1.4 1.4 0 0 0 2 2l6-6a4 4 0 0 0 5.4-5.4l-2.3 2.3-2-2 2.3-2.3z" />
-        </svg>
-        {{ job.category?.name }}
-      </span>
-      <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-azul-medio/15 text-xs font-medium" :class="urgencyText">
-        <span class="w-1.5 h-1.5 rounded-full" :class="urgencyDot" />
-        {{ urgencyLabel(job.urgency) }}
-      </span>
+  <article class="relative bg-white rounded-xl shadow-sm border border-azul-gris/10 p-4 flex flex-col gap-3 transition-colors hover:border-azul-acero/30">
+    <!-- Enlace que cubre toda la tarjeta (los botones de adentro van por encima, z-10) -->
+    <RouterLink :to="to" class="absolute inset-0 rounded-xl" :aria-label="`Ver ${title}`" />
+
+    <JobCardHeader
+      :title="title"
+      :category-name="categoryName"
+      :meta="meta"
+      :urgency="urgency"
+      :status-label="progress.statusLabel"
+      :status-tone="progress.statusTone"
+    />
+
+    <JobPerson
+      v-if="person"
+      :person="person"
+      :amount="amount"
+      :amount-note="amountNote"
+      :amount-note-icon="amountNoteIcon"
+    />
+
+    <JobProgressBar v-if="progress.step != null" :step="progress.step" :label="progress.stepLabel" />
+
+    <JobNextStep v-if="progress.next" :next="progress.next" class="relative z-10" />
+
+    <div v-if="chat || showMore" class="relative z-10 flex items-center gap-5 text-xs font-semibold text-azul-medio">
+      <RouterLink v-if="chat" :to="chat.to" class="inline-flex items-center gap-1.5 py-1 hover:text-azul-acero">
+        <AppIcon name="message" :size="14" />
+        {{ chat.label }}
+      </RouterLink>
+      <button v-if="showMore" type="button" class="inline-flex items-center gap-1.5 py-1 hover:text-azul-acero" @click="$emit('more')">
+        <AppIcon name="more" :size="14" />
+        Más opciones
+      </button>
     </div>
-
-    <!-- Título -->
-    <p class="font-bold text-dark text-[15px] leading-snug mb-1">{{ job.title }}</p>
-
-    <!-- Meta -->
-    <p class="text-xs text-azul-medio">
-      {{ locationText }}<span v-if="locationText"> · </span>publicado {{ timeAgo(job.created_at) }}
-    </p>
-
-    <!-- Footer cliente: presupuestos -->
-    <template v-if="variant !== 'professional'">
-      <div class="mt-3 pt-3 border-t border-azul-medio/10 flex items-center justify-between">
-        <span
-          v-if="pendingQuotes > 0"
-          class="inline-flex items-center px-3 py-1.5 rounded-full bg-azul-acero text-white text-xs font-semibold"
-        >
-          {{ pendingQuotes }} {{ pendingQuotes === 1 ? 'presupuesto' : 'presupuestos nuevos' }}
-        </span>
-        <span v-else class="text-xs text-azul-medio/70">Sin presupuestos aún · esperando</span>
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-azul-medio/40">
-          <path d="M9 18l6-6-6-6" />
-        </svg>
-      </div>
-    </template>
-
-    <!-- Footer profesional: info del cliente -->
-    <div v-else-if="job.client" class="mt-3 pt-3 border-t border-azul-medio/10 flex items-center gap-2">
-      <div class="w-6 h-6 rounded-full bg-crema-dark flex items-center justify-center text-xs font-bold text-azul-medio">
-        {{ job.client.full_name?.charAt(0) }}
-      </div>
-      <span class="text-xs text-azul-medio">{{ job.client.full_name }}</span>
-      <span v-if="(job.client as any).rating_avg" class="text-xs text-azul-medio/60 ml-auto">
-        ⭐ {{ Number((job.client as any).rating_avg).toFixed(1) }}
-      </span>
-    </div>
-  </div>
+  </article>
 </template>

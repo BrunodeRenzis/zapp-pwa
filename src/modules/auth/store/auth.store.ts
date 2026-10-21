@@ -14,7 +14,8 @@ function isSubscriptionValid(sub: SubscriptionWithPlan | null): boolean {
 
 type PlanLimits = Pick<Plan, 'max_active_jobs' | 'max_professional_categories' | 'removes_ads' | 'includes_boost' | 'allows_urgency' | 'max_client_conversations'>
 
-const FREE_PLAN: PlanLimits = {
+// Límites del plan gratuito (también los muestra el cuadro de planes)
+export const FREE_PLAN: PlanLimits = {
   max_active_jobs: 2,
   max_professional_categories: 1,
   removes_ads: false,
@@ -108,24 +109,28 @@ export const useAuthStore = defineStore('auth', () => {
 
   async function fetchProfile() {
     if (!user.value) return
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from('profiles')
       .select('*')
       .eq('id', user.value.id)
       .maybeSingle()
+    // Se recarga solo (tiempo real / al volver a la app): si falla, por ejemplo
+    // sin conexión, se conserva el perfil que ya estaba en vez de vaciarlo
+    if (error) { console.error('Error recargando el perfil:', error); return }
     profile.value = data as Profile
   }
 
   // Suscripción para mostrar "desde / hasta" y los límites de su plan.
   async function fetchPlan() {
     if (!user.value) return
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from('user_subscriptions')
       .select('*, plan:plans(*)')
       .eq('user_id', user.value.id)
       .order('created_at', { ascending: false })
       .limit(1)
       .maybeSingle()
+    if (error) { console.error('Error recargando la suscripción:', error); return }
     subscription.value = (data as SubscriptionWithPlan | null) ?? null
     currentPlan.value = isSubscriptionValid(subscription.value) ? subscription.value!.plan : null
   }

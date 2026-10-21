@@ -9,6 +9,8 @@ import { timeAgo, formatCurrency } from '@/shared/utils/formatters'
 import type { Profile, PortfolioItem } from '@/types/database'
 import AppSpinner from '@/shared/components/AppSpinner.vue'
 import FavoriteButton from '@/modules/favorites/components/FavoriteButton.vue'
+import PremiumBadge from '@/shared/components/PremiumBadge.vue'
+import CategoryIcon from '@/shared/components/CategoryIcon.vue'
 
 interface ReviewRow {
   rating: number
@@ -112,7 +114,7 @@ function contactDirect() {
 
 <template>
   <div class="relative min-h-full">
-    <button class="inline-flex items-center gap-1 bg-terracota hover:bg-terracota-dark text-white text-sm font-semibold px-3.5 py-1.5 rounded-full active:scale-95 transition-all mt-4 ml-4" @click="router.back()">
+    <button class="inline-flex items-center gap-1 bg-terracota hover:bg-terracota-dark text-white text-sm font-semibold px-3.5 py-1.5 rounded-button active:scale-95 transition-all mt-4 ml-4" @click="router.back()">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6" /></svg>
       Volver
     </button>
@@ -130,7 +132,7 @@ function contactDirect() {
           <div class="min-w-0 flex-1">
             <div class="flex items-center gap-2">
               <h1 class="text-xl font-bold text-dark leading-tight">{{ profile.full_name }}</h1>
-              <span v-if="profile.is_premium" class="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-amarillo/20 text-amarillo-dark">★ PRO</span>
+              <PremiumBadge v-if="profile.is_premium" label="PRO" sr-text="Profesional Premium" />
             </div>
             <p class="text-sm text-azul-medio">
               {{ profile.professional_title }}<span v-if="profile.city"> · {{ profile.city }}</span>
@@ -152,7 +154,7 @@ function contactDirect() {
             :key="cat"
             class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-azul-medio/15 text-xs font-medium text-dark"
           >
-            <span class="w-1.5 h-1.5 rounded-full bg-terracota" />
+            <CategoryIcon :name="cat" class="text-terracota" />
             {{ cat }}
           </span>
         </div>
@@ -213,7 +215,7 @@ function contactDirect() {
           </p>
         </div>
         <button
-          class="shrink-0 bg-white text-azul-acero font-semibold px-5 py-2.5 rounded-xl active:scale-95 transition-transform"
+          class="shrink-0 bg-white text-azul-acero font-semibold px-5 py-2.5 rounded-button active:scale-95 transition-transform"
           @click="continueToPayment"
         >
           Continuar
@@ -223,13 +225,14 @@ function contactDirect() {
       <!-- Botón contactar (cliente, sin presupuesto activo) -->
       <div v-else-if="isClientView" class="fixed bottom-[60px] left-1/2 -translate-x-1/2 w-full max-w-md px-4 py-3 bg-crema/95 backdrop-blur border-t border-azul-medio/10">
         <button
-          class="w-full bg-azul-acero hover:bg-azul-acero-dark text-white font-semibold py-3.5 rounded-xl transition-colors active:scale-[0.99] flex items-center justify-center gap-2"
+          class="w-full bg-azul-acero hover:bg-azul-acero-dark text-white font-semibold py-3.5 rounded-button transition-colors active:scale-[0.99] flex items-center justify-center gap-2"
           @click="contactDirect"
         >
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
           </svg>
           Contactar / Pedir presupuesto
+          <PremiumBadge v-if="!auth.isPremium" />
         </button>
       </div>
     </template>

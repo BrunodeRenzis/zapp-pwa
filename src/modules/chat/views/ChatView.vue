@@ -1,121 +1,125 @@
 <script setup lang="ts">
 import { ref, onMounted, watch, computed } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRouter, useRoute } from 'vue-router'
 import { useAuthStore } from '@/modules/auth/store/auth.store'
 import { useToast } from '@/shared/composables/useToast'
 import { useChat } from '@/modules/chat/composables/useChat'
+import { useLiveRefresh } from '@/shared/composables/useLiveRefresh'
+import { isReadOnly } from '@/modules/chat/utils'
 import { supabase } from '@/lib/supabase'
 import type { Conversation } from '@/types/database'
 import ConversationList from '@/modules/chat/components/ConversationList.vue'
 import ChatWindow from '@/modules/chat/components/ChatWindow.vue'
 import AppSpinner from '@/shared/components/AppSpinner.vue'
 
+// La conversación abierta vive en la URL (/chat/:conversationId): así el botón
+// "atrás" del celular vuelve a la lista. Con ?job=<id> se abre la conversación
+// de ese trabajo (lo usan los botones "Ir al chat").
 const props = defineProps<{ conversationId?: string }>()
 const router = useRouter()
+const route = useRoute()
 const auth = useAuthStore()
 const toast = useToast()
 
 const userId = computed(() => auth.user!.id)
-const { conversations, messages, loadingConvs, loadingMsgs, fetchConversations, fetchMessages, subscribeToMessages, sendMessage } = useChat(userId.value)
+const base = computed(() => (auth.isProfessional ? '/professional' : '/client'))
+const {
+  conversations, messages, loadingConvs, loadingMsgs,
+  fetchConversations, fetchMessages, subscribeToMessages, unsubscribe, sendMessage
+} = useChat(userId.value)
 
-const selectedConv = ref<Conversation | null>(null)
-const mobileShowChat = ref(false)
+const selectedConv = computed<Conversation | null>(() =>
+  conversations.value.find(c => c.id === props.conversationId) ?? null
+)
 const agreedAmount = ref<number | null>(null)
 
 onMounted(async () => {
   await fetchConversations()
-  if (props.conversationId) {
-    const found = conversations.value.find(c => c.id === props.conversationId)
-    if (found) openConversation(found)
+  const jobId = route.query.job as string | undefined
+  if (jobId && !props.conversationId) {
+    const conv = conversations.value.find(c => c.job_id === jobId)
+    if (conv) router.replace(`${base.value}/chat/${conv.id}`)
   }
 })
 
-watch(() => props.conversationId, (id) => {
-  if (id) {
-    const found = conversations.value.find(c => c.id === id)
-    if (found) openConversation(found)
-  }
-})
+// Cada vez que cambia la conversación abierta: mensajes, tiempo real y monto
+watch(() => selectedConv.value?.id, (id) => {
+  if (!id || !selectedConv.value) { unsubscribe(); return }
+  fetchMessages(id)
+  subscribeToMessages(id)
+  fetchAgreedAmount(selectedConv.value)
+}, { immediate: true })
+
+// Mensajes nuevos o leídos en cualquier conversación: la lista se actualiza sola
+useLiveRefresh([{ table: 'messages' }], () => fetchConversations({ silent: true }))
 
 function openConversation(conv: Conversation) {
-  selectedConv.value = conv
-  mobileShowChat.value = true
-  fetchMessages(conv.id)
-  subscribeToMessages(conv.id)
-  fetchAgreedAmount(conv)
+  router.push(`${base.value}/chat/${conv.id}`)
+}
+
+function backToList() {
+  router.push(`${base.value}/chat`)
 }
 
 async function fetchAgreedAmount(conv: Conversation) {
   agreedAmount.value = null
-  const jobId = (conv as any).job?.id
-  if (!jobId) return
+  if (!conv.job_id) return
   const { data } = await supabase
     .from('job_quotes')
     .select('amount')
-    .eq('job_id', jobId)
+    .eq('job_id', conv.job_id)
     .eq('professional_id', conv.professional_id)
     .eq('status', 'accepted')
     .maybeSingle()
-  agreedAmount.value = (data as any)?.amount ?? null
+  agreedAmount.value = (data as { amount: number } | null)?.amount ?? null
 }
 
 function goToJob() {
-  const jobId = (selectedConv.value as any)?.job?.id
-  if (!jobId) return
-  const isClient = selectedConv.value?.client_id === userId.value
-  router.push(`${isClient ? '/client' : '/professional'}/jobs/${jobId}`)
+  if (selectedConv.value?.job_id) router.push(`${base.value}/jobs/${selectedConv.value.job_id}`)
 }
 
 async function handleSend(body: string) {
   if (!selectedConv.value) return
+  if (isReadOnly(selectedConv.value)) {
+    toast.error('Este trabajo fue cancelado: el chat queda solo para leer.')
+    return
+  }
   try {
     await sendMessage(selectedConv.value.id, body)
   } catch (err: unknown) {
-    toast.error(err instanceof Error ? err.message : 'Error al enviar')
+    toast.error(err instanceof Error ? err.message : 'No pudimos enviar el mensaje.')
   }
 }
 </script>
 
 <template>
   <div class="absolute inset-0 flex bg-white">
-    <!-- Conversation list (always visible on md+, hidden on mobile when chat is open) -->
-    <div
-      :class="[
-        'flex flex-col bg-white w-full',
-        mobileShowChat ? 'hidden' : 'flex'
-      ]"
-    >
-      <div class="px-4 py-3 border-b border-azul-gris/10">
-        <h1 class="font-semibold text-dark">Conversaciones</h1>
+    <!-- Lista de conversaciones (se oculta con una conversación abierta) -->
+    <div v-if="!selectedConv" class="flex flex-col w-full">
+      <div class="px-4 py-3 border-b border-azul-medio/15 shrink-0">
+        <h1 class="text-base font-bold text-dark">Mensajes</h1>
       </div>
       <div class="flex-1 overflow-y-auto">
         <AppSpinner v-if="loadingConvs" class="py-8" />
         <ConversationList
           v-else
           :conversations="conversations"
-          :selected-id="selectedConv?.id"
           :user-id="userId"
           @select="openConversation"
         />
       </div>
     </div>
 
-    <!-- Chat window -->
-    <div
-      :class="[
-        'flex-1 flex flex-col',
-        !mobileShowChat ? 'hidden' : 'flex'
-      ]"
-    >
+    <!-- Conversación abierta -->
+    <div v-else class="flex-1 flex flex-col min-w-0">
       <ChatWindow
-        v-if="selectedConv"
         :conversation="selectedConv"
         :messages="messages"
         :loading="loadingMsgs"
         :user-id="userId"
         :agreed-amount="agreedAmount"
         @send="handleSend"
-        @back="mobileShowChat = false"
+        @back="backToList"
         @continue="goToJob"
       />
     </div>

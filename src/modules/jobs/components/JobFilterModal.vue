@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, computed } from 'vue'
+import CategoryIcon from '@/shared/components/CategoryIcon.vue'
 
 export interface JobFilters {
   estado: string
@@ -12,6 +13,9 @@ const props = defineProps<{
   categories: { id: string; name: string }[]
   showEstado?: boolean
   initial: JobFilters
+  // Para el botón "Ver 5 trabajos": cuántos resultados daría lo elegido
+  countFor?: (filters: JobFilters) => number
+  noun?: { singular: string; plural: string }
 }>()
 
 const emit = defineEmits<{ close: []; apply: [filters: JobFilters] }>()
@@ -56,13 +60,22 @@ function clear() {
   maxDistance.value = null
 }
 
+const draft = computed<JobFilters>(() => ({
+  estado: estado.value,
+  urgencias: [...urgencias.value],
+  rubros: [...rubros.value],
+  maxDistance: maxDistance.value
+}))
+
+// "Ver 5 trabajos" (o "Aplicar filtros" si la vista no informa la cantidad)
+const applyLabel = computed(() => {
+  if (!props.countFor || !props.noun) return 'Aplicar filtros'
+  const n = props.countFor(draft.value)
+  return `Ver ${n} ${n === 1 ? props.noun.singular : props.noun.plural}`
+})
+
 function apply() {
-  emit('apply', {
-    estado: estado.value,
-    urgencias: [...urgencias.value],
-    rubros: [...rubros.value],
-    maxDistance: maxDistance.value
-  })
+  emit('apply', draft.value)
 }
 
 const pillBase = 'px-3.5 py-1.5 rounded-full text-sm font-medium border transition-all'
@@ -120,9 +133,10 @@ function sel(active: boolean) {
               v-for="c in categories"
               :key="c.id"
               type="button"
-              :class="[pillBase, sel(rubros.includes(c.id))]"
+              :class="[pillBase, sel(rubros.includes(c.id)), 'inline-flex items-center gap-1.5']"
               @click="toggleRubro(c.id)"
             >
+              <CategoryIcon :name="c.name" />
               {{ c.name }}
             </button>
           </div>
@@ -144,16 +158,16 @@ function sel(active: boolean) {
 
         <div class="flex gap-3">
           <button
-            class="px-5 py-3 rounded-xl border border-azul-medio/25 text-azul-medio font-semibold active:scale-95 transition-transform"
+            class="px-5 py-3 rounded-button border border-azul-medio/25 text-azul-medio font-semibold active:scale-95 transition-transform"
             @click="clear"
           >
             Limpiar
           </button>
           <button
-            class="flex-1 bg-azul-acero hover:bg-azul-acero-dark text-white font-semibold py-3 rounded-xl transition-colors active:scale-[0.99]"
+            class="flex-1 bg-azul-acero hover:bg-azul-acero-dark text-white font-semibold py-3 rounded-button transition-colors active:scale-[0.99]"
             @click="apply"
           >
-            Aplicar filtros
+            {{ applyLabel }}
           </button>
         </div>
       </div>

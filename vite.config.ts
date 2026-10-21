@@ -14,6 +14,7 @@ export default defineConfig({
       manifest: {
         name: 'Zapp',
         short_name: 'Zapp',
+        lang: 'es',
         description: 'Conectá con profesionales cerca tuyo',
         theme_color: '#FEBD00',
         background_color: '#F9EFE5',

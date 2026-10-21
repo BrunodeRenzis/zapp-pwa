@@ -8,6 +8,8 @@ import type { Profile, ServiceCategory } from '@/types/database'
 import AppSpinner from '@/shared/components/AppSpinner.vue'
 import ProfessionalListCard from '@/modules/profiles/components/ProfessionalListCard.vue'
 import FavoritesPanel from '@/modules/favorites/components/FavoritesPanel.vue'
+import CategoryIcon from '@/shared/components/CategoryIcon.vue'
+import AppToggleChip from '@/shared/components/AppToggleChip.vue'
 
 interface ProRow extends Profile {
   services?: { category?: { id: string; name: string } }[]
@@ -41,8 +43,14 @@ const showRubros = ref(false)
 const rubrosRef = ref<HTMLElement | null>(null)
 onClickOutside(rubrosRef, () => { showRubros.value = false })
 
+// "Más cercanos" se prende y apaga como los demás filtros (cambia el orden)
+const sortByDistance = computed({
+  get: () => sortBy.value === 'cercania',
+  set: (on: boolean) => { sortBy.value = on ? 'cercania' : 'relevancia' }
+})
+
 const rubroLabel = computed(() =>
-  categories.value.find(c => c.id === rubroFilter.value)?.name ?? 'Todos los rubros'
+  categories.value.find(c => c.id === rubroFilter.value)?.name ?? 'Rubros'
 )
 function selectRubro(id: string) {
   rubroFilter.value = id
@@ -136,7 +144,7 @@ const filtered = computed(() => {
         type="button"
         :aria-selected="tab === 'buscar'"
         aria-controls="panel-profesionales"
-        class="rounded-full py-2 text-sm font-semibold transition-colors"
+        class="rounded-button py-2 text-sm font-semibold transition-colors"
         :class="tab === 'buscar' ? 'bg-azul-acero text-white' : 'text-dark'"
         @click="selectTab('buscar')"
       >
@@ -148,7 +156,7 @@ const filtered = computed(() => {
         type="button"
         :aria-selected="tab === 'favoritos'"
         aria-controls="panel-profesionales"
-        class="rounded-full py-2 text-sm font-semibold transition-colors"
+        class="rounded-button py-2 text-sm font-semibold transition-colors"
         :class="tab === 'favoritos' ? 'bg-azul-acero text-white' : 'text-dark'"
         @click="selectTab('favoritos')"
       >
@@ -174,16 +182,20 @@ const filtered = computed(() => {
     </div>
 
     <!-- Filtros -->
-    <div class="flex flex-wrap items-center gap-2 mb-5  scrollbar-hide pb-1">
+    <!-- Una sola fila; el botón de rubro tiene ancho fijo para que, al elegir
+         uno, los demás botones no se muevan -->
+    <div class="flex items-center gap-2 mb-5">
       <div ref="rubrosRef" class="relative shrink-0">
         <!-- Botón -->
         <button
           type="button"
-          class="flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-sm font-semibold transition-colors"
-          :class="rubroFilter ? 'bg-terracota border-terracota text-white' : 'bg-white border-azul-medio/20 text-dark'"
+          class="w-[152px] flex items-center gap-1.5 rounded-button border px-3 py-1.5 text-[13px] font-semibold transition-colors"
+          :class="rubroFilter ? 'bg-azul-acero border-azul-acero text-white' : 'bg-white border-azul-medio/25 text-dark'"
+          :aria-expanded="showRubros"
           @click="showRubros = !showRubros"
         >
-          {{ rubroLabel }}
+          <CategoryIcon :name="rubroFilter ? rubroLabel : 'todos'" :size="15" />
+          <span class="flex-1 min-w-0 truncate text-left">{{ rubroLabel }}</span>
           <svg
             width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
             stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
@@ -200,41 +212,30 @@ const filtered = computed(() => {
         >
           <button
             type="button"
-            class="w-full text-left px-3 py-2 text-sm rounded-lg transition-colors"
+            class="w-full flex items-center gap-2 text-left px-3 py-2 text-sm rounded-lg transition-colors"
             :class="!rubroFilter ? 'bg-terracota/10 text-terracota font-semibold' : 'text-dark hover:bg-crema'"
             @click="selectRubro('')"
           >
+            <CategoryIcon name="todos" :size="16" />
             Todos los rubros
           </button>
           <button
             v-for="cat in categories"
             :key="cat.id"
             type="button"
-            class="w-full text-left px-3 py-2 text-sm rounded-lg transition-colors"
+            class="w-full flex items-center gap-2 text-left px-3 py-2 text-sm rounded-lg transition-colors"
             :class="rubroFilter === cat.id ? 'bg-terracota/10 text-terracota font-semibold' : 'text-dark hover:bg-crema'"
             @click="selectRubro(cat.id)"
           >
+            <CategoryIcon :name="cat.name" :size="16" />
             {{ cat.name }}
           </button>
         </div>
       </div>
 
-      <button
-        class="shrink-0 rounded-full border px-3.5 py-1.5 text-sm font-semibold transition-colors"
-        :class="onlyTopRated ? 'bg-azul-acero border-azul-acero text-white' : 'bg-white border-azul-medio/20 text-dark'"
-        @click="onlyTopRated = !onlyTopRated"
-      >
-        ★ 4+
-      </button>
+      <AppToggleChip v-model="onlyTopRated" label="★ 4+" />
 
-      <button
-        v-if="hasLocation"
-        class="shrink-0 rounded-full border px-3.5 py-1.5 text-sm font-semibold transition-colors"
-        :class="sortBy === 'cercania' ? 'bg-azul-acero border-azul-acero text-white' : 'bg-white border-azul-medio/20 text-dark'"
-        @click="sortBy = sortBy === 'cercania' ? 'relevancia' : 'cercania'"
-      >
-        Más cercanos
-      </button>
+      <AppToggleChip v-if="hasLocation" v-model="sortByDistance" label="Más cercanos" />
     </div>
 
     <AppSpinner v-if="loading" class="py-16" />
