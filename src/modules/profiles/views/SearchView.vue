@@ -41,7 +41,10 @@ const onlyTopRated = ref(false)
 
 const showRubros = ref(false)
 const rubrosRef = ref<HTMLElement | null>(null)
-onClickOutside(rubrosRef, () => { showRubros.value = false })
+
+onClickOutside(rubrosRef, () => {
+  showRubros.value = false
+})
 
 // "Más cercanos" se prende y apaga como los demás filtros (cambia el orden)
 const sortByDistance = computed({
@@ -52,6 +55,7 @@ const sortByDistance = computed({
 const rubroLabel = computed(() =>
   categories.value.find(c => c.id === rubroFilter.value)?.name ?? 'Rubros'
 )
+
 function selectRubro(id: string) {
   rubroFilter.value = id
   showRubros.value = false
@@ -60,60 +64,116 @@ function selectRubro(id: string) {
 const sortBy = ref<'relevancia' | 'cercania'>('relevancia')
 
 const hasLocation = computed(() =>
-  auth.profile?.latitude != null && auth.profile?.longitude != null
+  auth.profile?.latitude != null &&
+  auth.profile?.longitude != null
 )
 
-function haversineKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
+function haversineKm(
+  lat1: number,
+  lon1: number,
+  lat2: number,
+  lon2: number
+): number {
   const R = 6371
   const dLat = (lat2 - lat1) * Math.PI / 180
   const dLon = (lon2 - lon1) * Math.PI / 180
-  const a = Math.sin(dLat / 2) ** 2 +
-    Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLon / 2) ** 2
+
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(lat1 * Math.PI / 180) *
+    Math.cos(lat2 * Math.PI / 180) *
+    Math.sin(dLon / 2) ** 2
+
   return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
 }
 
 onMounted(async () => {
-  const [prosRes, catsRes] = await Promise.all([
-    supabase
-      .from('profiles')
-      .select('*, services:professional_services(category:service_categories(id, name))')
-      .eq('role', 'professional')
-      .eq('is_active', true)
-      .eq('is_blocked', false),
-    supabase.from('service_categories').select('*').eq('is_active', true).order('name')
-  ])
+  try {
+    const [prosRes, catsRes] = await Promise.all([
+      supabase
+        .from('profiles')
+        .select(`
+          *,
+          services:professional_services(
+            category:service_categories(id, name)
+          )
+        `)
+        .eq('role', 'professional')
+        .eq('is_active', true)
+        .eq('is_blocked', false)
+        .eq('is_verified', true),
 
-  const cLat = auth.profile?.latitude
-  const cLng = auth.profile?.longitude
+      supabase
+        .from('service_categories')
+        .select('*')
+        .eq('is_active', true)
+        .order('name')
+    ])
 
-  pros.value = ((prosRes.data ?? []) as ProRow[]).map(p => ({
-    ...p,
-    _distance: (cLat != null && cLng != null && p.latitude != null && p.longitude != null)
-      ? haversineKm(cLat, cLng, p.latitude, p.longitude)
-      : null
-  }))
-  categories.value = (catsRes.data as ServiceCategory[]) ?? []
-  loading.value = false
+    if (prosRes.error) {
+      throw prosRes.error
+    }
+
+    if (catsRes.error) {
+      throw catsRes.error
+    }
+
+    const cLat = auth.profile?.latitude
+    const cLng = auth.profile?.longitude
+
+    pros.value = ((prosRes.data ?? []) as ProRow[]).map(p => ({
+      ...p,
+      _distance:
+        cLat != null &&
+        cLng != null &&
+        p.latitude != null &&
+        p.longitude != null
+          ? haversineKm(
+              cLat,
+              cLng,
+              p.latitude,
+              p.longitude
+            )
+          : null
+    }))
+
+    categories.value = (catsRes.data as ServiceCategory[]) ?? []
+  } catch (error) {
+    console.error('Error al cargar profesionales:', error)
+    pros.value = []
+    categories.value = []
+  } finally {
+    loading.value = false
+  }
 })
 
 function rubrosOf(p: ProRow): string[] {
-  return (p.services ?? []).map(s => s.category?.name).filter(Boolean) as string[]
+  return (p.services ?? [])
+    .map(s => s.category?.name)
+    .filter(Boolean) as string[]
 }
 
 const filtered = computed(() => {
   let list = pros.value.slice()
 
   if (search.value.trim()) {
-    const q = search.value.toLowerCase()
+    const q = search.value.trim().toLowerCase()
+
     list = list.filter(p =>
       p.full_name?.toLowerCase().includes(q) ||
       p.professional_title?.toLowerCase().includes(q) ||
       rubrosOf(p).some(r => r.toLowerCase().includes(q))
     )
   }
+
   if (rubroFilter.value) {
-    list = list.filter(p => (p.services ?? []).some(s => s.category?.id === rubroFilter.value))
+    list = list.filter(p =>
+      (p.services ?? []).some(
+        s => s.category?.id === rubroFilter.value
+      )
+    )
   }
+
   if (onlyTopRated.value) {
     list = list.filter(p => (p.rating_avg ?? 0) >= 4)
   }
@@ -122,14 +182,23 @@ const filtered = computed(() => {
     if (sortBy.value === 'cercania') {
       const da = a._distance ?? Infinity
       const db = b._distance ?? Infinity
-      if (da !== db) return da - db
+
+      if (da !== db) {
+        return da - db
+      }
     }
-    // relevancia: premium primero, luego rating
+
+    // Relevancia: premium primero y luego valoración.
     const pa = a.is_premium ? 1 : 0
     const pb = b.is_premium ? 1 : 0
-    if (pb !== pa) return pb - pa
+
+    if (pb !== pa) {
+      return pb - pa
+    }
+
     return (b.rating_avg ?? 0) - (a.rating_avg ?? 0)
   })
+
   return list
 })
 </script>
@@ -170,9 +239,21 @@ const filtered = computed(() => {
     <template v-else>
     <!-- Buscador -->
     <div class="relative mb-3">
-      <svg class="absolute left-3 top-1/2 -translate-y-1/2 text-azul-medio/50" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <circle cx="11" cy="11" r="8" /><path d="M21 21l-4.35-4.35" />
+      <svg
+        class="absolute left-3 top-1/2 -translate-y-1/2 text-azul-medio/50"
+        width="18"
+        height="18"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <circle cx="11" cy="11" r="8" />
+        <path d="M21 21l-4.35-4.35" />
       </svg>
+
       <input
         v-model="search"
         type="text"
@@ -186,7 +267,6 @@ const filtered = computed(() => {
          uno, los demás botones no se muevan -->
     <div class="flex items-center gap-2 mb-5">
       <div ref="rubrosRef" class="relative shrink-0">
-        <!-- Botón -->
         <button
           type="button"
           class="w-[152px] flex items-center gap-1.5 rounded-button border px-3 py-1.5 text-[13px] font-semibold transition-colors"
@@ -197,15 +277,21 @@ const filtered = computed(() => {
           <CategoryIcon :name="rubroFilter ? rubroLabel : 'todos'" :size="15" />
           <span class="flex-1 min-w-0 truncate text-left">{{ rubroLabel }}</span>
           <svg
-            width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-            stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
-            class="transition-transform" :class="showRubros ? 'rotate-180' : ''"
+            width="15"
+            height="15"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            class="transition-transform"
+            :class="showRubros ? 'rotate-180' : ''"
           >
             <path d="M6 9l6 6 6-6" />
           </svg>
         </button>
 
-        <!-- Panel desplegado -->
         <div
           v-if="showRubros"
           class="absolute left-0 top-11 z-20 w-48 bg-white rounded-xl border border-azul-medio/15 shadow-lg p-1.5 max-h-72 overflow-y-auto"
@@ -219,6 +305,7 @@ const filtered = computed(() => {
             <CategoryIcon name="todos" :size="16" />
             Todos los rubros
           </button>
+
           <button
             v-for="cat in categories"
             :key="cat.id"
@@ -238,13 +325,18 @@ const filtered = computed(() => {
       <AppToggleChip v-if="hasLocation" v-model="sortByDistance" label="Más cercanos" />
     </div>
 
+    <!-- Cargando -->
     <AppSpinner v-if="loading" class="py-16" />
 
-    <div v-else-if="!filtered.length" class="text-center py-16 text-azul-medio text-sm">
+    <!-- Sin resultados -->
+    <div
+      v-else-if="!filtered.length"
+      class="text-center py-16 text-azul-medio text-sm"
+    >
       No encontramos profesionales con esos filtros.
     </div>
 
-    <!-- Lista -->
+    <!-- Lista de profesionales verificados (misma tarjeta que Favoritos) -->
     <div v-else class="flex flex-col gap-3">
       <ProfessionalListCard
         v-for="p in filtered"

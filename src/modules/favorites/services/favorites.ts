@@ -4,10 +4,10 @@ import type { Profile } from '@/types/database'
 // Datos de un profesional que se muestran en las tarjetas de búsqueda y favoritos
 export type ProfessionalSummary = Pick<
   Profile,
-  'id' | 'full_name' | 'avatar_url' | 'professional_title' | 'is_premium' | 'rating_avg' | 'rating_count' | 'city'
+  'id' | 'full_name' | 'avatar_url' | 'professional_title' | 'is_premium' | 'rating_avg' | 'rating_count' | 'city' | 'is_verified'
 >
 
-const PRO_FIELDS = 'id, full_name, avatar_url, professional_title, is_premium, rating_avg, rating_count, city'
+const PRO_FIELDS = 'id, full_name, avatar_url, professional_title, is_premium, rating_avg, rating_count, city, is_verified'
 
 /** Favoritos del cliente, del último guardado al primero. */
 export async function fetchFavoriteProfessionals(clientId: string): Promise<ProfessionalSummary[]> {

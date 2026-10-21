@@ -3,6 +3,7 @@ import { useRouter } from 'vue-router'
 import type { ProfessionalSummary } from '@/modules/favorites/services/favorites'
 import FavoriteButton from '@/modules/favorites/components/FavoriteButton.vue'
 import PremiumBadge from '@/shared/components/PremiumBadge.vue'
+import VerifiedIcon from '@/assets/icons/VerifiedIcon.vue'
 
 // Tarjeta de un profesional (búsqueda y favoritos). El área que abre el perfil
 // y el ♥ son botones separados: un botón dentro de otro es HTML inválido.
@@ -31,6 +32,7 @@ const router = useRouter()
       <div class="flex-1 min-w-0">
         <div class="flex items-center gap-1.5">
           <p class="font-bold text-dark text-sm leading-tight truncate">{{ professional.full_name }}</p>
+          <VerifiedIcon v-if="professional.is_verified === true" class="w-4 h-4 shrink-0" aria-label="Profesional verificado" />
           <PremiumBadge v-if="professional.is_premium" label="PRO" sr-text="Profesional Premium" />
         </div>
         <p class="text-xs text-azul-medio truncate">
