@@ -5,6 +5,7 @@ import { useRouter, type RouteLocationRaw } from 'vue-router'
 // finalizar, calificar...). Van dentro del layout, así que la barra de abajo
 // sigue disponible. Si no hay a dónde volver en el historial (se llegó por un
 // link o desde MercadoPago), "Volver" lleva a `fallback` en vez de no hacer nada.
+// El slot `action` va a la derecha (ej. el ♥ de favoritos en el perfil público).
 const props = defineProps<{ title: string; fallback: RouteLocationRaw }>()
 const router = useRouter()
 
@@ -26,5 +27,8 @@ function back() {
     <h1 class="absolute inset-x-0 px-24 text-center text-base font-bold text-dark truncate pointer-events-none">
       {{ title }}
     </h1>
+    <div v-if="$slots.action" class="relative z-10 ml-auto -my-1.5 -mr-2">
+      <slot name="action" />
+    </div>
   </div>
 </template>

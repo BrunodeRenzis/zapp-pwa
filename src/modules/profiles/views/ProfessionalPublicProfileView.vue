@@ -8,6 +8,11 @@ import { usePremiumGate } from '@/shared/composables/usePremiumGate'
 import { timeAgo, formatCurrency } from '@/shared/utils/formatters'
 import type { Profile, PortfolioItem, Certifications } from '@/types/database'
 import AppSpinner from '@/shared/components/AppSpinner.vue'
+import AppSubHeader from '@/shared/components/AppSubHeader.vue'
+import AppSection from '@/shared/components/AppSection.vue'
+import AppCard from '@/shared/components/AppCard.vue'
+import AppButton from '@/shared/components/AppButton.vue'
+import AppIcon from '@/shared/components/AppIcon.vue'
 import VerifiedIcon from '@/assets/icons/VerifiedIcon.vue'
 import CertificationsCarousel from '@/modules/profiles/components/CertificationsCarousel.vue'
 import FavoriteButton from '@/modules/favorites/components/FavoriteButton.vue'
@@ -42,6 +47,19 @@ const quoteId = computed(() => route.query.q as string | undefined)
 const activeQuoteAmount = ref<number | null>(null)
 
 const isClientView = computed(() => router.currentRoute.value.path.startsWith('/client'))
+
+// "Volver" sin historial (se entró por un link): a Buscar o a Inicio según el rol
+const backFallback = computed(() => (isClientView.value ? '/client/search' : '/professional/feed'))
+
+const firstName = computed(() => profile.value?.full_name?.trim().split(/\s+/)[0] ?? '')
+
+// Debajo del nombre: título y ciudad; sin título, sus rubros
+const headerSubtitle = computed(() => {
+  const p = profile.value
+  if (!p) return ''
+  const what = p.professional_title || categories.value.join(' · ') || 'Profesional'
+  return p.city ? `${what} · ${p.city}` : what
+})
 
 const certificationCategories = computed(() => {
   const seen = new Map<string, { id: string; name: string }>()
@@ -115,11 +133,12 @@ function continueToPayment() {
 }
 
 function portfolioTitle(item: PortfolioItem): string {
-  const d = item as any
-  const category = d.job?.category?.name ?? ''
-  const client = d.job?.client?.full_name ?? ''
-  if (category && client) return `${category} — ${client}`
-  return category || d.job?.title || 'Trabajo'
+  return item.job?.title || item.job?.category?.name || 'Trabajo'
+}
+// "Electricista · 4 fotos"
+function portfolioMeta(item: PortfolioItem): string {
+  const photos = item.before_photos.length + item.after_photos.length
+  return [item.job?.category?.name, `${photos} foto${photos === 1 ? '' : 's'}`].filter(Boolean).join(' · ')
 }
 function portfolioThumb(item: PortfolioItem): string | null {
   return item.before_photos[0] ?? item.after_photos[0] ?? null
@@ -143,140 +162,162 @@ function contactDirect() {
 </script>
 
 <template>
-  <div class="relative min-h-full">
-    <button class="inline-flex items-center gap-1 bg-terracota hover:bg-terracota-dark text-white text-sm font-semibold px-3.5 py-1.5 rounded-button active:scale-95 transition-all mt-4 ml-4" @click="router.back()">
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6" /></svg>
-      Volver
-    </button>
+  <!-- Mismo orden que Mi perfil del profesional (es lo que ven los clientes):
+       encabezado → Sobre … → Acreditaciones → Trabajos realizados → Reseñas -->
+  <div class="h-full flex flex-col">
+    <AppSubHeader title="Perfil del profesional" :fallback="backFallback">
+      <template v-if="profile && auth.isClient" #action>
+        <FavoriteButton :professional-id="profile.id" />
+      </template>
+    </AppSubHeader>
 
     <AppSpinner v-if="loading" class="py-16" />
 
     <template v-else-if="profile">
-      <div class="px-4 pt-4 pb-28">
-        <div class="flex items-center gap-4 mb-4">
-          <div class="w-16 h-16 rounded-full bg-azul-medio/10 flex items-center justify-center shrink-0 overflow-hidden">
+      <div class="flex-1 min-h-0 overflow-y-auto px-4 py-6 flex flex-col gap-6">
+        <!-- Encabezado: foto, nombre (verificado, PRO) y título; a la derecha, la calificación -->
+        <div class="flex items-center gap-3">
+          <div class="w-16 h-16 rounded-full bg-terracota/20 text-terracota flex items-center justify-center text-2xl font-bold overflow-hidden shrink-0">
             <img v-if="profile.avatar_url" :src="profile.avatar_url" class="w-full h-full object-cover" alt="" />
-            <span v-else class="text-2xl font-bold text-azul-medio">{{ profile.full_name?.charAt(0)?.toUpperCase() ?? '?' }}</span>
+            <template v-else>{{ profile.full_name?.charAt(0)?.toUpperCase() ?? '?' }}</template>
           </div>
-          <div class="min-w-0 flex-1">
-            <div class="flex items-center gap-2">
-              <h1 class="text-xl font-bold text-dark leading-tight">{{ profile.full_name }}</h1>
-              <VerifiedIcon
-                v-if="profile.is_verified === true"
-                class="w-4 h-4 shrink-0 text-azul-acero"
-              />
-              <PremiumBadge v-if="profile.is_premium" label="PRO" sr-text="Profesional Premium" />
+          <div class="flex-1 min-w-0">
+            <div class="flex items-center gap-1.5 min-w-0">
+              <h1 class="text-xl font-bold text-dark leading-tight line-clamp-2 break-words">{{ profile.full_name }}</h1>
+              <VerifiedIcon v-if="profile.is_verified === true" class="w-4 h-4 shrink-0" aria-label="Profesional verificado" />
             </div>
-            <p class="text-sm text-azul-medio">
-              {{ profile.professional_title }}<span v-if="profile.city"> · {{ profile.city }}</span>
+            <p class="text-sm text-azul-medio leading-snug line-clamp-2 break-words">{{ headerSubtitle }}</p>
+            <PremiumBadge v-if="profile.is_premium" label="PRO" sr-text="Profesional Premium" class="mt-1" />
+          </div>
+          <div class="shrink-0 text-right">
+            <template v-if="profile.rating_count">
+              <p class="text-lg font-bold text-dark leading-tight">
+                <span class="text-amarillo">★</span> {{ Number(profile.rating_avg ?? 0).toFixed(1) }}
+              </p>
+              <p class="text-xs text-azul-medio">
+                {{ profile.rating_count }} reseña{{ profile.rating_count === 1 ? '' : 's' }}
+              </p>
+            </template>
+            <p v-else class="text-xs text-azul-medio">Sin reseñas<br />todavía</p>
+          </div>
+        </div>
+
+        <!-- Sobre …: descripción y rubros -->
+        <AppSection v-if="profile.description || categories.length" :title="`Sobre ${firstName || 'el profesional'}`">
+          <AppCard class="flex flex-col gap-3">
+            <p v-if="profile.description" class="text-sm text-azul-medio-dark leading-relaxed whitespace-pre-line">
+              {{ profile.description }}
             </p>
-            <div class="flex items-center gap-1 text-sm mt-0.5">
-              <span class="text-amarillo">★</span>
-              <span class="font-semibold text-dark">{{ Number(profile.rating_avg ?? 0).toFixed(1) }}</span>
-              <span class="text-azul-medio text-xs">· {{ profile.rating_count ?? 0 }} reseñas</span>
+            <div v-if="categories.length" class="flex flex-wrap gap-1.5">
+              <span
+                v-for="cat in categories"
+                :key="cat"
+                class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-azul-acero/10 text-azul-acero text-xs font-semibold"
+              >
+                <CategoryIcon :name="cat" :size="13" />
+                {{ cat }}
+              </span>
             </div>
-          </div>
-          <!-- Favoritos: solo para clientes -->
-          <FavoriteButton v-if="auth.isClient" :professional-id="profile.id" />
-        </div>
+          </AppCard>
+        </AppSection>
 
-        <div v-if="categories.length" class="flex flex-wrap gap-2 mb-4">
-          <span
-            v-for="cat in categories"
-            :key="cat"
-            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-azul-medio/15 text-xs font-medium text-dark"
-          >
-            <CategoryIcon :name="cat" class="text-terracota" />
-            {{ cat }}
-          </span>
-        </div>
+        <AppSection title="Acreditaciones">
+          <AppCard v-if="!certifications.length">
+            <p class="text-sm text-azul-medio text-center py-2">
+              {{ firstName || 'Este profesional' }} todavía no tiene acreditaciones verificadas.
+            </p>
+          </AppCard>
+          <CertificationsCarousel
+            v-else
+            :certifications="certifications"
+            :categories="certificationCategories"
+          />
+        </AppSection>
 
-        <p v-if="profile.description" class="text-sm text-azul-medio leading-relaxed mb-6">
-          {{ profile.description }}
-        </p>
-
-        <h2 class="text-[11px] font-semibold uppercase tracking-wide text-azul-medio mb-2">Acreditaciones</h2>
-        <div v-if="!certifications.length" class="text-sm text-azul-medio/70 bg-crema/60 rounded-xl py-6 text-center mb-6">
-          {{ profile.full_name }} todavía no tiene acreditaciones verificadas.
-        </div>
-        <CertificationsCarousel
-          v-else
-          class="mb-6"
-          :certifications="certifications"
-          :categories="certificationCategories"
-        />
-
-        <h2 class="text-[11px] font-semibold uppercase tracking-wide text-azul-medio mb-2">Galería de trabajos</h2>
-        <div v-if="!portfolioItems.length" class="text-sm text-azul-medio/70 bg-crema/60 rounded-xl py-6 text-center mb-6">
-          {{ profile.full_name }} todavía no tiene trabajos en su galería.
-        </div>
-        <div v-else class="flex gap-3 overflow-x-auto scrollbar-hide pb-1 mb-6">
-          <button
-            v-for="item in portfolioItems"
-            :key="item.id"
-            type="button"
-            class="shrink-0 w-32 text-left active:scale-[0.98] transition-transform"
-            @click="goToDetail(item)"
-          >
-            <div class="w-32 h-28 rounded-xl overflow-hidden bg-crema border border-azul-medio/15">
-              <img v-if="portfolioThumb(item)" :src="portfolioThumb(item)!" class="w-full h-full object-cover" alt="" />
-              <div v-else class="w-full h-full flex items-center justify-center text-azul-medio/40 text-2xl">📷</div>
+        <AppSection title="Trabajos realizados">
+          <AppCard :padding="false" class="overflow-hidden">
+            <div v-if="!portfolioItems.length" class="text-center px-6 py-6">
+              <span class="w-11 h-11 mx-auto mb-2 rounded-full bg-azul-acero/10 text-azul-acero flex items-center justify-center">
+                <AppIcon name="camera" :size="20" />
+              </span>
+              <p class="text-sm text-azul-medio">{{ firstName || 'Este profesional' }} todavía no tiene trabajos en su galería.</p>
             </div>
-            <p class="text-xs text-dark font-medium mt-1.5 leading-tight truncate">{{ portfolioTitle(item) }}</p>
-          </button>
-        </div>
+            <ul v-else class="divide-y divide-azul-gris/10">
+              <li v-for="item in portfolioItems" :key="item.id">
+                <button
+                  type="button"
+                  class="w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-crema/50 transition-colors"
+                  @click="goToDetail(item)"
+                >
+                  <div class="w-14 h-14 rounded-lg overflow-hidden shrink-0 bg-crema text-azul-medio/40 flex items-center justify-center">
+                    <img v-if="portfolioThumb(item)" :src="portfolioThumb(item)!" class="w-full h-full object-cover" :alt="portfolioTitle(item)" />
+                    <AppIcon v-else name="camera" :size="20" />
+                  </div>
+                  <div class="flex-1 min-w-0">
+                    <p class="text-sm font-semibold text-dark leading-tight truncate">{{ portfolioTitle(item) }}</p>
+                    <p class="text-xs text-azul-medio mt-0.5">{{ portfolioMeta(item) }}</p>
+                  </div>
+                  <AppIcon name="chevron-right" :size="18" class="text-azul-medio/50 shrink-0" />
+                </button>
+              </li>
+            </ul>
+          </AppCard>
+        </AppSection>
 
-        <h2 class="text-[11px] font-semibold uppercase tracking-wide text-azul-medio mb-2">Reseñas</h2>
-        <div v-if="!reviews.length" class="text-sm text-azul-medio/70 bg-crema/60 rounded-xl py-6 text-center">
-          Todavía no tiene reseñas.
-        </div>
-        <div v-else class="flex flex-col gap-2.5">
-          <div
-            v-for="(r, i) in reviews"
-            :key="i"
-            class="bg-white rounded-xl border border-azul-medio/10 p-3.5 shadow-[0_1px_3px_rgba(30,42,53,0.06)]"
-          >
-            <div class="flex items-center justify-between mb-1">
-              <p class="font-semibold text-dark text-sm">{{ r.reviewer?.full_name ?? 'Cliente' }}</p>
-              <span class="text-xs font-semibold text-dark"><span class="text-amarillo">★</span> {{ r.rating.toFixed(1) }}</span>
-            </div>
-            <p v-if="r.comment" class="text-sm text-azul-medio leading-relaxed">"{{ r.comment }}"</p>
-            <p class="text-[10px] text-azul-medio/50 mt-1">{{ timeAgo(r.created_at) }}</p>
-          </div>
-        </div>
+        <AppSection title="Reseñas">
+          <AppCard :padding="false" class="overflow-hidden">
+            <p v-if="!reviews.length" class="text-sm text-azul-medio text-center px-6 py-6">Todavía no tiene reseñas.</p>
+            <template v-else>
+              <!-- Resumen -->
+              <div class="flex items-center gap-3 px-4 py-3.5 border-b border-azul-gris/10">
+                <p class="text-3xl font-bold text-dark leading-none">{{ Number(profile.rating_avg ?? 0).toFixed(1) }}</p>
+                <div>
+                  <p class="text-base leading-none tracking-wide" :aria-label="`${Number(profile.rating_avg ?? 0).toFixed(1)} de 5`">
+                    <span v-for="n in 5" :key="n" :class="n <= Math.round(profile.rating_avg ?? 0) ? 'text-amarillo' : 'text-azul-medio/25'">★</span>
+                  </p>
+                  <p class="text-xs text-azul-medio mt-1">
+                    {{ profile.rating_count ?? reviews.length }} reseña{{ (profile.rating_count ?? reviews.length) === 1 ? '' : 's' }}
+                    <template v-if="(profile.rating_count ?? 0) > reviews.length"> · las {{ reviews.length }} más recientes</template>
+                  </p>
+                </div>
+              </div>
+              <ul class="divide-y divide-azul-gris/10">
+                <li v-for="(r, i) in reviews" :key="i" class="px-4 py-3">
+                  <div class="flex items-center justify-between gap-2">
+                    <p class="text-sm font-semibold text-dark truncate">{{ r.reviewer?.full_name ?? 'Cliente' }}</p>
+                    <p class="shrink-0 text-xs leading-none tracking-wide" :aria-label="`${r.rating} de 5`">
+                      <span v-for="n in 5" :key="n" :class="n <= Math.round(r.rating) ? 'text-amarillo' : 'text-azul-medio/25'">★</span>
+                    </p>
+                  </div>
+                  <p v-if="r.comment" class="text-sm text-azul-medio-dark leading-relaxed mt-1">{{ r.comment }}</p>
+                  <p class="text-[11px] text-azul-medio mt-1">{{ timeAgo(r.created_at) }}</p>
+                </li>
+              </ul>
+            </template>
+          </AppCard>
+        </AppSection>
       </div>
 
-      <div v-if="isClientView && quoteId" class="fixed bottom-[60px] left-1/2 -translate-x-1/2 w-full max-w-md px-4 py-3 bg-terracota text-white flex items-center gap-3">
+      <!-- Abajo (cliente): seguir con el presupuesto elegido o pedir uno -->
+      <div v-if="isClientView && quoteId" class="shrink-0 px-4 py-3 bg-crema border-t border-azul-medio/10 flex items-center gap-3">
         <div class="flex-1 min-w-0">
-          <p class="text-xs/none opacity-90">Presupuesto de {{ profile.full_name }}</p>
-          <p class="font-bold text-lg leading-tight">
+          <p class="text-xs text-azul-medio truncate">Presupuesto de {{ profile.full_name }}</p>
+          <p class="text-lg font-bold text-dark leading-tight">
             {{ activeQuoteAmount != null ? formatCurrency(activeQuoteAmount) : '' }}
           </p>
         </div>
-        <button
-          class="shrink-0 bg-white text-azul-acero font-semibold px-5 py-2.5 rounded-button active:scale-95 transition-transform"
-          @click="continueToPayment"
-        >
-          Continuar
-        </button>
+        <AppButton variant="terracota" @click="continueToPayment">Continuar</AppButton>
       </div>
 
-      <div v-else-if="isClientView" class="fixed bottom-[60px] left-1/2 -translate-x-1/2 w-full max-w-md px-4 py-3 bg-crema/95 backdrop-blur border-t border-azul-medio/10">
-        <button
-          class="w-full bg-azul-acero hover:bg-azul-acero-dark text-white font-semibold py-3.5 rounded-button transition-colors active:scale-[0.99] flex items-center justify-center gap-2"
-          @click="contactDirect"
-        >
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
-          </svg>
-          Contactar / Pedir presupuesto
+      <div v-else-if="isClientView" class="shrink-0 px-4 py-3 bg-crema border-t border-azul-medio/10">
+        <AppButton variant="secondary" size="lg" full @click="contactDirect">
+          <AppIcon name="message" :size="18" />
+          Pedir presupuesto
           <PremiumBadge v-if="!auth.isPremium" />
-        </button>
+        </AppButton>
       </div>
     </template>
 
-    <div v-else class="text-center py-16 text-azul-medio text-sm">
-      No se encontró el perfil del profesional
-    </div>
+    <p v-else class="text-center py-16 text-azul-medio text-sm">No se encontró el perfil del profesional.</p>
   </div>
 </template>
