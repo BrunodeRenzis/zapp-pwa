@@ -134,20 +134,20 @@ function selectCategory(id: string) {
       <div class="flex gap-2">
         <button
           type="button"
-          class="px-4 py-1.5 rounded-full text-sm font-medium border transition-colors"
+          class="px-4 py-1.5 rounded-button text-sm font-medium border transition-colors"
           :class="fieldVisibility.expiration_date
             ? 'bg-azul-acero text-white border-azul-acero'
-            : 'bg-white text-azul-gris border-azul-gris/25 hover:border-azul-gris/40'"
+            : 'bg-white text-azul-medio border-azul-medio/25 hover:border-azul-medio/50'"
           @click="fieldVisibility.expiration_date = true"
         >
           Sí
         </button>
         <button
           type="button"
-          class="px-4 py-1.5 rounded-full text-sm font-medium border transition-colors"
+          class="px-4 py-1.5 rounded-button text-sm font-medium border transition-colors"
           :class="!fieldVisibility.expiration_date
             ? 'bg-azul-acero text-white border-azul-acero'
-            : 'bg-white text-azul-gris border-azul-gris/25 hover:border-azul-gris/40'"
+            : 'bg-white text-azul-medio border-azul-medio/25 hover:border-azul-medio/50'"
           @click="fieldVisibility.expiration_date = false"
         >
           No
@@ -221,20 +221,20 @@ function selectCategory(id: string) {
       <div class="flex gap-2">
         <button
           type="button"
-          class="px-4 py-1.5 rounded-full text-sm font-medium border transition-colors"
+          class="px-4 py-1.5 rounded-button text-sm font-medium border transition-colors"
           :class="fieldVisibility.registration_number
             ? 'bg-azul-acero text-white border-azul-acero'
-            : 'bg-white text-azul-gris border-azul-gris/25 hover:border-azul-gris/40'"
+            : 'bg-white text-azul-medio border-azul-medio/25 hover:border-azul-medio/50'"
           @click="fieldVisibility.registration_number = true"
         >
           Sí
         </button>
         <button
           type="button"
-          class="px-4 py-1.5 rounded-full text-sm font-medium border transition-colors"
+          class="px-4 py-1.5 rounded-button text-sm font-medium border transition-colors"
           :class="!fieldVisibility.registration_number
             ? 'bg-azul-acero text-white border-azul-acero'
-            : 'bg-white text-azul-gris border-azul-gris/25 hover:border-azul-gris/40'"
+            : 'bg-white text-azul-medio border-azul-medio/25 hover:border-azul-medio/50'"
           @click="fieldVisibility.registration_number = false"
         >
           No
@@ -256,20 +256,20 @@ function selectCategory(id: string) {
       <div class="flex gap-2">
         <button
           type="button"
-          class="px-4 py-1.5 rounded-full text-sm font-medium border transition-colors"
+          class="px-4 py-1.5 rounded-button text-sm font-medium border transition-colors"
           :class="fieldVisibility.professional_category_number
             ? 'bg-azul-acero text-white border-azul-acero'
-            : 'bg-white text-azul-gris border-azul-gris/25 hover:border-azul-gris/40'"
+            : 'bg-white text-azul-medio border-azul-medio/25 hover:border-azul-medio/50'"
           @click="fieldVisibility.professional_category_number = true"
         >
           Sí
         </button>
         <button
           type="button"
-          class="px-4 py-1.5 rounded-full text-sm font-medium border transition-colors"
+          class="px-4 py-1.5 rounded-button text-sm font-medium border transition-colors"
           :class="!fieldVisibility.professional_category_number
             ? 'bg-azul-acero text-white border-azul-acero'
-            : 'bg-white text-azul-gris border-azul-gris/25 hover:border-azul-gris/40'"
+            : 'bg-white text-azul-medio border-azul-medio/25 hover:border-azul-medio/50'"
           @click="fieldVisibility.professional_category_number = false"
         >
           No
@@ -291,20 +291,20 @@ function selectCategory(id: string) {
       <div class="flex gap-2">
         <button
           type="button"
-          class="px-4 py-1.5 rounded-full text-sm font-medium border transition-colors"
+          class="px-4 py-1.5 rounded-button text-sm font-medium border transition-colors"
           :class="fieldVisibility.verification_link
             ? 'bg-azul-acero text-white border-azul-acero'
-            : 'bg-white text-azul-gris border-azul-gris/25 hover:border-azul-gris/40'"
+            : 'bg-white text-azul-medio border-azul-medio/25 hover:border-azul-medio/50'"
           @click="fieldVisibility.verification_link = true"
         >
           Sí
         </button>
         <button
           type="button"
-          class="px-4 py-1.5 rounded-full text-sm font-medium border transition-colors"
+          class="px-4 py-1.5 rounded-button text-sm font-medium border transition-colors"
           :class="!fieldVisibility.verification_link
             ? 'bg-azul-acero text-white border-azul-acero'
-            : 'bg-white text-azul-gris border-azul-gris/25 hover:border-azul-gris/40'"
+            : 'bg-white text-azul-medio border-azul-medio/25 hover:border-azul-medio/50'"
           @click="fieldVisibility.verification_link = false"
         >
           No
