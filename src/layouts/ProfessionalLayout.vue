@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { computed, onMounted } from 'vue'
+import { computed } from 'vue'
 import { useAuthStore } from '@/modules/auth/store/auth.store'
-import { useToast } from '@/shared/composables/useToast'
 import PremiumBadge from '@/shared/components/PremiumBadge.vue'
 import AppBottomNav from '@/shared/components/AppBottomNav.vue'
-import { useUnreadMessages } from '@/modules/chat/composables/useUnreadMessages'
+import { useChatNotifications } from '@/modules/chat/composables/useChatNotifications'
+import ChatNotificationsBell from '@/modules/chat/components/ChatNotificationsBell.vue'
 import { useLiveRefresh } from '@/shared/composables/useLiveRefresh'
 import { useActiveSection } from '@/shared/composables/useActiveSection'
 
@@ -19,11 +19,6 @@ useLiveRefresh(
   ],
   () => Promise.all([auth.fetchProfile(), auth.fetchPlan()])
 )
-const toast = useToast()
-
-function notifsSoon() {
-  toast.info('🔔 Las notificaciones van a estar disponibles próximamente.')
-}
 
 const baseNavItems = [
   {
@@ -52,13 +47,12 @@ const baseNavItems = [
   }
 ]
 
-// Mensajes sin leer en la pestaña Chat, en vivo (tiempo real sobre messages)
-const { unreadCount, refreshUnread } = useUnreadMessages()
-onMounted(() => refreshUnread(auth.user?.id))
-useLiveRefresh([{ table: 'messages' }], () => refreshUnread(auth.user?.id))
+// Pestaña Chat: cuántas conversaciones tienen mensajes nuevos (el mismo número
+// que la campana; la campana es la que las mantiene al día en tiempo real)
+const { count: chatNotifications } = useChatNotifications()
 
 const navItems = computed(() =>
-  baseNavItems.map(item => item.name === 'professional-chat' ? { ...item, badge: unreadCount.value } : item)
+  baseNavItems.map(item => item.name === 'professional-chat' ? { ...item, badge: chatNotifications.value } : item)
 )
 
 // Pestaña marcada: la de la pantalla principal o, en las internas (detalle de un
@@ -92,13 +86,7 @@ const activeNav = useActiveSection(
       <div class="flex items-center gap-2.5">
         <PremiumBadge v-if="auth.isPremium" sr-text="Tenés Premium" />
         <span v-else class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white/15 text-white">Gratis</span>
-        <button class="relative active:scale-90 transition-transform" aria-label="Notificaciones" @click="notifsSoon">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
-            <path d="M13.73 21a2 2 0 0 1-3.46 0" />
-          </svg>
-          <span class="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-amarillo ring-2 ring-azul-acero" />
-        </button>
+        <ChatNotificationsBell base="/professional" />
         <RouterLink to="/professional/profile">
           <!-- Foto de perfil (o la inicial si no cargó una) -->
           <div class="w-8 h-8 rounded-full bg-terracota flex items-center justify-center text-sm font-bold text-white overflow-hidden">
