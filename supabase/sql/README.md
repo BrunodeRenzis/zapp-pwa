@@ -23,7 +23,7 @@ Se ejecutan **a mano** en Dashboard → SQL Editor → New query → Run, **en o
 | 06 | `06_favoritos.sql` | Profesionales favoritos (`favorite_professionals`) | ✅ Aplicado |
 | 07 | `07_proteccion_premium.sql` | Impide que un usuario se asigne `is_premium` o se quite un bloqueo desde la app, o modifique su propia suscripción; vencimiento de Premium cada 10 min | ✅ Aplicado |
 | 08 | `08_tiempo_real.sql` | Activa Realtime en `jobs`, `job_quotes`, `job_payments`, `withdrawal_requests`, `profiles` y `user_subscriptions` para que la app muestre los cambios de estado sin recargar (respeta RLS) | ✅ Aplicado |
-| 09 | `09_acreditaciones.sql` | Acreditaciones: el profesional ya no puede editarlas ni cargarlas aprobadas (solo el backoffice aprueba), no puede marcarse `is_verified`, y vencimiento diario: marca `is_expired` y saca de verificados a quien no tiene ninguna acreditación aprobada vigente | ⏳ Pendiente |
+| 09 | `09_acreditaciones.sql` | Acreditaciones: el profesional ya no puede editarlas ni cargarlas aprobadas (solo el backoffice aprueba), no puede marcarse `is_verified`, y vencimiento diario: marca `is_expired` y saca de verificados a quien no tiene ninguna acreditación aprobada vigente | ✅ Aplicado |
 
 ### Dependencias
 - **04** requiere **01** (agrega columnas a `job_payments`).
