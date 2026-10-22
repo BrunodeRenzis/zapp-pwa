@@ -1,6 +1,6 @@
 # Scripts SQL (Supabase)
 
-Cambios de base de datos de la integración con MercadoPago, referidos, favoritos y tiempo real.
+Cambios de base de datos de la integración con MercadoPago, referidos, favoritos, tiempo real y acreditaciones.
 Se ejecutan **a mano** en Dashboard → SQL Editor → New query → Run, **en orden**.
 
 - Todos se pueden volver a ejecutar sin errores (`if not exists` / `drop ... if exists`).
@@ -23,15 +23,17 @@ Se ejecutan **a mano** en Dashboard → SQL Editor → New query → Run, **en o
 | 06 | `06_favoritos.sql` | Profesionales favoritos (`favorite_professionals`) | ✅ Aplicado |
 | 07 | `07_proteccion_premium.sql` | Impide que un usuario se asigne `is_premium` o se quite un bloqueo desde la app, o modifique su propia suscripción; vencimiento de Premium cada 10 min | ✅ Aplicado |
 | 08 | `08_tiempo_real.sql` | Activa Realtime en `jobs`, `job_quotes`, `job_payments`, `withdrawal_requests`, `profiles` y `user_subscriptions` para que la app muestre los cambios de estado sin recargar (respeta RLS) | ✅ Aplicado |
+| 09 | `09_acreditaciones.sql` | Acreditaciones: el profesional ya no puede editarlas ni cargarlas aprobadas (solo el backoffice aprueba), no puede marcarse `is_verified`, y vencimiento diario: marca `is_expired` y saca de verificados a quien no tiene ninguna acreditación aprobada vigente | ⏳ Pendiente |
 
 ### Dependencias
 - **04** requiere **01** (agrega columnas a `job_payments`).
 - **05** requiere la extensión `pg_cron` (si falla, activarla en Database → Extensions).
 - **07** requiere **05** (reprograma la tarea de vencimiento).
+- **09** requiere **07** (amplía `protect_profile_fields`) y `pg_cron`. Al correrlo, aplica el vencimiento en el momento: puede marcar acreditaciones vencidas y sacar de verificados a profesionales cuyas acreditaciones aprobadas vencieron todas.
 
 ## Para revertir
 
-Correr los `*_rollback.sql` en **orden inverso**: 08 → 07 → 06 → 05 → 04 → 03 → (02) → 01.
+Correr los `*_rollback.sql` en **orden inverso**: 09 → 08 → 07 → 06 → 05 → 04 → 03 → (02) → 01.
 Antes de revertir 01, 04 o 05, volver a desplegar la versión anterior de las Edge
 Functions que los usan (ver `supabase/functions/README.md`).
 
@@ -40,3 +42,4 @@ Functions que los usan (ver `supabase/functions/README.md`).
 | Tarea (`pg_cron`) | Frecuencia | Qué hace |
 |---|---|---|
 | `zapp-expire-subscriptions` | cada 10 min | Vence suscripciones y apaga `profiles.is_premium` |
+| `zapp-expire-certifications` | todos los días 00:05 (ART) | Marca acreditaciones vencidas y pasa a `is_verified = null` a quien se quedó sin ninguna aprobada vigente |

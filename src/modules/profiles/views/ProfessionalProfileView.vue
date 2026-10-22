@@ -21,6 +21,7 @@ import ProfileAvatar from '@/modules/profiles/components/ProfileAvatar.vue'
 import VerifiedIcon from '@/assets/icons/VerifiedIcon.vue'
 import CreateCertificationModal from '../components/CreateCertificationModal.vue'
 import CertificationsCarousel from '../components/CertificationsCarousel.vue'
+import { approvalsExpired } from '../utils/certifications'
 
 const auth = useAuthStore()
 const { updateProfile } = useProfiles()
@@ -83,10 +84,13 @@ const pausedCategories = computed(() =>
 // null / undefined (todavía no revisado por el backoffice) → "En proceso de verificación"
 // true → perfil verificado (se muestra el ícono)
 // false → "Perfil rechazado"
-const verificationState = computed<'pending' | 'verified' | 'rejected'>(() => {
+// Además, si se le vencieron todas las acreditaciones aprobadas y no subió la
+// renovada → "Acreditación vencida" (en la base deja de estar verificado)
+const verificationState = computed<'pending' | 'verified' | 'rejected' | 'expired'>(() => {
   const isVerified = auth.profile?.is_verified
-  if (isVerified === true) return 'verified'
   if (isVerified === false) return 'rejected'
+  if (approvalsExpired(professionalCertifications.value)) return 'expired'
+  if (isVerified === true) return 'verified'
   return 'pending'
 })
 
@@ -323,6 +327,12 @@ function handleAddCertificationClick() {
           class="inline-block mt-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-red-500/10 text-red-700"
         >
           Perfil rechazado
+        </span>
+        <span
+          v-else-if="verificationState === 'expired'"
+          class="inline-block mt-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-red-500/10 text-red-700"
+        >
+          Acreditación vencida
         </span>
       </div>
       <div class="shrink-0 text-right">

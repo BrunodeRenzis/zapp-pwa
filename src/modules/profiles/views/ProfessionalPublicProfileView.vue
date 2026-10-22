@@ -16,6 +16,7 @@ import AppIcon from '@/shared/components/AppIcon.vue'
 import VerifiedIcon from '@/assets/icons/VerifiedIcon.vue'
 import CertificationsCarousel from '@/modules/profiles/components/CertificationsCarousel.vue'
 import { usableServices } from '@/modules/profiles/utils/planCategories'
+import { approvalsExpired } from '@/modules/profiles/utils/certifications'
 import FavoriteButton from '@/modules/favorites/components/FavoriteButton.vue'
 import PremiumBadge from '@/shared/components/PremiumBadge.vue'
 import CategoryIcon from '@/shared/components/CategoryIcon.vue'
@@ -51,6 +52,10 @@ const isClientView = computed(() => router.currentRoute.value.path.startsWith('/
 
 // "Volver" sin historial (se entró por un link): a Buscar o a Inicio según el rol
 const backFallback = computed(() => (isClientView.value ? '/client/search' : '/professional/feed'))
+
+// Verificado, salvo que se le hayan vencido todas las acreditaciones aprobadas
+// (la tarea diaria de la base le saca la verificación; acá se ve apenas vence)
+const showVerified = computed(() => profile.value?.is_verified === true && !approvalsExpired(certifications.value))
 
 const firstName = computed(() => profile.value?.full_name?.trim().split(/\s+/)[0] ?? '')
 
@@ -189,7 +194,7 @@ function contactDirect() {
           <div class="flex-1 min-w-0">
             <div class="flex items-center gap-1.5 min-w-0">
               <h1 class="text-xl font-bold text-dark leading-tight line-clamp-2 break-words">{{ profile.full_name }}</h1>
-              <VerifiedIcon v-if="profile.is_verified === true" class="w-4 h-4 shrink-0" aria-label="Profesional verificado" />
+              <VerifiedIcon v-if="showVerified" class="w-4 h-4 shrink-0" aria-label="Profesional verificado" />
             </div>
             <p class="text-sm text-azul-medio leading-snug line-clamp-2 break-words">{{ headerSubtitle }}</p>
             <PremiumBadge v-if="profile.is_premium" label="PRO" sr-text="Profesional Premium" class="mt-1" />

@@ -32,7 +32,7 @@ export function formatCertDate(value: string | null): string | null {
 }
 
 // Vencida: marcada en la base o con la fecha de vencimiento ya pasada
-export function isCertificationExpired(c: Certifications): boolean {
+export function isCertificationExpired(c: Pick<Certifications, 'is_expired' | 'expiration_date'>): boolean {
   if (c.is_expired) return true
   if (!c.expiration_date) return false
   const [year, month, day] = c.expiration_date.slice(0, 10).split('-').map(Number)
@@ -49,6 +49,17 @@ export type ReviewState = 'pending' | 'approved' | 'rejected'
 export function reviewState(c: Certifications): ReviewState {
   if (!c.is_checked) return 'pending'
   return c.is_active ? 'approved' : 'rejected'
+}
+
+type ReviewFields = Pick<Certifications, 'is_checked' | 'is_active' | 'is_expired' | 'expiration_date'>
+
+// Tuvo acreditaciones aprobadas y se le vencieron todas, sin una renovada
+// esperando revisión. En la base, la tarea diaria de 09_acreditaciones.sql le
+// saca la verificación; la app lo muestra apenas vence.
+export function approvalsExpired(certs: ReviewFields[]): boolean {
+  const approved = certs.filter(c => c.is_checked && c.is_active)
+  const pending = certs.filter(c => !c.is_checked)
+  return approved.length > 0 && approved.every(isCertificationExpired) && pending.length === 0
 }
 
 export const REVIEW_LABEL: Record<ReviewState, { label: string; tone: Tone }> = {

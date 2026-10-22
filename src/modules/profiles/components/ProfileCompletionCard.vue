@@ -4,16 +4,18 @@ import { supabase } from '@/lib/supabase'
 import { useAuthStore } from '@/modules/auth/store/auth.store'
 import { TONE_SOFT, TONE_SOLID, type Tone } from '@/shared/utils/tones'
 import type { IconName } from '@/shared/utils/icons'
+import { approvalsExpired } from '@/modules/profiles/utils/certifications'
 import AppIcon from '@/shared/components/AppIcon.vue'
 
 // Aviso de Inicio del profesional: muestra lo más importante que le falta.
-// Primero la verificación (sin una acreditación aprobada no aparece en las
-// búsquedas de los clientes), después completar el perfil (foto, título
-// profesional, descripción) y, si solo está esperando la revisión, eso.
+// Primero la verificación (sin una acreditación aprobada vigente no aparece en
+// las búsquedas de los clientes: rechazada, vencida o sin cargar), después
+// completar el perfil (foto, título profesional, descripción) y, si solo está
+// esperando la revisión, eso.
 // Cada aviso se puede ocultar con la ✕ hasta la próxima sesión.
 const auth = useAuthStore()
 
-type NoticeKind = 'rechazado' | 'verificar' | 'completar' | 'revision'
+type NoticeKind = 'rechazado' | 'vencido' | 'verificar' | 'completar' | 'revision'
 interface Notice {
   kind: NoticeKind
   icon: IconName
@@ -28,7 +30,7 @@ const ACREDITACIONES = '/professional/profile?seccion=acreditaciones'
 function dismissKey(kind: NoticeKind) { return `zapp:aviso-oculto:${kind}` }
 function readDismissed(): NoticeKind[] {
   try {
-    return (['rechazado', 'verificar', 'completar', 'revision'] as NoticeKind[])
+    return (['rechazado', 'vencido', 'verificar', 'completar', 'revision'] as NoticeKind[])
       .filter(k => sessionStorage.getItem(dismissKey(k)) === '1')
   } catch { return [] }
 }
@@ -39,15 +41,16 @@ function dismiss(kind: NoticeKind) {
 }
 
 // Estado de las acreditaciones cargadas (las revisa el backoffice)
-const certs = ref<{ is_checked: boolean | null; is_active: boolean | null }[]>([])
+type CertState = { is_checked: boolean; is_active: boolean; is_expired: boolean; expiration_date: string | null }
+const certs = ref<CertState[]>([])
 const loaded = ref(false)
 onMounted(async () => {
-  if (auth.user?.id && auth.profile?.is_verified !== true) {
+  if (auth.user?.id) {
     const { data } = await supabase
       .from('certifications')
-      .select('is_checked, is_active')
+      .select('is_checked, is_active, is_expired, expiration_date')
       .eq('professional_id', auth.user.id)
-    certs.value = data ?? []
+    certs.value = (data ?? []) as CertState[]
   }
   loaded.value = true
 })
@@ -74,7 +77,14 @@ const notices = computed<Notice[]>(() => {
   if (!p) return []
   const list: Notice[] = []
 
-  if (p.is_verified !== true) {
+  if (p.is_verified !== false && approvalsExpired(certs.value)) {
+    list.push({
+      kind: 'vencido', icon: 'clock', tone: 'rojo',
+      title: 'Tu acreditación venció',
+      text: 'Subí la renovada para volver a aparecer en las búsquedas de los clientes.',
+      action: { label: 'Subir la renovada', to: ACREDITACIONES }
+    })
+  } else if (p.is_verified !== true) {
     const allRejected = certs.value.length > 0 && certs.value.every(c => c.is_checked && !c.is_active)
     if (p.is_verified === false || allRejected) {
       list.push({
@@ -102,7 +112,7 @@ const notices = computed<Notice[]>(() => {
     })
   }
 
-  if (p.is_verified !== true && !list.some(n => n.kind === 'rechazado' || n.kind === 'verificar')) {
+  if (p.is_verified !== true && !list.some(n => n.kind === 'rechazado' || n.kind === 'vencido' || n.kind === 'verificar')) {
     list.push({
       kind: 'revision', icon: 'clock', tone: 'neutral',
       title: 'Tu perfil está en revisión',
