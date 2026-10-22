@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { ref, onMounted, reactive, computed, watch } from 'vue'
+import { ref, onMounted, reactive, computed, watch, nextTick } from 'vue'
 import type { RegisterProfessionalForm } from '@/modules/auth/types'
 import type { ServiceCategory } from '@/types/database'
 import { supabase } from '@/lib/supabase'
+import { validateCertification } from '@/modules/profiles/utils/certifications'
 import AppInput from '@/shared/components/AppInput.vue'
 import AppSpinner from '@/shared/components/AppSpinner.vue'
 import CategoryPicker from '@/shared/components/CategoryPicker.vue'
@@ -18,7 +19,6 @@ const fieldVisibility = reactive({
   registration_number: false,
   professional_category_number: false,
   verification_link: false,
-  description: false,
 })
 
 const isAccreditationTypeOther = computed(() => props.modelValue.accreditation_type === 'Otro')
@@ -82,17 +82,51 @@ function removeLicense() {
 function selectCategory(id: string) {
   update('category_ids', id ? [id] : [])
 }
+
+// Validación: los errores se muestran recién cuando intenta crear la cuenta y
+// después se actualizan solos mientras corrige
+const showErrors = ref(false)
+const errors = computed(() => {
+  if (!showErrors.value) return {}
+  const certErrors = validateCertification(props.modelValue, {
+    hasExpiration: fieldVisibility.expiration_date,
+    hasVerificationLink: fieldVisibility.verification_link
+  })
+  return {
+    ...(props.modelValue.category_ids.length ? {} : { category_ids: 'Elegí tu rubro principal.' }),
+    ...certErrors
+  } as Record<string, string | undefined>
+})
+
+/** Lo llama el asistente de registro antes de crear la cuenta. */
+async function validate(): Promise<boolean> {
+  showErrors.value = true
+  const ok = Object.keys(errors.value).length === 0
+  if (!ok) {
+    await nextTick()
+    document.querySelector('[data-field-error]')?.closest('[data-field]')?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  }
+  return ok
+}
+defineExpose({ validate })
+
+const SELECT_BASE = 'w-full rounded-md border bg-white px-3 py-2.5 text-sm text-dark transition focus:outline-none focus:ring-2 disabled:bg-crema-dark disabled:cursor-not-allowed'
+function selectClass(field: string) {
+  return [SELECT_BASE, errors.value[field] ? 'border-red-400 focus:ring-red-400' : 'border-azul-gris/25 hover:border-azul-gris/40 focus:ring-azul-acero']
+}
+const TOGGLE_ON = 'bg-azul-acero text-white border-azul-acero'
+const TOGGLE_OFF = 'bg-white text-azul-medio border-azul-medio/25 hover:border-azul-medio/50'
 </script>
 
 <template>
   <div class="flex flex-col gap-4">
     <h2 class="text-xl font-bold text-dark text-center">Tu perfil profesional</h2>
-    <!-- TODO Agregar filas nuevas a la tabla correspondiente en supabase en caso de que estemos de acuerdo en que este formato de certificacion se queda -->
-    <div>
-      <label class="text-sm font-medium text-azul-medio block mb-2">
-        Rubro principal <span class="text-terracota">*</span>
+
+    <div data-field>
+      <label class="text-sm font-medium text-azul-gris block mb-1">
+        Rubro principal <span class="text-terracota ml-0.5">*</span>
       </label>
-      <p class="text-xs text-azul-medio/70 -mt-1 mb-2">Elegí tu rubro principal. Después vas a poder agregar otros desde tu perfil.</p>
+      <p class="text-xs text-azul-medio mb-2">Elegí tu rubro principal. Después vas a poder agregar otros desde tu perfil.</p>
       <AppSpinner v-if="loadingCats" size="sm" />
       <CategoryPicker
         v-else
@@ -100,44 +134,51 @@ function selectCategory(id: string) {
         :categories="categories"
         @update:model-value="selectCategory"
       />
+      <p v-if="errors.category_ids" data-field-error class="text-xs text-red-500 mt-1">{{ errors.category_ids }}</p>
     </div>
-    
-    <fieldset>
-      <label for="accreditation_type" class="text-sm font-medium text-azul-gris">Seleccione el tipo de acreditación <span class="text-terracota ml-0.5">*</span></label>
-      <select 
-      :value="modelValue.accreditation_type" 
-      class="w-full rounded-md border bg-white px-3 py-2.5 text-sm text-dark placeholder:text-azul-gris/40 transition focus:outline-none focus:ring-2 focus:ring-azul-acero disabled:bg-crema-dark disabled:cursor-not-allowed" 
-      name="accreditation_type" 
-      id="accreditation_type"
-      required
-      @change="selectChange('accreditation_type')($event)"
-      >
-        <option value="empty" selected disabled>Seleccione una opción</option>
-        <option value="Matricula">Matricula</option>
-        <option value="Certificacion">Certificación</option>
-        <option value="Formacion-Profesional">Formación profesional</option>
-        <option value="Otro">Otro</option>
-      </select>
+
+    <div data-field class="flex flex-col gap-2">
+      <div class="flex flex-col gap-1">
+        <label for="accreditation_type" class="text-sm font-medium text-azul-gris">
+          Tipo de acreditación <span class="text-terracota ml-0.5">*</span>
+        </label>
+        <select
+          id="accreditation_type"
+          :value="modelValue.accreditation_type"
+          :class="selectClass('accreditation_type')"
+          name="accreditation_type"
+          :aria-invalid="errors.accreditation_type ? true : undefined"
+          @change="selectChange('accreditation_type')($event)"
+        >
+          <option value="" disabled>Seleccioná una opción</option>
+          <option value="Matricula">Matrícula</option>
+          <option value="Certificacion">Certificación</option>
+          <option value="Formacion-Profesional">Formación profesional</option>
+          <option value="Otro">Otro</option>
+        </select>
+        <p v-if="errors.accreditation_type" data-field-error class="text-xs text-red-500">{{ errors.accreditation_type }}</p>
+      </div>
 
       <AppInput
-      v-if="isAccreditationTypeOther"
-      :model-value="modelValue.accreditation_type_other"
-      label="Ingrese el tipo de acreditación que corresponda a su oficio"
-      name="accreditation_type_other"
-      required
-      @update:model-value="update('accreditation_type_other', $event)"
+        v-if="isAccreditationTypeOther"
+        :model-value="modelValue.accreditation_type_other"
+        label="¿Qué tipo de acreditación es?"
+        name="accreditation_type_other"
+        required
+        :error="errors.accreditation_type_other"
+        :data-field-error="errors.accreditation_type_other ? '' : undefined"
+        @update:model-value="update('accreditation_type_other', $event)"
       />
-    </fieldset>
+    </div>
 
-     <div>
-      <p class="text-sm font-medium text-azul-gris mb-2">¿Tu acreditación tiene fecha de expiración?</p>
+    <div data-field>
+      <p class="text-sm font-medium text-azul-gris mb-2">¿Tu acreditación tiene fecha de vencimiento?</p>
       <div class="flex gap-2">
         <button
           type="button"
           class="px-4 py-1.5 rounded-button text-sm font-medium border transition-colors"
-          :class="fieldVisibility.expiration_date
-            ? 'bg-azul-acero text-white border-azul-acero'
-            : 'bg-white text-azul-medio border-azul-medio/25 hover:border-azul-medio/50'"
+          :class="fieldVisibility.expiration_date ? TOGGLE_ON : TOGGLE_OFF"
+          :aria-pressed="fieldVisibility.expiration_date"
           @click="fieldVisibility.expiration_date = true"
         >
           Sí
@@ -145,86 +186,97 @@ function selectCategory(id: string) {
         <button
           type="button"
           class="px-4 py-1.5 rounded-button text-sm font-medium border transition-colors"
-          :class="!fieldVisibility.expiration_date
-            ? 'bg-azul-acero text-white border-azul-acero'
-            : 'bg-white text-azul-medio border-azul-medio/25 hover:border-azul-medio/50'"
+          :class="!fieldVisibility.expiration_date ? TOGGLE_ON : TOGGLE_OFF"
+          :aria-pressed="!fieldVisibility.expiration_date"
           @click="fieldVisibility.expiration_date = false"
         >
           No
         </button>
       </div>
 
-      <div v-if="fieldVisibility.expiration_date">
-        <label class="text-sm font-medium text-azul-gris block mb-1.5">Vigencia de la acreditación o certificación</label>
-        <div class="container-inputs flex flex-row justify-between items-end">
+      <div v-if="fieldVisibility.expiration_date" class="mt-2">
+        <p class="text-sm font-medium text-azul-gris mb-1.5">Vigencia de la acreditación</p>
+        <div class="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-start gap-2">
           <AppInput
-          :model-value="modelValue.issuing_date"
-          type="date"
-          label="Desde..."
-          name="issuing_date"
-          required
-          @update:model-value="update('issuing_date', $event)"
+            :model-value="modelValue.issuing_date"
+            type="date"
+            label="Desde"
+            name="issuing_date"
+            required
+            :error="errors.issuing_date"
+            :data-field-error="errors.issuing_date ? '' : undefined"
+            @update:model-value="update('issuing_date', $event)"
           />
-        
-          <span class="text-azul-gris/40 text-sm shrink-0 pb-[10]">→</span>
-        
+          <span class="text-azul-medio text-sm pt-9" aria-hidden="true">→</span>
           <AppInput
-          :model-value="modelValue.expiration_date"
-          type="date"
-          label="Hasta..."
-          name="expiration_date"
-          required
-          @update:model-value="update('expiration_date', $event)"
+            :model-value="modelValue.expiration_date"
+            type="date"
+            label="Hasta"
+            name="expiration_date"
+            required
+            :error="errors.expiration_date"
+            :data-field-error="errors.expiration_date ? '' : undefined"
+            @update:model-value="update('expiration_date', $event)"
           />
         </div>
       </div>
-      
     </div>
 
-    <fieldset>
-      <label for="issuing_institution" class="text-sm font-medium text-azul-gris">Organismo emisor de la acreditación <span class="text-terracota ml-0.5">*</span></label>
-      <select 
-      :value="modelValue.issuing_institution"
-      class="w-full rounded-md border bg-white px-3 py-2.5 text-sm text-dark placeholder:text-azul-gris/40 transition focus:outline-none focus:ring-2 focus:ring-azul-acero disabled:bg-crema-dark disabled:cursor-not-allowed" 
-      name="issuing_institution" 
-      id="issuing_institution"
-      @change="selectChange('issuing_institution')($event)"
-      >
-        <option value="empty" disabled>Seleccione una opción</option>
-        <option value="COPIME">COPIME</option>
-        <option value="IERIC">IERIC</option>
-        <option value="MetroGAS">MetroGAS</option>
-        <option value="Otro">Otro</option>
-      </select>
+    <div data-field class="flex flex-col gap-2">
+      <div class="flex flex-col gap-1">
+        <label for="issuing_institution" class="text-sm font-medium text-azul-gris">
+          Organismo emisor <span class="text-terracota ml-0.5">*</span>
+        </label>
+        <select
+          id="issuing_institution"
+          :value="modelValue.issuing_institution"
+          :class="selectClass('issuing_institution')"
+          name="issuing_institution"
+          :aria-invalid="errors.issuing_institution ? true : undefined"
+          @change="selectChange('issuing_institution')($event)"
+        >
+          <option value="" disabled>Seleccioná una opción</option>
+          <option value="COPIME">COPIME</option>
+          <option value="IERIC">IERIC</option>
+          <option value="MetroGAS">MetroGAS</option>
+          <option value="Otro">Otro</option>
+        </select>
+        <p v-if="errors.issuing_institution" data-field-error class="text-xs text-red-500">{{ errors.issuing_institution }}</p>
+      </div>
 
       <AppInput
-      v-if="isIssuingInstitutionOther"
-      :model-value="modelValue.issuing_institution_other"
-      label="Ingrese el nombre de la instituación emisora de su acreditación"
-      name="issuing_institution_other"
-      required
-      @update:model-value="update('issuing_institution_other', $event)"
+        v-if="isIssuingInstitutionOther"
+        :model-value="modelValue.issuing_institution_other"
+        label="Nombre del organismo emisor"
+        name="issuing_institution_other"
+        required
+        :error="errors.issuing_institution_other"
+        :data-field-error="errors.issuing_institution_other ? '' : undefined"
+        @update:model-value="update('issuing_institution_other', $event)"
       />
-    </fieldset>
+    </div>
 
-    <AppInput
-      :model-value="modelValue.professional_title"
-      label="Título de la acreditación"
-      placeholder="Ej: Electricista matriculado"
-      name="professional_title"
-      required
-      @update:model-value="update('professional_title', $event)"
-    />
+    <div data-field>
+      <AppInput
+        :model-value="modelValue.professional_title"
+        label="Título de la acreditación"
+        placeholder="Ej.: Electricista matriculado"
+        name="professional_title"
+        required
+        :error="errors.professional_title"
+        :data-field-error="errors.professional_title ? '' : undefined"
+        @update:model-value="update('professional_title', $event)"
+      />
+    </div>
 
     <div>
-      <p class="text-sm font-medium text-azul-gris mb-2">¿Contás con número de matrícula o certificado?</p>
+      <p class="text-sm font-medium text-azul-gris mb-2">¿Tenés número de matrícula o de certificado?</p>
       <div class="flex gap-2">
         <button
           type="button"
           class="px-4 py-1.5 rounded-button text-sm font-medium border transition-colors"
-          :class="fieldVisibility.registration_number
-            ? 'bg-azul-acero text-white border-azul-acero'
-            : 'bg-white text-azul-medio border-azul-medio/25 hover:border-azul-medio/50'"
+          :class="fieldVisibility.registration_number ? TOGGLE_ON : TOGGLE_OFF"
+          :aria-pressed="fieldVisibility.registration_number"
           @click="fieldVisibility.registration_number = true"
         >
           Sí
@@ -232,9 +284,8 @@ function selectCategory(id: string) {
         <button
           type="button"
           class="px-4 py-1.5 rounded-button text-sm font-medium border transition-colors"
-          :class="!fieldVisibility.registration_number
-            ? 'bg-azul-acero text-white border-azul-acero'
-            : 'bg-white text-azul-medio border-azul-medio/25 hover:border-azul-medio/50'"
+          :class="!fieldVisibility.registration_number ? TOGGLE_ON : TOGGLE_OFF"
+          :aria-pressed="!fieldVisibility.registration_number"
           @click="fieldVisibility.registration_number = false"
         >
           No
@@ -243,8 +294,8 @@ function selectCategory(id: string) {
       <AppInput
         v-if="fieldVisibility.registration_number"
         :model-value="modelValue.registration_number"
-        label="Numero de matricula/certificación/otro (opcional)"
-        placeholder="Ej: #123456"
+        label="Número de matrícula o certificado (opcional)"
+        placeholder="Ej.: 123456"
         name="registration_number"
         class="mt-2"
         @update:model-value="update('registration_number', $event)"
@@ -252,14 +303,13 @@ function selectCategory(id: string) {
     </div>
 
     <div>
-      <p class="text-sm font-medium text-azul-gris mb-2">¿Tu oficio contiene algún nivel o categoría? (Ej: Electricista categoría 2)</p>
+      <p class="text-sm font-medium text-azul-gris mb-2">¿Tu oficio tiene algún nivel o categoría? (Ej.: electricista categoría 2)</p>
       <div class="flex gap-2">
         <button
           type="button"
           class="px-4 py-1.5 rounded-button text-sm font-medium border transition-colors"
-          :class="fieldVisibility.professional_category_number
-            ? 'bg-azul-acero text-white border-azul-acero'
-            : 'bg-white text-azul-medio border-azul-medio/25 hover:border-azul-medio/50'"
+          :class="fieldVisibility.professional_category_number ? TOGGLE_ON : TOGGLE_OFF"
+          :aria-pressed="fieldVisibility.professional_category_number"
           @click="fieldVisibility.professional_category_number = true"
         >
           Sí
@@ -267,9 +317,8 @@ function selectCategory(id: string) {
         <button
           type="button"
           class="px-4 py-1.5 rounded-button text-sm font-medium border transition-colors"
-          :class="!fieldVisibility.professional_category_number
-            ? 'bg-azul-acero text-white border-azul-acero'
-            : 'bg-white text-azul-medio border-azul-medio/25 hover:border-azul-medio/50'"
+          :class="!fieldVisibility.professional_category_number ? TOGGLE_ON : TOGGLE_OFF"
+          :aria-pressed="!fieldVisibility.professional_category_number"
           @click="fieldVisibility.professional_category_number = false"
         >
           No
@@ -278,23 +327,22 @@ function selectCategory(id: string) {
       <AppInput
         v-if="fieldVisibility.professional_category_number"
         :model-value="modelValue.professional_category_number"
-        label="Ingrese su categoría profesional (opcional)"
-        placeholder="Ej: Categoría 2"
+        label="Categoría profesional (opcional)"
+        placeholder="Ej.: Categoría 2"
         name="professional_category"
         class="mt-2"
         @update:model-value="update('professional_category_number', $event)"
       />
     </div>
 
-    <div>
-      <p class="text-sm font-medium text-azul-gris mb-2">¿Aparecés en algún listado oficial de registro profesional? (Ej: Listado de gasistas matriculados de MetroGAS)</p>
+    <div data-field>
+      <p class="text-sm font-medium text-azul-gris mb-2">¿Aparecés en algún listado oficial de profesionales? (Ej.: gasistas matriculados de MetroGAS)</p>
       <div class="flex gap-2">
         <button
           type="button"
           class="px-4 py-1.5 rounded-button text-sm font-medium border transition-colors"
-          :class="fieldVisibility.verification_link
-            ? 'bg-azul-acero text-white border-azul-acero'
-            : 'bg-white text-azul-medio border-azul-medio/25 hover:border-azul-medio/50'"
+          :class="fieldVisibility.verification_link ? TOGGLE_ON : TOGGLE_OFF"
+          :aria-pressed="fieldVisibility.verification_link"
           @click="fieldVisibility.verification_link = true"
         >
           Sí
@@ -302,9 +350,8 @@ function selectCategory(id: string) {
         <button
           type="button"
           class="px-4 py-1.5 rounded-button text-sm font-medium border transition-colors"
-          :class="!fieldVisibility.verification_link
-            ? 'bg-azul-acero text-white border-azul-acero'
-            : 'bg-white text-azul-medio border-azul-medio/25 hover:border-azul-medio/50'"
+          :class="!fieldVisibility.verification_link ? TOGGLE_ON : TOGGLE_OFF"
+          :aria-pressed="!fieldVisibility.verification_link"
           @click="fieldVisibility.verification_link = false"
         >
           No
@@ -313,53 +360,60 @@ function selectCategory(id: string) {
       <AppInput
         v-if="fieldVisibility.verification_link"
         :model-value="modelValue.verification_link"
-        label="Link de verificación oficial (opcional)"
-        placeholder="Ej: https://www.metrogas.com.ar/colaboradores/listado-de-gasistas-con-matricula/"
+        label="Link del listado oficial (opcional)"
+        placeholder="https://www.metrogas.com.ar/…"
         name="verification_link"
         class="mt-2"
+        :error="errors.verification_link"
+        :data-field-error="errors.verification_link ? '' : undefined"
         @update:model-value="update('verification_link', $event)"
       />
     </div>
 
     <div>
-      <label class="text-sm font-medium text-azul-medio block mb-1.5">
-        Certificado de matrícula <span class="text-xs font-normal text-azul-medio/60">(opcional)</span>
-      </label>
+      <p class="text-sm font-medium text-azul-gris mb-1.5">
+        Foto de la matrícula <span class="text-xs font-normal text-azul-medio">(opcional)</span>
+      </p>
       <input ref="licenseInput" type="file" accept="image/*" class="hidden" @change="onLicense" />
 
-      <div
+      <button
         v-if="!licensePreview"
-        class="cursor-pointer border-2 border-dashed border-azul-medio/30 rounded-xl p-4 flex items-center gap-3 active:scale-[0.99] transition-transform"
+        type="button"
+        class="w-full text-left border-2 border-dashed border-azul-medio/30 rounded-xl p-4 flex items-center gap-3 active:scale-[0.99] transition-transform"
         @click="pickLicense"
       >
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="text-azul-medio shrink-0">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="text-azul-medio shrink-0" aria-hidden="true">
           <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><path d="M17 8l-5-5-5 5" /><path d="M12 3v12" />
         </svg>
-        <div>
-          <p class="text-sm font-medium text-dark">Subí tu certificado</p>
-          <p class="text-xs text-azul-medio">Foto o imagen de tu matrícula</p>
-        </div>
-      </div>
+        <span>
+          <span class="block text-sm font-medium text-dark">Subí la foto de tu matrícula</span>
+          <span class="block text-xs text-azul-medio">Una foto o imagen donde se lea bien</span>
+        </span>
+      </button>
 
       <div v-else class="relative">
-        <img :src="licensePreview" class="w-full max-h-52 object-cover rounded-xl border border-azul-medio/15" alt="Certificado" />
+        <img :src="licensePreview" class="w-full max-h-52 object-cover rounded-xl border border-azul-medio/15" alt="Matrícula" />
         <button
           type="button"
           class="absolute top-2 right-2 w-7 h-7 rounded-button bg-dark/70 text-white flex items-center justify-center"
+          aria-label="Quitar foto"
           @click="removeLicense"
         >
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12" /></svg>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12" /></svg>
         </button>
       </div>
     </div>
 
     <div>
-      <label class="text-sm font-medium text-azul-medio block mb-1">Descripción <span class="text-xs font-normal">(opcional)</span></label>
+      <label for="pro_description" class="text-sm font-medium text-azul-gris block mb-1">
+        Descripción <span class="text-xs font-normal text-azul-medio">(opcional)</span>
+      </label>
       <textarea
+        id="pro_description"
         :value="modelValue.description"
         rows="3"
         placeholder="Contá tu experiencia, especialidades, etc."
-        class="w-full rounded-md border border-azul-medio/25 bg-white px-3 py-2.5 text-sm text-dark placeholder:text-azul-medio/40 focus:outline-none focus:ring-2 focus:ring-azul-acero resize-none"
+        class="w-full rounded-md border border-azul-gris/25 hover:border-azul-gris/40 bg-white px-3 py-2.5 text-sm text-dark placeholder:text-azul-gris/40 focus:outline-none focus:ring-2 focus:ring-azul-acero resize-none"
         @input="update('description', ($event.target as HTMLTextAreaElement).value)"
       />
     </div>

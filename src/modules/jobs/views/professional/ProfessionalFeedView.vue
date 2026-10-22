@@ -14,6 +14,7 @@ import { useLiveRefresh } from '@/shared/composables/useLiveRefresh'
 import AppFilterButton from '@/shared/components/AppFilterButton.vue'
 import AppToggleChip from '@/shared/components/AppToggleChip.vue'
 import ProfileCompletionCard from '@/modules/profiles/components/ProfileCompletionCard.vue'
+import { usableServices } from '@/modules/profiles/utils/planCategories'
 
 const jobsStore = useJobsStore()
 const auth = useAuthStore()
@@ -52,9 +53,10 @@ async function load(silent = false) {
   if (!auth.user?.id) return
   const { data } = await supabase
     .from('professional_services')
-    .select('category_id')
+    .select('category_id, created_at')
     .eq('professional_id', auth.user.id)
-  categoryIds.value = (data ?? []).map(r => r.category_id)
+  // Sin Premium, solo los trabajos de su rubro principal
+  categoryIds.value = usableServices(data, auth.isPremium).map(r => r.category_id)
   const [, direct] = await Promise.all([
     jobsStore.fetchProfessionalFeed(categoryIds.value, { silent }),
     jobsStore.fetchDirectRequests(auth.user.id)

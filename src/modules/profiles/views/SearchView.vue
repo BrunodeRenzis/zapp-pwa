@@ -10,9 +10,10 @@ import ProfessionalListCard from '@/modules/profiles/components/ProfessionalList
 import FavoritesPanel from '@/modules/favorites/components/FavoritesPanel.vue'
 import CategoryIcon from '@/shared/components/CategoryIcon.vue'
 import AppToggleChip from '@/shared/components/AppToggleChip.vue'
+import { usableServices } from '@/modules/profiles/utils/planCategories'
 
 interface ProRow extends Profile {
-  services?: { category?: { id: string; name: string } }[]
+  services?: { created_at?: string | null; category?: { id: string; name: string } }[]
   _distance?: number | null
 }
 
@@ -95,6 +96,7 @@ onMounted(async () => {
         .select(`
           *,
           services:professional_services(
+            created_at,
             category:service_categories(id, name)
           )
         `)
@@ -123,6 +125,8 @@ onMounted(async () => {
 
     pros.value = ((prosRes.data ?? []) as ProRow[]).map(p => ({
       ...p,
+      // Sin Premium aparece solo en su rubro principal
+      services: usableServices(p.services, p.is_premium),
       _distance:
         cLat != null &&
         cLng != null &&

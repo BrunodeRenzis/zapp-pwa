@@ -15,6 +15,7 @@ import AppButton from '@/shared/components/AppButton.vue'
 import AppIcon from '@/shared/components/AppIcon.vue'
 import VerifiedIcon from '@/assets/icons/VerifiedIcon.vue'
 import CertificationsCarousel from '@/modules/profiles/components/CertificationsCarousel.vue'
+import { usableServices } from '@/modules/profiles/utils/planCategories'
 import FavoriteButton from '@/modules/favorites/components/FavoriteButton.vue'
 import PremiumBadge from '@/shared/components/PremiumBadge.vue'
 import CategoryIcon from '@/shared/components/CategoryIcon.vue'
@@ -86,7 +87,7 @@ onMounted(async () => {
       .order('created_at', { ascending: false }),
     supabase
       .from('professional_services')
-      .select('category:service_categories(name)')
+      .select('created_at, category:service_categories(id, name)')
       .eq('professional_id', props.id),
     supabase
       .from('reviews')
@@ -107,7 +108,10 @@ onMounted(async () => {
 
   profile.value = profileRes.data as Profile
   portfolioItems.value = (portfolioRes.data ?? []) as PortfolioItem[]
-  categories.value = (catsRes.data ?? []).map((s: any) => s.category?.name).filter(Boolean)
+  // Sin Premium se muestra solo su rubro principal (y sus acreditaciones)
+  const services = usableServices(catsRes.data as { created_at: string; category: { id: string; name: string } | null }[] | null, profile.value?.is_premium)
+  categories.value = services.map(s => s.category?.name).filter(Boolean) as string[]
+  const usableIds = new Set(services.map(s => s.category?.id))
   reviews.value = ((reviewsRes.data ?? []) as any[]).map(r => ({
     rating: r.rating,
     comment: r.comment,
@@ -116,7 +120,8 @@ onMounted(async () => {
   }))
 
   allCategories.value = (allCatsRes.data ?? []) as { id: string; name: string }[]
-  certifications.value = (certsRes.data ?? []) as Certifications[]
+  certifications.value = ((certsRes.data ?? []) as Certifications[])
+    .filter(c => profile.value?.is_premium || !c.category_id || usableIds.has(c.category_id))
 
   // Si vengo desde un presupuesto, traigo el monto para el banner
   if (quoteId.value) {

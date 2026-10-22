@@ -119,11 +119,11 @@ export function useAuth() {
       professional.category_ids.map(cat_id => ({
         category_id: cat_id
       })) : null,
-      accreditation_type: professional.accreditation_type,
+      accreditation_type: toNull(professional.accreditation_type),
       accreditation_type_other: professional.accreditation_type === 'Otro'
         ? toNull(professional.accreditation_type_other)
         : null,
-      issuing_institution: professional.issuing_institution,
+      issuing_institution: toNull(professional.issuing_institution),
       issuing_institution_other: professional.issuing_institution === 'Otro'
         ? toNull(professional.issuing_institution_other)
         : null,

@@ -28,6 +28,8 @@ const { registerClient, registerProfessional } = useAuth()
 const toast = useToast()
 
 const loading = ref(false)
+// Formulario del paso profesional: valida la acreditación antes de crear la cuenta
+const proForm = ref<InstanceType<typeof RegisterProfessionalFormStep> | null>(null)
 
 // ── Código de invitación (referidos) ─────────────────────────────────────────
 // Llega por link (?ref=CODIGO) o se escribe en el primer paso. Se guarda hasta
@@ -167,10 +169,9 @@ function canProceed(): boolean {
     const l = wizard.value.location
     return !!(l.city && !/\d/.test(l.city) && l.province && !/\d/.test(l.province) && l.address)
   }
-  if (step === 3) {
-    const p = wizard.value.professional
-    return !!(p.professional_title && p.category_ids.length > 0)
-  }
+  // Paso profesional: el botón queda habilitado y, al tocarlo, el formulario
+  // marca lo que falta o está mal (ver next())
+  if (step === 3) return true
   return true
 }
 
@@ -193,6 +194,7 @@ async function next() {
   }
 
   // Submit
+  if (base.role === 'professional' && !(await proForm.value?.validate())) return
   loading.value = true
   try {
     if (base.role === 'client') {
@@ -228,7 +230,7 @@ async function next() {
       </template>
     </div>
 
-    <form @submit.prevent="next" class="flex flex-col gap-6">
+    <form novalidate class="flex flex-col gap-6" @submit.prevent="next">
       <!-- Step 0: Role selector -->
       <RegisterRoleSelector
         v-if="wizard.step === 0"
@@ -253,6 +255,7 @@ async function next() {
       <!-- Step 3: Professional-only -->
       <RegisterProfessionalFormStep
         v-else-if="wizard.step === 3"
+        ref="proForm"
         v-model="wizard.professional"
       />
 

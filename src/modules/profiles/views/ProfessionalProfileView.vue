@@ -73,6 +73,12 @@ const visibleMyCategories = computed(() => {
   return myCategories.value.slice(0, auth.planLimits.max_professional_categories)
 })
 
+// Rubros que cargó siendo Premium y que, con el plan gratuito, quedan pausados:
+// no aparece en ellos (Buscar, su perfil, su Inicio) hasta que vuelva a Premium
+const pausedCategories = computed(() =>
+  myCategories.value.filter(id => !visibleMyCategories.value.includes(id))
+)
+
 // Estado de verificación del perfil del profesional, según is_verified:
 // null / undefined (todavía no revisado por el backoffice) → "En proceso de verificación"
 // true → perfil verificado (se muestra el ícono)
@@ -157,7 +163,7 @@ onMounted(async () => {
 // Debajo del nombre: su título profesional o, si no cargó uno, sus rubros
 const headerSubtitle = computed(() =>
   auth.profile?.professional_title ||
-  allCategories.value.filter(c => myCategories.value.includes(c.id)).map(c => c.name).join(' · ') ||
+  allCategories.value.filter(c => visibleMyCategories.value.includes(c.id)).map(c => c.name).join(' · ') ||
   'Profesional'
 )
 
@@ -173,6 +179,12 @@ function gateCategories() {
 
 async function toggleCategory(catId: string) {
   if (!auth.user?.id) return
+  // Pausado: se conserva para cuando vuelva a Premium (tocarlo no lo borra)
+  if (pausedCategories.value.includes(catId)) {
+    const name = allCategories.value.find(c => c.id === catId)?.name ?? 'Este rubro'
+    gate(`${name} está pausado porque se venció tu Premium. Con el plan gratuito ofrecés solo tu rubro principal; volvé a Premium para reactivarlo.`)
+    return
+  }
   if (myCategories.value.includes(catId)) {
     await supabase.from('professional_services')
       .delete().eq('professional_id', auth.user.id).eq('category_id', catId)
@@ -386,14 +398,21 @@ function handleAddCertificationClick() {
                 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-button text-xs font-medium border transition-all',
                 visibleMyCategories.includes(cat.id)
                   ? 'bg-terracota text-white border-terracota'
-                  : 'bg-white text-azul-medio border-azul-medio/25 hover:border-terracota/50'
+                  : pausedCategories.includes(cat.id)
+                    ? 'bg-white text-azul-medio border-dashed border-terracota/50'
+                    : 'bg-white text-azul-medio border-azul-medio/25 hover:border-terracota/50'
               ]"
               @click="toggleCategory(cat.id)"
             >
               <CategoryIcon :name="cat.name" />
               {{ cat.name }}
+              <PremiumBadge v-if="pausedCategories.includes(cat.id)" label="" sr-text="(pausado: requiere Premium)" />
             </button>
           </div>
+          <p v-if="!loadingCats && pausedCategories.length" class="text-xs text-azul-medio-dark leading-snug mt-3">
+            Los rubros con <PremiumBadge label="" sr-text="rayo" /> quedaron pausados porque se venció tu Premium:
+            no aparecés en ellos hasta que vuelvas a Premium.
+          </p>
         </AppCard>
 
         <!-- Acreditaciones (matrícula / certificaciones por rubro; las revisa el
