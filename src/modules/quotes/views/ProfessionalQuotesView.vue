@@ -11,6 +11,7 @@ import type { JobFilters } from '@/modules/jobs/components/JobFilterModal.vue'
 import { useLiveRefresh } from '@/shared/composables/useLiveRefresh'
 import AppSegmented from '@/shared/components/AppSegmented.vue'
 import AppFilterButton from '@/shared/components/AppFilterButton.vue'
+import { fetchMyRubros, rubroFilterOptions, type Rubro } from '@/modules/profiles/services/myRubros'
 
 const auth = useAuthStore()
 const quotes = ref<any[]>([])
@@ -24,14 +25,18 @@ const filters = ref<JobFilters>({ estado: 'todos', urgencias: [], rubros: [], ma
 const activeFilterCount = computed(() =>
   filters.value.urgencias.length + filters.value.rubros.length + (filters.value.maxDistance != null ? 1 : 0)
 )
-const rubroOptions = computed(() => {
-  const map = new Map<string, string>()
-  for (const q of quotes.value) {
-    const j = (q as any).job
-    if (j?.category_id && j?.category?.name) map.set(j.category_id, j.category.name)
-  }
-  return [...map.entries()].map(([id, name]) => ({ id, name }))
-})
+// Filtro por rubro: mis rubros (los que permite mi plan) y además los de
+// presupuestos de otros rubros (por ejemplo, de cuando era Premium)
+const myRubros = ref<Rubro[]>([])
+const rubroOptions = computed(() =>
+  rubroFilterOptions(
+    myRubros.value,
+    quotes.value
+      .map(q => (q as any).job)
+      .filter(j => j?.category_id && j?.category?.name)
+      .map(j => ({ id: j.category_id, name: j.category.name }))
+  )
+)
 function applyFilters(f: JobFilters) {
   filters.value = f
   showFilters.value = false
@@ -42,7 +47,7 @@ async function load() {
   const me = auth.user.id
   const jobSelect = 'id, client_id, category_id, title, city, province, latitude, longitude, urgency, status, created_at, selected_professional_id, accepted_quote_id, completion_photos, category:service_categories(name), client:profiles!jobs_client_id_fkey(full_name, avatar_url, rating_avg, rating_count)'
 
-  const [quotesRes, assignedRes] = await Promise.all([
+  const [quotesRes, assignedRes, rubros] = await Promise.all([
     // Mis cotizaciones (pendientes / aceptadas / rechazadas)
     supabase
       .from('job_quotes')
@@ -53,8 +58,10 @@ async function load() {
       .from('jobs')
       .select(`${jobSelect}, quotes:job_quotes!job_quotes_job_id_fkey(amount, professional_id)`)
       .eq('selected_professional_id', me)
-      .in('status', ['accepted', 'in_progress', 'completed', 'cancelled'])
+      .in('status', ['accepted', 'in_progress', 'completed', 'cancelled']),
+    fetchMyRubros(me, auth.isPremium)
   ])
+  myRubros.value = rubros
 
   const byJob = new Map<string, any>()
 
