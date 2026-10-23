@@ -125,8 +125,8 @@ function sel(active: boolean) {
           </button>
         </div>
 
-        <!-- Rubro -->
-        <template v-if="categories.length">
+        <!-- Rubro (con uno solo no hay nada que elegir) -->
+        <template v-if="categories.length > 1">
           <p class="text-sm font-semibold text-dark mb-2">Rubro</p>
           <div class="flex flex-wrap gap-2 mb-5">
             <button

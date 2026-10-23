@@ -2,7 +2,6 @@
 import { ref, computed, onMounted } from 'vue'
 import { useJobsStore } from '@/modules/jobs/store/jobs.store'
 import { useAuthStore } from '@/modules/auth/store/auth.store'
-import { supabase } from '@/lib/supabase'
 import type { Job } from '@/types/database'
 import { timeAgoShort } from '@/shared/utils/formatters'
 import { feedJobProgress, directRequestProgress, type JobPersonInfo } from '@/modules/jobs/utils/jobProgress'
@@ -14,6 +13,7 @@ import { useLiveRefresh } from '@/shared/composables/useLiveRefresh'
 import AppFilterButton from '@/shared/components/AppFilterButton.vue'
 import AppToggleChip from '@/shared/components/AppToggleChip.vue'
 import ProfileCompletionCard from '@/modules/profiles/components/ProfileCompletionCard.vue'
+import { fetchMyRubros, rubroFilterOptions, type Rubro } from '@/modules/profiles/services/myRubros'
 
 const jobsStore = useJobsStore()
 const auth = useAuthStore()
@@ -34,14 +34,15 @@ const activeFilterCount = computed(() =>
   filters.value.urgencias.length + filters.value.rubros.length + (filters.value.maxDistance != null ? 1 : 0)
 )
 
-// Rubros disponibles según los trabajos del feed
-const rubroOptions = computed(() => {
-  const map = new Map<string, string>()
-  for (const j of jobsStore.jobs) {
-    if (j.category_id && j.category?.name) map.set(j.category_id, j.category.name)
-  }
-  return [...map.entries()].map(([id, name]) => ({ id, name }))
-})
+// Filtro por rubro: todos mis rubros (los que permite mi plan), haya o no
+// trabajos de cada uno en este momento
+const myRubros = ref<Rubro[]>([])
+const rubroOptions = computed(() =>
+  rubroFilterOptions(
+    myRubros.value,
+    jobsStore.jobs.filter(j => j.category_id && j.category?.name).map(j => ({ id: j.category_id!, name: j.category!.name }))
+  )
+)
 
 function applyFilters(f: JobFilters) {
   filters.value = f
@@ -50,11 +51,10 @@ function applyFilters(f: JobFilters) {
 
 async function load(silent = false) {
   if (!auth.user?.id) return
-  const { data } = await supabase
-    .from('professional_services')
-    .select('category_id')
-    .eq('professional_id', auth.user.id)
-  categoryIds.value = (data ?? []).map(r => r.category_id)
+  // Mis rubros según el plan (sin Premium, solo el principal): definen qué
+  // trabajos veo y las opciones del filtro
+  myRubros.value = await fetchMyRubros(auth.user.id, auth.isPremium)
+  categoryIds.value = myRubros.value.map(r => r.id)
   const [, direct] = await Promise.all([
     jobsStore.fetchProfessionalFeed(categoryIds.value, { silent }),
     jobsStore.fetchDirectRequests(auth.user.id)

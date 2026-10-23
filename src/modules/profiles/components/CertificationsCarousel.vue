@@ -16,6 +16,8 @@ const props = defineProps<{
   categories: { id: string; name: string }[]
   owner?: boolean
 }>()
+// Volver a subir una acreditación rechazada (solo en Mi perfil)
+defineEmits<{ replace: [certification: Certifications] }>()
 
 // Arranca en el primer rubro que tenga acreditaciones cargadas
 const selected = ref<string | null>(null)
@@ -62,10 +64,10 @@ const visible = computed(() =>
       :space-between="12"
       :slides-per-view="1"
       class="certifications-swiper"
-      :class="visible.length > 1 ? 'pb-8' : ''"
+      :class="{ 'con-puntos': visible.length > 1 }"
     >
       <SwiperSlide v-for="certification in visible" :key="certification.id">
-        <CertificationCard :certification="certification" :owner="owner" />
+        <CertificationCard :certification="certification" :owner="owner" @replace="$emit('replace', $event)" />
       </SwiperSlide>
     </Swiper>
   </div>
@@ -76,6 +78,11 @@ const visible = computed(() =>
 .certifications-swiper {
   --swiper-pagination-color: var(--color-azul-acero);
   --swiper-pagination-bullet-inactive-color: var(--color-azul-medio);
-  --swiper-pagination-bottom: 0px;
+  --swiper-pagination-bottom: 2px;
+}
+/* Lugar para los puntos debajo de las tarjetas (con una clase de Tailwind no
+   alcanza: el CSS de Swiper pone padding: 0 y le gana) */
+.certifications-swiper.con-puntos {
+  padding-bottom: 26px;
 }
 </style>

@@ -1,5 +1,6 @@
 import { supabase } from '@/lib/supabase'
 import type { Profile } from '@/types/database'
+import { usableServices } from '@/modules/profiles/utils/planCategories'
 
 // Datos de un profesional que se muestran en las tarjetas de búsqueda y favoritos
 export type ProfessionalSummary = Pick<
@@ -7,10 +8,15 @@ export type ProfessionalSummary = Pick<
   'id' | 'full_name' | 'avatar_url' | 'professional_title' | 'is_premium' | 'rating_avg' | 'rating_count' | 'city' | 'is_verified'
 > & {
   // Rubros que ofrece (los chips de la tarjeta)
-  services?: { category?: { id: string; name: string } | null }[]
+  services?: { created_at?: string | null; category?: { id: string; name: string } | null }[]
 }
 
-const PRO_FIELDS = 'id, full_name, avatar_url, professional_title, is_premium, rating_avg, rating_count, city, is_verified, services:professional_services(category:service_categories(id, name))'
+const PRO_FIELDS = 'id, full_name, avatar_url, professional_title, is_premium, rating_avg, rating_count, city, is_verified, services:professional_services(created_at, category:service_categories(id, name))'
+
+// Sin Premium, solo su rubro principal (igual que en Buscar)
+function withUsableServices(p: ProfessionalSummary): ProfessionalSummary {
+  return { ...p, services: usableServices(p.services, p.is_premium) }
+}
 
 /** Favoritos del cliente, del último guardado al primero. */
 export async function fetchFavoriteProfessionals(clientId: string): Promise<ProfessionalSummary[]> {
@@ -26,6 +32,7 @@ export async function fetchFavoriteProfessionals(clientId: string): Promise<Prof
   return ((data ?? []) as unknown as Row[])
     .map(r => (Array.isArray(r.professional) ? r.professional[0] : r.professional))
     .filter((p): p is ProfessionalSummary => !!p)
+    .map(withUsableServices)
 }
 
 /** Profesionales con los que el cliente terminó un trabajo, del más reciente al más viejo. */
@@ -49,5 +56,5 @@ export async function fetchWorkedWithProfessionals(clientId: string): Promise<Pr
   if (prosError) throw prosError
 
   const byId = new Map(((pros ?? []) as unknown as ProfessionalSummary[]).map(p => [p.id, p]))
-  return ids.map(id => byId.get(id)).filter((p): p is ProfessionalSummary => !!p)
+  return ids.map(id => byId.get(id)).filter((p): p is ProfessionalSummary => !!p).map(withUsableServices)
 }

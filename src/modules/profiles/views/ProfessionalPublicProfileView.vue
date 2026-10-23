@@ -15,6 +15,8 @@ import AppButton from '@/shared/components/AppButton.vue'
 import AppIcon from '@/shared/components/AppIcon.vue'
 import VerifiedIcon from '@/assets/icons/VerifiedIcon.vue'
 import CertificationsCarousel from '@/modules/profiles/components/CertificationsCarousel.vue'
+import { usableServices } from '@/modules/profiles/utils/planCategories'
+import { approvalsExpired } from '@/modules/profiles/utils/certifications'
 import FavoriteButton from '@/modules/favorites/components/FavoriteButton.vue'
 import PremiumBadge from '@/shared/components/PremiumBadge.vue'
 import CategoryIcon from '@/shared/components/CategoryIcon.vue'
@@ -51,6 +53,10 @@ const isClientView = computed(() => router.currentRoute.value.path.startsWith('/
 // "Volver" sin historial (se entró por un link): a Buscar o a Inicio según el rol
 const backFallback = computed(() => (isClientView.value ? '/client/search' : '/professional/feed'))
 
+// Verificado, salvo que se le hayan vencido todas las acreditaciones aprobadas
+// (la tarea diaria de la base le saca la verificación; acá se ve apenas vence)
+const showVerified = computed(() => profile.value?.is_verified === true && !approvalsExpired(certifications.value))
+
 const firstName = computed(() => profile.value?.full_name?.trim().split(/\s+/)[0] ?? '')
 
 // Debajo del nombre: título y ciudad; sin título, sus rubros
@@ -86,7 +92,7 @@ onMounted(async () => {
       .order('created_at', { ascending: false }),
     supabase
       .from('professional_services')
-      .select('category:service_categories(name)')
+      .select('created_at, category:service_categories(id, name)')
       .eq('professional_id', props.id),
     supabase
       .from('reviews')
@@ -107,7 +113,10 @@ onMounted(async () => {
 
   profile.value = profileRes.data as Profile
   portfolioItems.value = (portfolioRes.data ?? []) as PortfolioItem[]
-  categories.value = (catsRes.data ?? []).map((s: any) => s.category?.name).filter(Boolean)
+  // Sin Premium se muestra solo su rubro principal (y sus acreditaciones)
+  const services = usableServices(catsRes.data as { created_at: string; category: { id: string; name: string } | null }[] | null, profile.value?.is_premium)
+  categories.value = services.map(s => s.category?.name).filter(Boolean) as string[]
+  const usableIds = new Set(services.map(s => s.category?.id))
   reviews.value = ((reviewsRes.data ?? []) as any[]).map(r => ({
     rating: r.rating,
     comment: r.comment,
@@ -116,7 +125,8 @@ onMounted(async () => {
   }))
 
   allCategories.value = (allCatsRes.data ?? []) as { id: string; name: string }[]
-  certifications.value = (certsRes.data ?? []) as Certifications[]
+  certifications.value = ((certsRes.data ?? []) as Certifications[])
+    .filter(c => profile.value?.is_premium || !c.category_id || usableIds.has(c.category_id))
 
   // Si vengo desde un presupuesto, traigo el monto para el banner
   if (quoteId.value) {
@@ -184,7 +194,7 @@ function contactDirect() {
           <div class="flex-1 min-w-0">
             <div class="flex items-center gap-1.5 min-w-0">
               <h1 class="text-xl font-bold text-dark leading-tight line-clamp-2 break-words">{{ profile.full_name }}</h1>
-              <VerifiedIcon v-if="profile.is_verified === true" class="w-4 h-4 shrink-0" aria-label="Profesional verificado" />
+              <VerifiedIcon v-if="showVerified" class="w-4 h-4 shrink-0" aria-label="Profesional verificado" />
             </div>
             <p class="text-sm text-azul-medio leading-snug line-clamp-2 break-words">{{ headerSubtitle }}</p>
             <PremiumBadge v-if="profile.is_premium" label="PRO" sr-text="Profesional Premium" class="mt-1" />

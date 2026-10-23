@@ -1,5 +1,5 @@
 -- =============================================================================
--- ZAPP — Revertir 09_certifications_replacement.sql
+-- ZAPP — Revertir 10_certificaciones_reemplazo.sql
 -- =============================================================================
 
 drop policy if exists "certifications: eliminar rechazadas propias"
