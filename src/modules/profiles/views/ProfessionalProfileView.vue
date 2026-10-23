@@ -49,6 +49,11 @@ const portfolioItems = ref<PortfolioItem[]>([])
 const professionalCertifications = ref<Certifications[]>([])
 const professionalActiveCategories = ref<ServiceCategory[]>([])
 const showCertificationModal = ref(false)
+// Acreditación rechazada que se está reemplazando (null = alta normal)
+const replacingCertification = ref<Certifications | null>(null)
+watch(showCertificationModal, open => {
+  if (!open) replacingCertification.value = null
+})
 
 // TODO Agregar validaciones a los campos
 
@@ -294,6 +299,13 @@ const certifiableCategories = computed(() => {
 })
 
 function handleAddCertificationClick() {
+  replacingCertification.value = null
+  showCertificationModal.value = true
+}
+
+// Volver a subir una acreditación rechazada: el modal se abre con sus datos
+function openReplaceModal(certification: Certifications) {
+  replacingCertification.value = certification
   showCertificationModal.value = true
 }
 </script>
@@ -447,6 +459,7 @@ function handleAddCertificationClick() {
               :certifications="professionalCertifications"
               :categories="visibleCertificationCategories"
               owner
+              @replace="openReplaceModal"
             />
             <AppButton variant="secondary" full class="mt-3" @click="handleAddCertificationClick">
               {{ professionalCertifications.length ? 'Agregar otra acreditación' : 'Subir matrícula o certificado' }}
@@ -595,7 +608,8 @@ function handleAddCertificationClick() {
 
     <CreateCertificationModal
     v-model="showCertificationModal"
-    :categories="certifiableCategories"
+    :categories="replacingCertification ? allCategories : certifiableCategories"
+    :replacing="replacingCertification"
     :hint="!auth.isPremium && catLimitReached ? 'Con el plan gratuito acreditás tu rubro principal. Con Premium, todos tus rubros.' : undefined"
     @created="refetchCertifications"
     />

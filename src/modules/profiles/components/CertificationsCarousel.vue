@@ -16,6 +16,8 @@ const props = defineProps<{
   categories: { id: string; name: string }[]
   owner?: boolean
 }>()
+// Volver a subir una acreditación rechazada (solo en Mi perfil)
+defineEmits<{ replace: [certification: Certifications] }>()
 
 // Arranca en el primer rubro que tenga acreditaciones cargadas
 const selected = ref<string | null>(null)
@@ -65,7 +67,7 @@ const visible = computed(() =>
       :class="visible.length > 1 ? 'pb-8' : ''"
     >
       <SwiperSlide v-for="certification in visible" :key="certification.id">
-        <CertificationCard :certification="certification" :owner="owner" />
+        <CertificationCard :certification="certification" :owner="owner" @replace="$emit('replace', $event)" />
       </SwiperSlide>
     </Swiper>
   </div>

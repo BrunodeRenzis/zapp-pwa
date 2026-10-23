@@ -2,7 +2,7 @@
 import { ref, reactive, computed, watch, nextTick } from 'vue'
 import { supabase } from '@/lib/supabase'
 import { useAuthStore } from '@/modules/auth/store/auth.store'
-import type { ServiceCategory } from '@/types/database'
+import type { ServiceCategory, Certifications } from '@/types/database'
 import AppInput from '@/shared/components/AppInput.vue'
 import AppButton from '@/shared/components/AppButton.vue'
 import AppIcon from '@/shared/components/AppIcon.vue'
@@ -13,6 +13,8 @@ const props = defineProps<{
   categories: ServiceCategory[]
   // Aclaración debajo del rubro (p. ej., qué rubros permite el plan)
   hint?: string
+  // Acreditación rechazada que se va a reemplazar. Sin esto, es un alta normal.
+  replacing?: Certifications | null
 }>()
 
 const emit = defineEmits<{
@@ -23,6 +25,10 @@ const emit = defineEmits<{
 const auth = useAuthStore()
 const saving = ref(false)
 const errorMsg = ref('')
+
+// Reemplazo: se precarga la rechazada, el rubro queda fijo y, al enviarla, la
+// nueva queda en revisión y la rechazada se borra
+const isReplacing = computed(() => !!props.replacing)
 
 const form = ref({
   category_id: '',
@@ -56,7 +62,7 @@ const showErrors = ref(false)
 const errors = computed<Record<string, string | undefined>>(() => {
   if (!showErrors.value) return {}
   return {
-    ...(form.value.category_id ? {} : { category_id: 'Elegí el rubro.' }),
+    ...(form.value.category_id || isReplacing.value ? {} : { category_id: 'Elegí el rubro.' }),
     ...validateCertification(form.value, {
       hasExpiration: fieldVisibility.expiration_date,
       hasVerificationLink: fieldVisibility.verification_link
@@ -88,6 +94,33 @@ watch(() => fieldVisibility.professional_category_number, (visible) => {
 watch(() => fieldVisibility.verification_link, (visible) => {
   if (!visible) form.value.verification_link = ''
 })
+
+// Al abrir en modo reemplazo, se cargan los datos de la acreditación rechazada
+watch(() => props.modelValue, (open) => {
+  if (open && props.replacing) prefillFromCertification(props.replacing)
+})
+
+function prefillFromCertification(cert: Certifications) {
+  // Primero se abren las preguntas con datos (al cerrarse, borran sus campos)
+  fieldVisibility.expiration_date = !!(cert.issuing_date || cert.expiration_date)
+  fieldVisibility.registration_number = !!cert.registration_number
+  fieldVisibility.professional_category_number = !!cert.professional_category_number
+  fieldVisibility.verification_link = !!cert.verification_link
+  form.value = {
+    category_id: cert.category_id ?? '',
+    accreditation_type: cert.accreditation_type ?? '',
+    accreditation_type_other: cert.accreditation_type_other ?? '',
+    issuing_institution: cert.issuing_institution ?? '',
+    issuing_institution_other: cert.issuing_institution_other ?? '',
+    professional_title: cert.professional_title ?? '',
+    registration_number: cert.registration_number ?? '',
+    professional_category_number: cert.professional_category_number ?? '',
+    issuing_date: cert.issuing_date ?? '',
+    expiration_date: cert.expiration_date ?? '',
+    verification_link: cert.verification_link ?? '',
+    description: cert.description ?? '',
+  }
+}
 
 function close() {
   emit('update:modelValue', false)
@@ -179,7 +212,8 @@ async function submit() {
 
     const { error } = await supabase.from('certifications').insert({
       professional_id: auth.user.id,
-      category_id: form.value.category_id,
+      // Al reemplazar, la acreditación se queda en el mismo rubro
+      category_id: props.replacing?.category_id ?? form.value.category_id,
       accreditation_type: form.value.accreditation_type,
       accreditation_type_other: isAccreditationTypeOther.value
         ? form.value.accreditation_type_other || null
@@ -195,11 +229,29 @@ async function submit() {
       expiration_date: form.value.expiration_date || null,
       verification_link: form.value.verification_link || null,
       description: form.value.description || null,
-      license_url: licenseUrl,
+      // Si al reemplazar no sube otro archivo, se mantiene el que ya tenía
+      license_url: licenseUrl ?? props.replacing?.license_url ?? null,
       is_active: true,
+      is_checked: false,
     })
 
     if (error) throw new Error(error.message)
+
+    if (props.replacing) {
+      // La rechazada se borra (policy de 10_certificaciones_reemplazo.sql)
+      const { data: deleted, error: deleteError } = await supabase
+        .from('certifications')
+        .delete()
+        .eq('id', props.replacing.id)
+        .eq('professional_id', auth.user.id)
+        .select('id')
+      if (deleteError || !deleted?.length) {
+        throw new Error('La nueva acreditación se envió, pero no pudimos quitar la rechazada. Actualizá la página y revisá tus acreditaciones.')
+      }
+      emit('created')
+      close()
+      return
+    }
 
     // Asegurar que el rubro de esta certificación esté entre los rubros que ofrece el profesional.
     // Si ya lo tenía cargado, no hacemos nada (evitamos duplicados).
@@ -236,7 +288,7 @@ async function submit() {
     >
       <div class="bg-white w-full max-w-md rounded-t-2xl sm:rounded-2xl max-h-[90vh] overflow-y-auto px-5 pt-5 pb-8">
         <div class="flex items-center justify-between mb-4">
-          <h3 class="text-lg font-bold text-dark">Agregar acreditación</h3>
+          <h3 class="text-lg font-bold text-dark">{{ isReplacing ? 'Volver a subir acreditación' : 'Agregar acreditación' }}</h3>
           <button
             type="button"
             class="w-8 h-8 -mr-1.5 rounded-button flex items-center justify-center text-terracota hover:bg-terracota/10"
@@ -246,6 +298,11 @@ async function submit() {
             <AppIcon name="x" :size="20" />
           </button>
         </div>
+
+        <p v-if="isReplacing" class="text-xs text-azul-medio-dark bg-azul-acero/10 rounded-lg p-2.5 mb-3 leading-snug">
+          Cargamos los datos de la acreditación rechazada para que los corrijas. Al enviarla,
+          reemplaza a la rechazada y vuelve a quedar en revisión.
+        </p>
 
         <p v-if="errorMsg" class="text-xs text-red-700 bg-red-50 rounded-lg p-2.5 mb-3">
           {{ errorMsg }}
@@ -261,6 +318,7 @@ async function submit() {
               v-model="form.category_id"
               :class="selectClass('category_id')"
               :aria-invalid="errors.category_id ? true : undefined"
+              :disabled="isReplacing"
             >
               <option value="" disabled>Seleccioná una opción</option>
               <option v-for="cat in categories" :key="cat.id" :value="cat.id">
@@ -268,7 +326,7 @@ async function submit() {
               </option>
             </select>
             <p v-if="errors.category_id" data-cert-error class="text-xs text-red-500 mt-1">{{ errors.category_id }}</p>
-            <p v-if="hint" class="text-xs text-azul-medio mt-1.5">{{ hint }}</p>
+            <p v-if="hint && !isReplacing" class="text-xs text-azul-medio mt-1.5">{{ hint }}</p>
           </div>
 
           <div data-field>
@@ -517,7 +575,9 @@ async function submit() {
               </svg>
               <span>
                 <span class="block text-sm font-medium text-dark">Subí tu matrícula</span>
-                <span class="block text-xs text-azul-medio">Foto, imagen o PDF donde se lea bien</span>
+                <span class="block text-xs text-azul-medio">
+                  {{ isReplacing && replacing?.license_url ? 'Si no subís otro, se mantiene el archivo que ya habías cargado' : 'Foto, imagen o PDF donde se lea bien' }}
+                </span>
               </span>
             </button>
 
@@ -542,7 +602,7 @@ async function submit() {
             />
           </div>
 
-          <AppButton :loading="saving" type="submit" full>Guardar acreditación</AppButton>
+          <AppButton :loading="saving" type="submit" full>{{ isReplacing ? 'Enviar a revisión' : 'Guardar acreditación' }}</AppButton>
         </form>
       </div>
     </div>

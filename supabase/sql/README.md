@@ -24,6 +24,7 @@ Se ejecutan **a mano** en Dashboard → SQL Editor → New query → Run, **en o
 | 07 | `07_proteccion_premium.sql` | Impide que un usuario se asigne `is_premium` o se quite un bloqueo desde la app, o modifique su propia suscripción; vencimiento de Premium cada 10 min | ✅ Aplicado |
 | 08 | `08_tiempo_real.sql` | Activa Realtime en `jobs`, `job_quotes`, `job_payments`, `withdrawal_requests`, `profiles` y `user_subscriptions` para que la app muestre los cambios de estado sin recargar (respeta RLS) | ✅ Aplicado |
 | 09 | `09_acreditaciones.sql` | Acreditaciones: el profesional ya no puede editarlas ni cargarlas aprobadas (solo el backoffice aprueba), no puede marcarse `is_verified`, y vencimiento diario: marca `is_expired` y saca de verificados a quien no tiene ninguna acreditación aprobada vigente | ✅ Aplicado |
+| 10 | `10_certificaciones_reemplazo.sql` | (De Ricardo) El profesional puede borrar sus acreditaciones **rechazadas**: lo usa "Volver a subir acreditación", que crea la corregida y borra la rechazada | ❓ Verificar si se corrió |
 
 ### Dependencias
 - **04** requiere **01** (agrega columnas a `job_payments`).
@@ -33,7 +34,7 @@ Se ejecutan **a mano** en Dashboard → SQL Editor → New query → Run, **en o
 
 ## Para revertir
 
-Correr los `*_rollback.sql` en **orden inverso**: 09 → 08 → 07 → 06 → 05 → 04 → 03 → (02) → 01.
+Correr los `*_rollback.sql` en **orden inverso**: 10 → 09 → 08 → 07 → 06 → 05 → 04 → 03 → (02) → 01.
 Antes de revertir 01, 04 o 05, volver a desplegar la versión anterior de las Edge
 Functions que los usan (ver `supabase/functions/README.md`).
 
