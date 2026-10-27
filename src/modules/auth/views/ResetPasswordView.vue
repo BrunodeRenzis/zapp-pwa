@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppIcon from '@/shared/components/AppIcon.vue'
 import { ref, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { supabase } from '@/lib/supabase'
@@ -105,7 +106,7 @@ async function handleResetPassword() {
     <div v-else class="flex items-center justify-center py-12">
       <div class="text-center">
         <div class="inline-block w-12 h-12 rounded-full bg-amarillo/10 flex items-center justify-center mb-4">
-          <span class="text-2xl">⏳</span>
+          <AppIcon name="hourglass" :size="24" class="text-amber-700" />
         </div>
         <p class="text-sm text-azul-medio">Verificando link...</p>
       </div>

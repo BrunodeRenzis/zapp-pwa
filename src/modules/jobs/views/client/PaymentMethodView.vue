@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppIcon from '@/shared/components/AppIcon.vue'
 import { ref, computed, onMounted } from 'vue'
 import { useJobsStore } from '@/modules/jobs/store/jobs.store'
 import { useAuthStore } from '@/modules/auth/store/auth.store'
@@ -84,7 +85,7 @@ async function pay() {
             <span class="font-medium text-dark">{{ formatCurrency(quote.amount) }}</span>
           </div>
           <div class="flex justify-between text-sm py-1">
-            <span class="text-green-700">🎁 Descuento por invitación</span>
+            <span class="inline-flex items-center gap-1.5 text-green-700"><AppIcon name="gift" :size="14" />Descuento por invitación</span>
             <span class="font-medium text-green-700">−{{ formatCurrency(discount) }}</span>
           </div>
         </template>

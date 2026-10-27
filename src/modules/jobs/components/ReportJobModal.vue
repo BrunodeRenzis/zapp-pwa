@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppIcon from '@/shared/components/AppIcon.vue'
 import { ref, computed } from 'vue'
 import { supabase } from '@/lib/supabase'
 import { useAuthStore } from '@/modules/auth/store/auth.store'
@@ -110,21 +111,23 @@ async function submit() {
   <Teleport to="body">
     <div class="fixed inset-0 z-50 flex items-end justify-center bg-black/40 backdrop-blur-sm" @click.self="emit('close')">
       <div class="w-full max-w-md bg-white rounded-t-2xl max-h-[92vh] overflow-y-auto px-5 pt-5 pb-8">
+        <div class="w-10 h-1 bg-azul-medio/25 rounded-full mx-auto mb-4" aria-hidden="true" />
         <div class="flex items-center justify-between mb-3">
           <h2 class="text-lg font-bold text-dark">Denunciar trabajo</h2>
-          <button class="text-terracota" @click="emit('close')">
+          <button type="button" class="text-terracota" aria-label="Cerrar" @click="emit('close')">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12" /></svg>
           </button>
         </div>
 
         <div class="bg-terracota/10 border border-terracota/30 rounded-xl px-3.5 py-2.5 mb-5">
-          <p class="text-xs text-terracota leading-relaxed">
-            🚩 Las denuncias se revisan por el equipo de moderación. El uso indebido podría afectar a tu cuenta.
+          <p class="flex gap-2 text-xs text-terracota leading-relaxed">
+            <AppIcon name="flag" :size="16" class="mt-px" />
+<span>Las denuncias se revisan por el equipo de moderación. El uso indebido podría afectar a tu cuenta.</span>
           </p>
         </div>
 
         <!-- Motivo -->
-        <p class="text-[11px] font-semibold uppercase tracking-wide text-azul-medio mb-2">Motivo de la denuncia</p>
+        <p class="text-sm font-medium text-azul-gris mb-2">Motivo de la denuncia</p>
         <div class="flex flex-col gap-2 mb-5">
           <button
             v-for="m in motivos"
@@ -142,16 +145,16 @@ async function submit() {
         </div>
 
         <!-- Descripción -->
-        <p class="text-[11px] font-semibold uppercase tracking-wide text-azul-medio mb-2">Descripción</p>
+        <p class="text-sm font-medium text-azul-gris mb-2">Descripción</p>
         <textarea
           v-model="descripcion"
           rows="3"
           placeholder="Contanos qué pasó..."
-          class="w-full rounded-xl border border-azul-medio/25 bg-white px-3.5 py-3 text-sm text-dark placeholder:text-azul-medio/40 focus:outline-none focus:ring-2 focus:ring-azul-acero resize-none mb-5"
+          class="w-full rounded-md border border-azul-gris/25 bg-white px-3 py-2.5 text-sm text-dark placeholder:text-azul-gris/40 transition focus:outline-none focus:ring-2 focus:ring-azul-acero hover:border-azul-gris/40 resize-none mb-5"
         />
 
         <!-- Pruebas -->
-        <p class="text-[11px] font-semibold uppercase tracking-wide text-azul-medio mb-2">
+        <p class="text-sm font-medium text-azul-gris mb-2">
           Adjuntar pruebas <span class="normal-case font-normal text-azul-medio/60">(opcional)</span>
         </p>
         <input ref="fileInput" type="file" accept="image/*" multiple class="hidden" @change="onPickPhotos" />
@@ -184,7 +187,8 @@ async function submit() {
             <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
             <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
           </svg>
-          🚩 Enviar denuncia
+          <AppIcon v-if="!submitting" name="flag" :size="16" />
+          Enviar denuncia
         </button>
       </div>
     </div>

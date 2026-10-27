@@ -38,7 +38,7 @@ const expanded = ref(false)
 <template>
   <article class="bg-white rounded-xl shadow-sm border border-azul-gris/10 p-4 flex flex-col gap-3">
     <div v-if="boosted || recommended" class="flex gap-2">
-      <span v-if="boosted" class="text-[10px] font-bold px-2.5 py-1 rounded-full bg-amarillo/30 text-dark">⚡ Destacado</span>
+      <span v-if="boosted" class="inline-flex items-center gap-1 text-[10px] font-bold px-2.5 py-1 rounded-full bg-amarillo/30 text-dark"><AppIcon name="bolt" :size="10" class="stroke-[2.5]" />Destacado</span>
       <span v-if="recommended" class="inline-flex items-center gap-1 text-[10px] font-bold px-2.5 py-1 rounded-full bg-green-600/10 text-green-700">
         <AppIcon name="check" :size="11" />
         Recomendado
@@ -55,7 +55,7 @@ const expanded = ref(false)
         <p class="font-bold text-dark text-sm leading-tight truncate">{{ quote.professional?.full_name }}</p>
         <p class="text-xs text-azul-medio mt-0.5">
           <template v-if="quote.professional?.rating_count">
-            <span class="text-amarillo">★</span>
+            <AppIcon name="star" :size="12" filled class="inline-block text-amarillo align-[-1px] mr-0.5" />
             <span class="font-medium text-dark">{{ Number(quote.professional.rating_avg ?? 0).toFixed(1) }}</span>
             ({{ quote.professional.rating_count }})
           </template>

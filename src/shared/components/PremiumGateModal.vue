@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppIcon from '@/shared/components/AppIcon.vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/modules/auth/store/auth.store'
 import { usePremiumGate } from '@/shared/composables/usePremiumGate'
@@ -26,8 +27,8 @@ function goToPlans() {
 
             <!-- Icon + title -->
             <div class="flex flex-col items-center text-center mb-4">
-              <div class="w-14 h-14 rounded-full bg-amarillo/15 flex items-center justify-center text-3xl mb-3">
-                🔒
+              <div class="w-14 h-14 rounded-full bg-amarillo/15 flex items-center justify-center mb-3 text-amber-700">
+                <AppIcon name="lock" :size="28" />
               </div>
               <h2 class="text-lg font-bold text-dark">Función Premium</h2>
             </div>
@@ -39,16 +40,18 @@ function goToPlans() {
             <p class="text-sm text-center mb-6">
               <button
                 type="button"
-                class="text-azul-acero font-semibold underline underline-offset-2"
+                class="inline-flex items-center gap-1 text-azul-acero font-semibold underline underline-offset-2"
                 @click="goToPlans"
               >
-                Ver todos los planes →
+                Ver todos los planes
+                <AppIcon name="arrow-right" :size="14" />
               </button>
             </p>
 
             <!-- CTA -->
             <AppButton full size="lg" @click="goToPlans">
-              ⚡ Conocer Premium
+              <AppIcon name="bolt" :size="18" />
+              Conocer Premium
             </AppButton>
 
             <button

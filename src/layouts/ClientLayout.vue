@@ -31,7 +31,7 @@ const baseNavItems = [
     name: 'client-in-progress',
     to: '/client/in-progress',
     label: 'En curso',
-    path: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z M12 8v4l2.5 1.5'
+    path: 'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0z M12 6v6l4 2'
   },
   {
     name: 'client-search',
@@ -43,13 +43,13 @@ const baseNavItems = [
     name: 'client-chat',
     to: '/client/chat',
     label: 'Chat',
-    path: 'M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z'
+    path: 'M7.9 20A9 9 0 1 0 4 16.1L2 22Z'
   },
   {
     name: 'client-profile',
     to: '/client/profile',
     label: 'Perfil',
-    path: 'M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2 M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z'
+    path: 'M17 8a5 5 0 1 1-10 0 5 5 0 0 1 10 0z M20 21a8 8 0 0 0-16 0'
   }
 ]
 

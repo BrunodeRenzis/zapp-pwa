@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppEmptyState from '@/shared/components/AppEmptyState.vue'
 import { ref, computed, onMounted } from 'vue'
 import { useJobsStore } from '@/modules/jobs/store/jobs.store'
 import { useAuthStore } from '@/modules/auth/store/auth.store'
@@ -146,7 +147,7 @@ const cercaDeMi = computed({
 
     <!-- Solicitudes directas -->
     <div v-if="pendingDirectRequests.length" class="mb-5">
-      <h2 class="text-[11px] font-semibold uppercase tracking-wide text-terracota mb-2 px-1">
+      <h2 class="text-base font-bold text-terracota mb-2 px-1">
         Solicitudes directas para vos · {{ pendingDirectRequests.length }}
       </h2>
       <div class="flex flex-col gap-3">
@@ -173,17 +174,14 @@ const cercaDeMi = computed({
 
     <AppSpinner v-if="jobsStore.loading" class="py-12" />
 
-    <div v-else-if="!categoryIds.length" class="text-center py-16">
-      <span class="text-5xl block mb-4">⚙️</span>
-      <p class="font-semibold text-dark">No tenés rubros configurados</p>
-      <p class="text-sm text-azul-medio mt-1">Agregá tus rubros desde tu perfil</p>
-    </div>
+    <AppEmptyState v-else-if="!categoryIds.length" icon="settings" title="No tenés rubros configurados" text="Agregá tus rubros desde tu perfil." />
 
-    <div v-else-if="!visibleJobs.length" class="text-center py-16">
-      <span class="text-5xl block mb-4">🔍</span>
-      <p class="font-semibold text-dark">No hay trabajos disponibles</p>
-      <p class="text-sm text-azul-medio mt-1">Cuando los clientes publiquen en tus rubros, aparecerán acá</p>
-    </div>
+    <AppEmptyState
+      v-else-if="!visibleJobs.length"
+      icon="search"
+      title="No hay trabajos disponibles"
+      text="Cuando los clientes publiquen en tus rubros, aparecerán acá."
+    />
 
     <!-- Cards -->
     <div v-else class="flex flex-col gap-3">

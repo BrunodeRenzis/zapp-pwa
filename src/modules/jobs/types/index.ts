@@ -11,9 +11,3 @@ export interface CreateJobForm {
   latitude: number | null
   longitude: number | null
 }
-
-export const URGENCY_OPTIONS = [
-  { value: 'urgente', label: '🔴 Urgente (hoy o mañana)' },
-  { value: 'esta_semana', label: '🟡 Esta semana' },
-  { value: 'flexible', label: '🟢 Sin urgencia' }
-] as const

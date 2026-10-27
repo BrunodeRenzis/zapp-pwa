@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import AppEmptyState from '@/shared/components/AppEmptyState.vue'
+import AppIcon from '@/shared/components/AppIcon.vue'
 import { ref, computed, onMounted, watch } from 'vue'
 import { useAuthStore } from '@/modules/auth/store/auth.store'
 import { useFavoritesStore } from '@/modules/favorites/store/favorites.store'
@@ -55,18 +57,16 @@ onMounted(async () => {
 <template>
   <AppSpinner v-if="loading" class="py-16" />
 
-  <div v-else-if="!saved.length && !suggestions.length" class="text-center py-16 px-6">
-    <p class="text-4xl mb-3" aria-hidden="true">♡</p>
-    <p class="font-semibold text-dark">Todavía no guardaste profesionales</p>
-    <p class="text-sm text-azul-medio mt-1">
-      Tocá el ♡ en su perfil o en la búsqueda para tenerlos a mano y pedirles presupuesto directo.
-    </p>
-  </div>
+  <AppEmptyState v-else-if="!saved.length && !suggestions.length" icon="heart" title="Todavía no guardaste profesionales">
+    <template #text>
+      Tocá el <AppIcon name="heart" :size="14" class="inline-block align-[-2px]" /> en su perfil o en la búsqueda para tenerlos a mano y pedirles presupuesto directo.
+    </template>
+  </AppEmptyState>
 
   <div v-else class="flex flex-col gap-6">
     <section v-if="saved.length">
-      <h2 class="text-[11px] font-semibold uppercase tracking-wide text-terracota mb-2">
-        ♥ Tus favoritos · {{ saved.length }}
+      <h2 class="text-base font-bold text-terracota mb-2">
+        <AppIcon name="heart" :size="15" filled class="inline-block align-[-2px]" /> Tus favoritos · {{ saved.length }}
       </h2>
       <div class="flex flex-col gap-3">
         <ProfessionalListCard v-for="p in saved" :key="p.id" :professional="p" />
@@ -74,7 +74,7 @@ onMounted(async () => {
     </section>
 
     <section v-if="suggestions.length">
-      <h2 class="text-[11px] font-semibold uppercase tracking-wide text-azul-medio mb-1">Trabajaste con</h2>
+      <h2 class="text-base font-bold text-azul-acero mb-1">Trabajaste con</h2>
       <p class="text-xs text-azul-medio/80 mb-2">Guardalos para encontrarlos rápido la próxima vez.</p>
       <div class="flex flex-col gap-3">
         <ProfessionalListCard v-for="p in suggestions" :key="p.id" :professional="p" />

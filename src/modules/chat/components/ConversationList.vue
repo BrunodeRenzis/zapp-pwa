@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppEmptyState from '@/shared/components/AppEmptyState.vue'
 import type { Conversation } from '@/types/database'
 import { formatChatTime } from '@/shared/utils/formatters'
 import { TONE_SOFT } from '@/shared/utils/tones'
@@ -19,15 +20,12 @@ defineEmits<{ select: [conv: Conversation] }>()
 </script>
 
 <template>
-  <div v-if="!conversations.length" class="flex flex-col items-center text-center px-8 py-16">
-    <span class="w-14 h-14 rounded-full bg-azul-acero/10 text-azul-acero flex items-center justify-center mb-3">
-      <AppIcon name="message" :size="26" />
-    </span>
-    <p class="text-sm font-semibold text-dark">Todavía no tenés conversaciones</p>
-    <p class="text-xs text-azul-medio mt-1 leading-relaxed">
-      Cuando se confirme el pago de un trabajo, vas a poder coordinar los detalles acá.
-    </p>
-  </div>
+  <AppEmptyState
+    v-if="!conversations.length"
+    icon="message"
+    title="Todavía no tenés conversaciones"
+    text="Cuando se confirme el pago de un trabajo, vas a poder coordinar los detalles acá."
+  />
 
   <ul v-else class="divide-y divide-azul-medio/10">
     <li v-for="conv in conversations" :key="conv.id">

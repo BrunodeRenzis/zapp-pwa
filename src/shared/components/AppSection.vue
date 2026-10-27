@@ -11,7 +11,7 @@ const titleId = useId()
 
 <template>
   <section :aria-labelledby="titleId">
-    <h2 :id="titleId" class="text-[11px] font-semibold uppercase tracking-wide text-azul-medio mb-2 px-1">
+    <h2 :id="titleId" class="text-base font-bold text-azul-acero mb-2 px-1">
       {{ title }}
     </h2>
     <slot />

@@ -1,14 +1,19 @@
 <script setup lang="ts">
+import AppIcon from '@/shared/components/AppIcon.vue'
 import { ref, computed, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute } from 'vue-router'
 import { supabase } from '@/lib/supabase'
 import type { PortfolioItem } from '@/types/database'
 import AppSpinner from '@/shared/components/AppSpinner.vue'
+import AppSubHeader from '@/shared/components/AppSubHeader.vue'
+import AppEmptyState from '@/shared/components/AppEmptyState.vue'
 import PortfolioCarousel from '@/shared/components/PortfolioCarousel.vue'
 import type { CarouselPhoto } from '@/shared/components/PortfolioCarousel.vue'
 
 const props = defineProps<{ id: string; itemId: string }>()
-const router = useRouter()
+const route = useRoute()
+// Sin historial (se entró por un link): al perfil público del profesional
+const profileRoute = computed(() => route.path.replace(/\/portfolio\/[^/]+$/, ''))
 
 const item = ref<PortfolioItem | null>(null)
 const review = ref<{ rating: number; comment: string | null; client_name: string | null } | null>(null)
@@ -71,14 +76,10 @@ const stars = computed(() => {
 </script>
 
 <template>
-  <div class="pb-8">
-    <!-- Back -->
-    <div class="px-4 py-4">
-      <button class="inline-flex items-center gap-1 bg-terracota hover:bg-terracota-dark text-white text-sm font-semibold px-3.5 py-1.5 rounded-button active:scale-95 transition-all mb-3" @click="router.back()">
-        ← Volver
-      </button>
-    </div>
+  <div class="h-full flex flex-col">
+    <AppSubHeader title="Trabajo realizado" :fallback="profileRoute" />
 
+    <div class="flex-1 min-h-0 overflow-y-auto pt-5 pb-8">
     <AppSpinner v-if="loading" class="py-16" />
 
     <template v-else-if="item">
@@ -89,7 +90,7 @@ const stars = computed(() => {
           v-else
           class="h-64 rounded-xl bg-crema flex flex-col items-center justify-center gap-2 text-azul-medio"
         >
-          <span class="text-4xl">📷</span>
+          <AppIcon name="image" :size="40" />
           <p class="text-sm">Sin fotos cargadas</p>
         </div>
       </div>
@@ -103,7 +104,7 @@ const stars = computed(() => {
       <div class="px-4">
         <h2 class="text-sm font-semibold text-dark mb-3">Calificación del cliente</h2>
 
-        <div v-if="review" class="bg-white rounded-xl border border-azul-medio/20 p-4">
+        <div v-if="review" class="bg-white rounded-xl shadow-sm border border-azul-gris/10 p-4">
           <!-- Reviewer -->
           <div class="flex items-center gap-3 mb-3">
             <div class="w-9 h-9 rounded-full bg-azul-acero/15 flex items-center justify-center font-bold text-azul-acero text-sm shrink-0">
@@ -114,12 +115,14 @@ const stars = computed(() => {
 
           <!-- Stars -->
           <div class="flex gap-0.5 mb-2">
-            <span
+            <AppIcon
               v-for="(filled, i) in stars"
               :key="i"
+              name="star"
+              :size="20"
+              :filled="filled"
               :class="filled ? 'text-amarillo' : 'text-azul-medio/30'"
-              class="text-xl leading-none"
-            >★</span>
+            />
           </div>
 
           <!-- Comment -->
@@ -129,14 +132,11 @@ const stars = computed(() => {
           <p v-else class="text-sm text-azul-medio/60 italic">Sin comentario escrito</p>
         </div>
 
-        <div v-else class="text-sm text-azul-medio text-center py-6 bg-crema/60 rounded-xl">
-          Este trabajo aún no tiene calificación
-        </div>
+        <AppEmptyState v-else class="bg-white rounded-xl shadow-sm border border-azul-gris/10" icon="star" title="Este trabajo aún no tiene calificación" compact />
       </div>
     </template>
 
-    <div v-else class="text-center py-16 text-azul-medio text-sm px-4">
-      No se encontró el trabajo
+    <AppEmptyState v-else icon="images" title="No se encontró el trabajo" />
     </div>
   </div>
 </template>

@@ -1,6 +1,8 @@
 <script setup lang="ts">
+import AppEmptyState from '@/shared/components/AppEmptyState.vue'
+import AppSubHeader from '@/shared/components/AppSubHeader.vue'
+import AppIcon from '@/shared/components/AppIcon.vue'
 import { ref, computed, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/modules/auth/store/auth.store'
 import { useToast } from '@/shared/composables/useToast'
 import { formatCurrency, formatDate } from '@/shared/utils/formatters'
@@ -14,7 +16,6 @@ import type { WithdrawalRequest } from '@/types/database'
 import AppSpinner from '@/shared/components/AppSpinner.vue'
 import { useLiveRefresh } from '@/shared/composables/useLiveRefresh'
 
-const router = useRouter()
 const auth = useAuthStore()
 const toast = useToast()
 
@@ -88,41 +89,35 @@ async function submitWithdrawal() {
 </script>
 
 <template>
-  <div>
-    <!-- Header -->
-    <div class="bg-azul-acero px-4 pt-6 pb-8 text-white">
-      <button class="inline-flex items-center gap-1 bg-terracota hover:bg-terracota-dark text-white text-sm font-semibold px-3.5 py-1.5 rounded-button active:scale-95 transition-all mb-5" @click="router.back()">
-        ← Volver
-      </button>
-      <h1 class="text-2xl font-bold leading-tight">Mis ganancias</h1>
-      <p class="text-white/70 text-sm mt-1">Lo que cobraste por tus trabajos en Zapp</p>
-    </div>
+  <div class="h-full flex flex-col">
+    <AppSubHeader title="Mis ganancias" fallback="/professional/profile" />
 
     <AppSpinner v-if="loading" class="py-16" />
 
-    <div v-else class="px-4 py-6 flex flex-col gap-6">
+    <div v-else class="flex-1 min-h-0 overflow-y-auto px-4 py-5 flex flex-col gap-6">
+      <p class="text-sm text-azul-medio -mb-2">Lo que cobraste por tus trabajos en Zapp</p>
       <!-- Saldo -->
-      <div class="bg-white rounded-2xl border border-dark/10 p-5 shadow-sm">
-        <p class="text-sm text-dark/60">Disponible para retirar</p>
+      <div class="bg-white rounded-xl shadow-sm border border-azul-gris/10 p-5">
+        <p class="text-sm text-azul-medio">Disponible para retirar</p>
         <p class="text-3xl font-bold text-azul-acero mt-1">{{ formatCurrency(totals.available) }}</p>
 
         <div class="grid grid-cols-2 gap-3 mt-4">
           <div class="bg-crema rounded-xl p-3">
-            <p class="text-xs text-dark/60">En garantía</p>
+            <p class="text-xs text-azul-medio">En garantía</p>
             <p class="font-semibold text-dark">{{ formatCurrency(totals.inEscrow) }}</p>
           </div>
           <div class="bg-crema rounded-xl p-3">
-            <p class="text-xs text-dark/60">Retiros en proceso</p>
+            <p class="text-xs text-azul-medio">Retiros en proceso</p>
             <p class="font-semibold text-dark">{{ formatCurrency(totals.requested) }}</p>
           </div>
         </div>
-        <p class="text-xs text-dark/50 mt-3 leading-relaxed">
+        <p class="text-xs text-azul-medio mt-3 leading-relaxed">
           El dinero en garantía se libera cuando el cliente confirma que el trabajo está terminado.
         </p>
 
         <!-- Solicitar retiro -->
         <form v-if="showForm" class="mt-4 flex flex-col gap-2" @submit.prevent="submitWithdrawal">
-          <label for="destination" class="text-sm font-medium text-dark">CVU o alias de destino</label>
+          <label for="destination" class="text-sm font-medium text-azul-gris">CVU o alias de destino</label>
           <input
             id="destination"
             v-model="destination"
@@ -130,10 +125,10 @@ async function submitWithdrawal() {
             required
             autocomplete="off"
             placeholder="Ej.: mi.alias.mp"
-            class="w-full rounded-xl border border-dark/15 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-azul-acero"
+            class="w-full rounded-md border border-azul-gris/25 bg-white px-3 py-2.5 text-sm text-dark placeholder:text-azul-gris/40 transition focus:outline-none focus:ring-2 focus:ring-azul-acero hover:border-azul-gris/40"
           >
           <div class="flex gap-2 mt-1">
-            <button type="button" class="flex-1 bg-white border border-dark/15 text-dark font-semibold py-3 rounded-button" @click="showForm = false">
+            <button type="button" class="flex-1 bg-white border border-azul-medio/25 text-dark font-semibold py-3 rounded-button" @click="showForm = false">
               Cancelar
             </button>
             <button type="submit" :disabled="submitting" class="flex-1 bg-amarillo hover:bg-amarillo-dark text-dark font-bold py-3 rounded-button disabled:opacity-60">
@@ -153,18 +148,18 @@ async function submitWithdrawal() {
 
       <!-- Trabajos cobrados -->
       <section>
-        <h2 class="text-base font-bold text-dark mb-3">Trabajos</h2>
-        <p v-if="!payments.length" class="text-sm text-dark/50">Todavía no tenés trabajos cobrados.</p>
+        <h2 class="text-base font-bold text-azul-acero px-1 mb-2">Trabajos</h2>
+        <AppEmptyState v-if="!payments.length" class="bg-white rounded-xl shadow-sm border border-azul-gris/10" icon="wallet" title="Todavía no tenés trabajos cobrados" compact />
         <ul v-else class="flex flex-col gap-2">
-          <li v-for="p in payments" :key="p.id" class="bg-white rounded-xl border border-dark/10 px-4 py-3 flex items-center justify-between gap-3">
+          <li v-for="p in payments" :key="p.id" class="bg-white rounded-xl shadow-sm border border-azul-gris/10 px-4 py-3 flex items-center justify-between gap-3">
             <div class="min-w-0">
               <p class="text-sm font-medium text-dark truncate">{{ p.job?.title ?? 'Trabajo' }}</p>
-              <p class="text-xs text-dark/50">
+              <p class="text-xs text-azul-medio">
                 {{ formatDate(p.approved_at ?? p.created_at) }} · {{ PAYMENT_STATUS[p.status] }}
-                <span v-if="p.pro_benefit_id" class="text-green-700"> · 🎁 Sin comisión</span>
+                <span v-if="p.pro_benefit_id" class="text-green-700"> · <AppIcon name="gift" :size="12" class="inline-block align-[-2px]" /> Sin comisión</span>
               </p>
             </div>
-            <span class="text-sm font-semibold shrink-0" :class="p.status === 'refunded' ? 'text-dark/40 line-through' : 'text-dark'">
+            <span class="text-sm font-semibold shrink-0" :class="p.status === 'refunded' ? 'text-azul-medio/60 line-through' : 'text-dark'">
               {{ formatCurrency(p.professional_net) }}
             </span>
           </li>
@@ -173,12 +168,12 @@ async function submitWithdrawal() {
 
       <!-- Retiros -->
       <section v-if="withdrawals.length">
-        <h2 class="text-base font-bold text-dark mb-3">Retiros</h2>
+        <h2 class="text-base font-bold text-azul-acero px-1 mb-2">Retiros</h2>
         <ul class="flex flex-col gap-2">
-          <li v-for="w in withdrawals" :key="w.id" class="bg-white rounded-xl border border-dark/10 px-4 py-3 flex items-center justify-between gap-3">
+          <li v-for="w in withdrawals" :key="w.id" class="bg-white rounded-xl shadow-sm border border-azul-gris/10 px-4 py-3 flex items-center justify-between gap-3">
             <div class="min-w-0">
               <p class="text-sm font-medium text-dark truncate">A {{ w.destination }}</p>
-              <p class="text-xs text-dark/50">{{ formatDate(w.created_at) }} · {{ WITHDRAWAL_STATUS[w.status] }}</p>
+              <p class="text-xs text-azul-medio">{{ formatDate(w.created_at) }} · {{ WITHDRAWAL_STATUS[w.status] }}</p>
             </div>
             <span class="text-sm font-semibold text-dark shrink-0">{{ formatCurrency(w.amount) }}</span>
           </li>

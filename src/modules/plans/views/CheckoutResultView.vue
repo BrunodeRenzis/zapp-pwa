@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppIcon from '@/shared/components/AppIcon.vue'
 import { ref, computed, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useAuthStore } from '@/modules/auth/store/auth.store'
@@ -34,7 +35,7 @@ async function onConfirmed() {
   await Promise.all([auth.fetchProfile(), auth.fetchPlan()])
   processing.value = false
   stillConfirming.value = false
-  toast.success('¡Listo! Tu plan Premium está activo 🎉')
+  toast.success('¡Listo! Tu plan Premium está activo')
 }
 
 onMounted(async () => {
@@ -67,58 +68,57 @@ function goToDashboard() {
 </script>
 
 <template>
-  <div class="min-h-full flex items-center justify-center px-4 py-8">
-    <div class="bg-white rounded-2xl border border-dark/10 shadow-sm max-w-sm w-full p-8 text-center">
+  <!-- Mismo formato que las demás pantallas de resultado (pago de un trabajo, cancelado, reseña) -->
+  <div class="min-h-full flex flex-col items-center justify-center px-6 py-8 text-center">
+    <!-- Esperando confirmación del webhook (solo en éxito) -->
+    <template v-if="processing">
+      <AppSpinner />
+      <p class="mt-4 text-sm text-azul-medio">Confirmando tu pago…</p>
+    </template>
 
-      <!-- Esperando confirmación del webhook (solo en éxito) -->
-      <template v-if="processing">
-        <AppSpinner class="mx-auto" />
-        <p class="mt-4 text-sm text-dark/60">Confirmando tu pago…</p>
-      </template>
+    <!-- Pago aprobado pero el webhook todavía no acreditó -->
+    <template v-else-if="outcome === 'success' && stillConfirming">
+      <div class="w-24 h-24 rounded-full bg-amarillo/20 flex items-center justify-center mb-5 text-amber-700"><AppIcon name="hourglass" :size="40" /></div>
+      <h1 class="text-2xl font-bold text-dark mb-2">Pago recibido</h1>
+      <p class="text-sm text-azul-medio mb-6 max-w-sm">Estamos acreditando tu pago. Puede demorar unos segundos.</p>
+      <button class="w-full max-w-sm bg-azul-acero hover:bg-azul-acero-dark text-white font-semibold py-3.5 rounded-button transition-colors active:scale-[0.99]" @click="recheck">
+        Actualizar
+      </button>
+    </template>
 
-      <!-- Pago aprobado pero el webhook todavía no acreditó -->
-      <template v-else-if="outcome === 'success' && stillConfirming">
-        <div class="mx-auto w-16 h-16 rounded-full bg-amarillo/20 flex items-center justify-center text-3xl">⏳</div>
-        <h1 class="mt-5 text-xl font-bold text-dark">Pago recibido</h1>
-        <p class="mt-2 text-sm text-dark/60">Estamos acreditando tu pago. Puede demorar unos segundos.</p>
-        <button class="mt-6 w-full bg-azul-acero hover:bg-azul-acero-dark text-white font-bold py-3.5 rounded-button transition-colors active:scale-[0.99]" @click="recheck">
-          Actualizar
-        </button>
-      </template>
+    <!-- Éxito (premium ya activo por el webhook) -->
+    <template v-else-if="outcome === 'success'">
+      <div class="w-24 h-24 rounded-full bg-azul-acero flex items-center justify-center mb-5 shadow-[0_6px_20px_rgba(55,91,139,0.3)] text-white">
+        <AppIcon name="check" :size="44" class="stroke-[2.5]" />
+      </div>
+      <h1 class="text-2xl font-bold text-dark mb-2">¡Pago aprobado!</h1>
+      <p class="text-sm text-azul-medio mb-6 max-w-sm">
+        Tu plan <strong>Premium</strong> está activo<template v-if="endsAt"> hasta el <strong>{{ formatDate(endsAt) }}</strong></template>.
+        Disfrutá de todos los beneficios.
+      </p>
+      <button class="w-full max-w-sm bg-amarillo hover:bg-amarillo-dark text-dark font-semibold py-3.5 rounded-button transition-colors active:scale-[0.99]" @click="goToDashboard">
+        Ir a mi panel
+      </button>
+    </template>
 
-      <!-- Éxito (premium ya activo por el webhook) -->
-      <template v-else-if="outcome === 'success'">
-        <div class="mx-auto w-16 h-16 rounded-full bg-azul-acero/10 flex items-center justify-center text-3xl text-azul-acero">✓</div>
-        <h1 class="mt-5 text-xl font-bold text-dark">¡Pago aprobado!</h1>
-        <p class="mt-2 text-sm text-dark/60">
-          Tu plan <strong>Premium</strong> está activo<template v-if="endsAt"> hasta el <strong>{{ formatDate(endsAt) }}</strong></template>.
-          Disfrutá de todos los beneficios.
-        </p>
-        <button class="mt-6 w-full bg-amarillo hover:bg-amarillo-dark text-dark font-bold py-3.5 rounded-button transition-colors active:scale-[0.99]" @click="goToDashboard">
-          Ir a mi panel
-        </button>
-      </template>
+    <!-- Pendiente -->
+    <template v-else-if="outcome === 'pending'">
+      <div class="w-24 h-24 rounded-full bg-amarillo/20 flex items-center justify-center mb-5 text-amber-700"><AppIcon name="hourglass" :size="40" /></div>
+      <h1 class="text-2xl font-bold text-dark mb-2">Pago pendiente</h1>
+      <p class="text-sm text-azul-medio mb-6 max-w-sm">MercadoPago está procesando tu pago. Cuando se acredite, tu Premium se activa automáticamente.</p>
+      <button class="w-full max-w-sm bg-azul-acero hover:bg-azul-acero-dark text-white font-semibold py-3.5 rounded-button transition-colors active:scale-[0.99]" @click="goToPlans">
+        Volver a planes
+      </button>
+    </template>
 
-      <!-- Pendiente -->
-      <template v-else-if="outcome === 'pending'">
-        <div class="mx-auto w-16 h-16 rounded-full bg-amarillo/20 flex items-center justify-center text-3xl">⏳</div>
-        <h1 class="mt-5 text-xl font-bold text-dark">Pago pendiente</h1>
-        <p class="mt-2 text-sm text-dark/60">MercadoPago está procesando tu pago. Cuando se acredite, tu Premium se activa automáticamente.</p>
-        <button class="mt-6 w-full bg-azul-acero hover:bg-azul-acero-dark text-white font-bold py-3.5 rounded-button transition-colors active:scale-[0.99]" @click="goToPlans">
-          Volver a planes
-        </button>
-      </template>
-
-      <!-- Fallo -->
-      <template v-else>
-        <div class="mx-auto w-16 h-16 rounded-full bg-red-500/10 flex items-center justify-center text-3xl text-red-500">✕</div>
-        <h1 class="mt-5 text-xl font-bold text-dark">El pago no se completó</h1>
-        <p class="mt-2 text-sm text-dark/60">No se realizó ningún cargo. Podés intentarlo nuevamente cuando quieras.</p>
-        <button class="mt-6 w-full bg-terracota hover:bg-terracota-dark text-white font-bold py-3.5 rounded-button transition-colors active:scale-[0.99]" @click="goToPlans">
-          Reintentar
-        </button>
-      </template>
-
-    </div>
+    <!-- Fallo -->
+    <template v-else>
+      <div class="w-24 h-24 rounded-full bg-red-500/10 flex items-center justify-center mb-5 text-red-500"><AppIcon name="x" :size="40" class="stroke-[2.5]" /></div>
+      <h1 class="text-2xl font-bold text-dark mb-2">El pago no se completó</h1>
+      <p class="text-sm text-azul-medio mb-6 max-w-sm">No se realizó ningún cargo. Podés intentarlo nuevamente cuando quieras.</p>
+      <button class="w-full max-w-sm bg-azul-acero hover:bg-azul-acero-dark text-white font-semibold py-3.5 rounded-button transition-colors active:scale-[0.99]" @click="goToPlans">
+        Reintentar
+      </button>
+    </template>
   </div>
 </template>

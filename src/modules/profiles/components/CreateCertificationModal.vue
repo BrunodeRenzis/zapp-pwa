@@ -287,6 +287,7 @@ async function submit() {
       @click.self="close"
     >
       <div class="bg-white w-full max-w-md rounded-t-2xl sm:rounded-2xl max-h-[90vh] overflow-y-auto px-5 pt-5 pb-8">
+        <div class="w-10 h-1 bg-azul-medio/25 rounded-full mx-auto mb-4" aria-hidden="true" />
         <div class="flex items-center justify-between mb-4">
           <h3 class="text-lg font-bold text-dark">{{ isReplacing ? 'Volver a subir acreditación' : 'Agregar acreditación' }}</h3>
           <button
@@ -397,7 +398,7 @@ async function submit() {
                   :error="errors.issuing_date"
                   :data-cert-error="errors.issuing_date ? '' : undefined"
                 />
-                <span class="text-azul-medio text-sm pt-9" aria-hidden="true">→</span>
+                <span class="text-azul-medio pt-[38px]" aria-hidden="true"><AppIcon name="arrow-right" :size="16" /></span>
                 <AppInput
                   v-model="form.expiration_date"
                   type="date"

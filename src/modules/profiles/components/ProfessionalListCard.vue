@@ -58,7 +58,7 @@ const location = computed(() => {
           {{ professional.professional_title }}
         </p>
         <p v-if="professional.rating_count" class="flex items-center gap-1 text-xs mt-0.5">
-          <span class="text-amarillo">★</span>
+          <AppIcon name="star" :size="12" filled class="inline-block text-amarillo" />
           <span class="font-semibold text-dark">{{ Number(professional.rating_avg ?? 0).toFixed(1) }}</span>
           <span class="text-azul-medio">· {{ professional.rating_count }} reseña{{ professional.rating_count === 1 ? '' : 's' }}</span>
         </p>

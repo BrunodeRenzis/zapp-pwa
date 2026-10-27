@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import AppEmptyState from '@/shared/components/AppEmptyState.vue'
+import AppIcon from '@/shared/components/AppIcon.vue'
 import { ref, computed, onMounted, watch } from 'vue'
 import { onClickOutside } from '@vueuse/core'
 import { useRouter, useRoute } from 'vue-router'
@@ -229,11 +231,12 @@ const filtered = computed(() => {
         type="button"
         :aria-selected="tab === 'favoritos'"
         aria-controls="panel-profesionales"
-        class="rounded-button py-2 text-sm font-semibold transition-colors"
+        class="inline-flex items-center justify-center gap-1.5 rounded-button py-2 text-sm font-semibold transition-colors"
         :class="tab === 'favoritos' ? 'bg-azul-acero text-white' : 'text-dark'"
         @click="selectTab('favoritos')"
       >
-        ♥ Favoritos
+        <AppIcon name="heart" :size="14" />
+        Favoritos
       </button>
     </div>
 
@@ -324,7 +327,9 @@ const filtered = computed(() => {
         </div>
       </div>
 
-      <AppToggleChip v-model="onlyTopRated" label="★ 4+" />
+      <AppToggleChip v-model="onlyTopRated" label="4+">
+        <AppIcon name="star" :size="13" filled class="text-amarillo" />4+<span class="sr-only"> estrellas o más</span>
+      </AppToggleChip>
 
       <AppToggleChip v-if="hasLocation" v-model="sortByDistance" label="Más cercanos" />
     </div>
@@ -333,12 +338,7 @@ const filtered = computed(() => {
     <AppSpinner v-if="loading" class="py-16" />
 
     <!-- Sin resultados -->
-    <div
-      v-else-if="!filtered.length"
-      class="text-center py-16 text-azul-medio text-sm"
-    >
-      No encontramos profesionales con esos filtros.
-    </div>
+    <AppEmptyState v-else-if="!filtered.length" icon="search" title="No encontramos profesionales con esos filtros" />
 
     <!-- Lista de profesionales verificados (misma tarjeta que Favoritos) -->
     <div v-else class="flex flex-col gap-3">

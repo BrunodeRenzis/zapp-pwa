@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppIcon from '@/shared/components/AppIcon.vue'
 import { ref, onMounted, reactive, computed, watch, nextTick } from 'vue'
 import type { RegisterProfessionalForm } from '@/modules/auth/types'
 import type { ServiceCategory } from '@/types/database'
@@ -207,7 +208,7 @@ const TOGGLE_OFF = 'bg-white text-azul-medio border-azul-medio/25 hover:border-a
             :data-field-error="errors.issuing_date ? '' : undefined"
             @update:model-value="update('issuing_date', $event)"
           />
-          <span class="text-azul-medio text-sm pt-9" aria-hidden="true">→</span>
+          <span class="text-azul-medio pt-[38px]" aria-hidden="true"><AppIcon name="arrow-right" :size="16" /></span>
           <AppInput
             :model-value="modelValue.expiration_date"
             type="date"

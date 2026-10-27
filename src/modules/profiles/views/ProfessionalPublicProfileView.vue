@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppEmptyState from '@/shared/components/AppEmptyState.vue'
 import { ref, computed, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { supabase } from '@/lib/supabase'
@@ -202,7 +203,7 @@ function contactDirect() {
           <div class="shrink-0 text-right">
             <template v-if="profile.rating_count">
               <p class="text-lg font-bold text-dark leading-tight">
-                <span class="text-amarillo">★</span> {{ Number(profile.rating_avg ?? 0).toFixed(1) }}
+                <AppIcon name="star" :size="16" filled class="inline-block text-amarillo align-[-2px]" /> {{ Number(profile.rating_avg ?? 0).toFixed(1) }}
               </p>
               <p class="text-xs text-azul-medio">
                 {{ profile.rating_count }} reseña{{ profile.rating_count === 1 ? '' : 's' }}
@@ -276,14 +277,14 @@ function contactDirect() {
 
         <AppSection title="Reseñas">
           <AppCard :padding="false" class="overflow-hidden">
-            <p v-if="!reviews.length" class="text-sm text-azul-medio text-center px-6 py-6">Todavía no tiene reseñas.</p>
+            <AppEmptyState v-if="!reviews.length" icon="star" title="Todavía no tiene reseñas" compact />
             <template v-else>
               <!-- Resumen -->
               <div class="flex items-center gap-3 px-4 py-3.5 border-b border-azul-gris/10">
                 <p class="text-3xl font-bold text-dark leading-none">{{ Number(profile.rating_avg ?? 0).toFixed(1) }}</p>
                 <div>
-                  <p class="text-base leading-none tracking-wide" :aria-label="`${Number(profile.rating_avg ?? 0).toFixed(1)} de 5`">
-                    <span v-for="n in 5" :key="n" :class="n <= Math.round(profile.rating_avg ?? 0) ? 'text-amarillo' : 'text-azul-medio/25'">★</span>
+                  <p class="flex gap-0.5" :aria-label="`${Number(profile.rating_avg ?? 0).toFixed(1)} de 5`">
+                    <AppIcon v-for="n in 5" :key="n" name="star" :size="16" :filled="n <= Math.round(profile.rating_avg ?? 0)" :class="n <= Math.round(profile.rating_avg ?? 0) ? 'text-amarillo' : 'text-azul-medio/25'" />
                   </p>
                   <p class="text-xs text-azul-medio mt-1">
                     {{ profile.rating_count ?? reviews.length }} reseña{{ (profile.rating_count ?? reviews.length) === 1 ? '' : 's' }}
@@ -295,8 +296,8 @@ function contactDirect() {
                 <li v-for="(r, i) in reviews" :key="i" class="px-4 py-3">
                   <div class="flex items-center justify-between gap-2">
                     <p class="text-sm font-semibold text-dark truncate">{{ r.reviewer?.full_name ?? 'Cliente' }}</p>
-                    <p class="shrink-0 text-xs leading-none tracking-wide" :aria-label="`${r.rating} de 5`">
-                      <span v-for="n in 5" :key="n" :class="n <= Math.round(r.rating) ? 'text-amarillo' : 'text-azul-medio/25'">★</span>
+                    <p class="shrink-0 flex gap-0.5" :aria-label="`${r.rating} de 5`">
+                      <AppIcon v-for="n in 5" :key="n" name="star" :size="12" :filled="n <= Math.round(r.rating)" :class="n <= Math.round(r.rating) ? 'text-amarillo' : 'text-azul-medio/25'" />
                     </p>
                   </div>
                   <p v-if="r.comment" class="text-sm text-azul-medio-dark leading-relaxed mt-1">{{ r.comment }}</p>
@@ -328,6 +329,6 @@ function contactDirect() {
       </div>
     </template>
 
-    <p v-else class="text-center py-16 text-azul-medio text-sm">No se encontró el perfil del profesional.</p>
+    <AppEmptyState v-else icon="user" title="No se encontró el perfil del profesional" />
   </div>
 </template>

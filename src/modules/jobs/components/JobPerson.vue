@@ -25,7 +25,7 @@ defineProps<{
       <p class="text-sm font-semibold text-dark truncate">{{ person.name }}</p>
       <p class="text-xs text-azul-medio">
         <template v-if="person.ratingCount">
-          <span class="text-amarillo">★</span> {{ Number(person.rating ?? 0).toFixed(1) }} ·
+          <AppIcon name="star" :size="12" filled class="inline-block text-amarillo align-[-1px]" /> {{ Number(person.rating ?? 0).toFixed(1) }} ·
         </template>
         {{ person.role }}
       </p>

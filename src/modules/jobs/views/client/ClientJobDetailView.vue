@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppSubHeader from '@/shared/components/AppSubHeader.vue'
 import { ref, onMounted, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useJobsStore } from '@/modules/jobs/store/jobs.store'
@@ -272,11 +273,10 @@ async function submitReview(payload: { rating: number; comment: string }) {
 </script>
 
 <template>
-  <div class="px-4 py-5">
-    <button class="inline-flex items-center gap-1 bg-terracota hover:bg-terracota-dark text-white text-sm font-semibold px-3.5 py-1.5 rounded-button active:scale-95 transition-all mb-4" @click="router.back()">
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6" /></svg>
-      Volver
-    </button>
+  <div class="h-full flex flex-col">
+    <AppSubHeader title="Detalle del trabajo" fallback="/client/jobs" />
+
+    <div class="flex-1 min-h-0 overflow-y-auto px-4 py-5">
 
     <AppSpinner v-if="jobsStore.loading && !job" class="py-16" />
 
@@ -370,7 +370,7 @@ async function submitReview(payload: { rating: number; comment: string }) {
           <div v-if="existingReview" class="mt-2 p-3 bg-crema rounded-lg">
             <p class="text-xs text-azul-medio mb-1">Tu calificación</p>
             <div class="flex gap-0.5">
-              <span v-for="n in 5" :key="n" :class="n <= existingReview.rating ? 'text-amarillo' : 'text-azul-medio/20'" class="text-lg">★</span>
+              <AppIcon v-for="n in 5" :key="n" name="star" :size="18" :filled="n <= existingReview.rating" :class="n <= existingReview.rating ? 'text-amarillo' : 'text-azul-medio/20'" />
             </div>
             <p v-if="existingReview.comment" class="text-xs text-azul-medio mt-1 italic">"{{ existingReview.comment }}"</p>
           </div>
@@ -495,5 +495,6 @@ async function submitReview(payload: { rating: number; comment: string }) {
       @close="showSortModal = false"
       @apply="(s) => { sortBy = s; showSortModal = false }"
     />
+    </div>
   </div>
 </template>
