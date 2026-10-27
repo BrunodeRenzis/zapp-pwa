@@ -151,31 +151,31 @@ async function submit() {
 
       <!-- Rubro -->
       <div>
-        <label class="text-[11px] font-semibold uppercase tracking-wide text-azul-medio block mb-2">Rubro</label>
+        <label class="text-sm font-medium text-azul-gris block mb-1">Rubro</label>
         <CategoryPicker v-model="form.category_id" :categories="jobsStore.categories" />
       </div>
 
       <!-- Título -->
       <div>
-        <label class="text-[11px] font-semibold uppercase tracking-wide text-azul-medio block mb-2">Título</label>
+        <label class="text-sm font-medium text-azul-gris block mb-1">Título</label>
         <AppInput v-model="form.title" placeholder="Ej: Pérdida de agua bajo la pileta" required />
       </div>
 
       <!-- Descripción -->
       <div>
-        <label class="text-[11px] font-semibold uppercase tracking-wide text-azul-medio block mb-2">Descripción</label>
+        <label class="text-sm font-medium text-azul-gris block mb-1">Descripción</label>
         <textarea
           v-model="form.description"
           rows="4"
           placeholder="Contanos qué pasó, hace cuánto, etc."
           required
-          class="w-full rounded-xl border border-azul-medio/25 bg-white px-3.5 py-3 text-sm text-dark placeholder:text-azul-medio/40 focus:outline-none focus:ring-2 focus:ring-azul-acero resize-none"
+          class="w-full rounded-md border border-azul-gris/25 bg-white px-3 py-2.5 text-sm text-dark placeholder:text-azul-gris/40 transition focus:outline-none focus:ring-2 focus:ring-azul-acero hover:border-azul-gris/40 resize-none"
         />
       </div>
 
       <!-- Fotos del inconveniente -->
       <div>
-        <label class="text-[11px] font-semibold uppercase tracking-wide text-azul-medio block mb-2">
+        <label class="text-sm font-medium text-azul-gris block mb-1">
           Fotos del inconveniente <span class="text-azul-medio/50 normal-case font-normal">(opcional)</span>
         </label>
         <input ref="fileInput" type="file" accept="image/*" multiple class="hidden" @change="onPickPhotos" />
@@ -214,7 +214,7 @@ async function submit() {
 
       <!-- Urgencia -->
       <div>
-        <label class="text-[11px] font-semibold uppercase tracking-wide text-azul-medio block mb-2">Urgencia</label>
+        <label class="text-sm font-medium text-azul-gris block mb-1">Urgencia</label>
         <div class="flex flex-wrap gap-2">
           <button
             v-for="opt in urgencyPills"
@@ -236,7 +236,7 @@ async function submit() {
 
       <!-- Ubicación -->
       <div>
-        <label class="text-[11px] font-semibold uppercase tracking-wide text-azul-medio block mb-2">Ubicación</label>
+        <label class="text-sm font-medium text-azul-gris block mb-1">Ubicación</label>
         <LocationPicker v-model="form" />
       </div>
     </form>

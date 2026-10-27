@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import AppEmptyState from '@/shared/components/AppEmptyState.vue'
+import AppIcon from '@/shared/components/AppIcon.vue'
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useJobsStore } from '@/modules/jobs/store/jobs.store'
@@ -82,9 +84,9 @@ const subTabModel = computed({
 })
 
 const EMPTY_MESSAGES: Record<SubTab, string> = {
-  en_proceso: 'No tenés trabajos en proceso.',
-  finalizado: 'No tenés trabajos finalizados.',
-  cancelado: 'No tenés trabajos cancelados.'
+  en_proceso: 'No tenés trabajos en proceso',
+  finalizado: 'No tenés trabajos finalizados',
+  cancelado: 'No tenés trabajos cancelados'
 }
 
 // Presupuesto elegido: de ahí salen el profesional y el monto de la tarjeta
@@ -176,9 +178,7 @@ function onReportSent() {
 
     <AppSpinner v-if="jobs.loading" class="py-12" />
 
-    <div v-else-if="!visibleJobs.length" class="text-center py-16 text-azul-medio text-sm">
-      {{ EMPTY_MESSAGES[subTab] }}
-    </div>
+    <AppEmptyState v-else-if="!visibleJobs.length" icon="clock" :title="EMPTY_MESSAGES[subTab]" />
 
     <!-- Cards -->
     <div v-else class="flex flex-col gap-3">
@@ -214,20 +214,22 @@ function onReportSent() {
         <div v-if="cancelTarget" class="fixed inset-0 z-50 flex items-end justify-center bg-black/40 backdrop-blur-sm" @click.self="cancelTarget = null">
           <Transition name="slide-up" appear>
             <div class="w-full max-w-md bg-white rounded-t-2xl px-5 pt-5 pb-8">
+              <div class="w-10 h-1 bg-azul-medio/25 rounded-full mx-auto mb-4" aria-hidden="true" />
               <div class="flex items-center justify-between mb-3">
                 <h2 class="text-lg font-bold text-dark">Cancelar trabajo</h2>
-                <button class="text-terracota" @click="cancelTarget = null">
+                <button type="button" class="text-terracota" aria-label="Cerrar" @click="cancelTarget = null">
                   <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12" /></svg>
                 </button>
               </div>
 
               <div class="bg-terracota/10 border border-terracota/30 rounded-xl px-3.5 py-2.5 mb-4">
-                <p class="text-xs text-terracota leading-relaxed">
-                  ⚠️ Cancelar podría afectar tu reputación. Si ya pagaste, el reembolso se procesa por MercadoPago.
+                <p class="flex gap-2 text-xs text-terracota leading-relaxed">
+                  <AppIcon name="alert-triangle" :size="16" class="mt-px" />
+<span>Cancelar podría afectar tu reputación. Si ya pagaste, el reembolso se procesa por MercadoPago.</span>
                 </p>
               </div>
 
-              <p class="text-[11px] font-semibold uppercase tracking-wide text-azul-medio mb-2">Motivo de la cancelación</p>
+              <p class="text-sm font-medium text-azul-gris mb-2">Motivo de la cancelación</p>
               <div class="flex flex-col gap-2 mb-5">
                 <button
                   v-for="r in reasons"

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppIcon from '@/shared/components/AppIcon.vue'
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useJobsStore } from '@/modules/jobs/store/jobs.store'
@@ -54,7 +55,7 @@ const distance = computed(() => {
         <div>
           <p class="font-bold text-dark">{{ pro?.full_name }}</p>
           <div class="flex items-center gap-1.5 text-xs text-azul-medio">
-            <span class="text-amarillo">★</span>
+            <AppIcon name="star" :size="12" filled class="inline-block text-amarillo" />
             <span class="font-medium text-dark">{{ Number(pro?.rating_avg ?? 0).toFixed(1) }}</span>
             <span class="text-azul-medio/60">({{ pro?.rating_count ?? 0 }})</span>
             <template v-if="distance != null">

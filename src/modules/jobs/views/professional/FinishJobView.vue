@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppIcon from '@/shared/components/AppIcon.vue'
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { supabase } from '@/lib/supabase'
@@ -174,7 +175,7 @@ async function markDone() {
           v-model="message"
           rows="4"
           placeholder="Contale al cliente cómo y cuándo lo resolviste"
-          class="w-full rounded-xl border border-azul-medio/25 bg-white px-3.5 py-3 text-sm text-dark placeholder:text-azul-medio/40 focus:outline-none focus:ring-2 focus:ring-azul-acero resize-none mb-5"
+          class="w-full rounded-md border border-azul-gris/25 bg-white px-3 py-2.5 text-sm text-dark placeholder:text-azul-gris/40 transition focus:outline-none focus:ring-2 focus:ring-azul-acero hover:border-azul-gris/40 resize-none mb-5"
         />
 
         <button
@@ -186,7 +187,8 @@ async function markDone() {
             <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
             <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
           </svg>
-          ✓ Marcar como terminado
+          <AppIcon v-if="!submitting" name="check" :size="18" class="stroke-[2.5]" />
+          Marcar como terminado
         </button>
       </div>
     </div>

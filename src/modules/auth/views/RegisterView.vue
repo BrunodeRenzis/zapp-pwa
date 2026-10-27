@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppIcon from '@/shared/components/AppIcon.vue'
 import { ref, watch, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import type { UserRole } from '@/types/database'
@@ -88,7 +89,7 @@ async function applyPendingReferral() {
   if (!referralCode.value) return
   try {
     const benefit = await applyReferralCode(referralCode.value)
-    toast.success(`🎁 ¡Ganaste ${benefitTitle(benefit)} por registrarte con una invitación!`)
+    toast.success(`¡Ganaste ${benefitTitle(benefit)} por registrarte con una invitación!`)
   } catch (err: unknown) {
     toast.warning(`Tu cuenta se creó, pero no pudimos aplicar el código: ${err instanceof Error ? err.message : 'error inesperado'}`)
   } finally {
@@ -262,7 +263,7 @@ async function next() {
       <!-- Código de invitación (solo en el primer paso) -->
       <div v-if="wizard.step === 0">
         <div v-if="referrerName" class="rounded-xl bg-green-50 border border-green-200 px-4 py-3 text-sm text-dark">
-          🎁 Te invitó <strong>{{ referrerName }}</strong> (código {{ referralCode }}).
+          <AppIcon name="gift" :size="16" class="inline-block align-[-3px] mr-1 text-green-700" />Te invitó <strong>{{ referrerName }}</strong> (código {{ referralCode }}).
           Al crear tu cuenta recibís tu beneficio de bienvenida.
           <button type="button" class="block mt-1 text-xs text-azul-medio underline" @click="removeReferralCode">
             Quitar código
@@ -284,7 +285,7 @@ async function next() {
               autocomplete="off"
               placeholder="Ej.: AXEL4F2"
               aria-label="Código de invitación"
-              class="flex-1 min-w-0 rounded-xl border border-dark/15 px-4 py-2.5 text-sm uppercase focus:outline-none focus:ring-2 focus:ring-azul-acero"
+              class="flex-1 min-w-0 rounded-md border border-azul-gris/25 bg-white px-3 py-2.5 text-sm text-dark uppercase placeholder:normal-case placeholder:text-azul-gris/40 transition focus:outline-none focus:ring-2 focus:ring-azul-acero hover:border-azul-gris/40"
               @keydown.enter.prevent="validateReferralCode(codeInput)"
             >
             <AppButton
@@ -304,7 +305,8 @@ async function next() {
       <!-- Nav buttons -->
       <div class="flex gap-3">
         <AppButton v-if="wizard.step > 0" variant="terracota" type="button" class="shrink-0 whitespace-nowrap" @click="prev">
-          ‹ Atrás
+          <AppIcon name="arrow-left" :size="16" />
+          Volver
         </AppButton>
         <AppButton
           type="submit"
@@ -314,7 +316,8 @@ async function next() {
           full
           size="lg"
         >
-          {{ wizard.step === totalSteps - 1 ? 'Crear cuenta ✓' : 'Continuar ›' }}
+          <template v-if="wizard.step === totalSteps - 1">Crear cuenta <AppIcon name="check" :size="18" class="stroke-[2.5]" /></template>
+          <template v-else>Continuar <AppIcon name="arrow-right" :size="18" /></template>
         </AppButton>
       </div>
     </form>

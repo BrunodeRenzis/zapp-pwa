@@ -90,12 +90,12 @@ async function submit() {
 
       <!-- Comentario -->
       <div class="w-full">
-        <label class="text-sm font-semibold text-dark block mb-2">Comentario <span class="text-azul-medio/60 font-normal">(opcional)</span></label>
+        <label class="text-sm font-medium text-azul-gris block mb-1">Comentario <span class="text-azul-medio/60 font-normal">(opcional)</span></label>
         <textarea
           v-model="comment"
           rows="4"
           placeholder="Contá cómo fue la experiencia..."
-          class="w-full rounded-xl border border-azul-medio/25 bg-white px-3.5 py-3 text-sm text-dark placeholder:text-azul-medio/40 focus:outline-none focus:ring-2 focus:ring-azul-acero resize-none"
+          class="w-full rounded-md border border-azul-gris/25 bg-white px-3 py-2.5 text-sm text-dark placeholder:text-azul-gris/40 transition focus:outline-none focus:ring-2 focus:ring-azul-acero hover:border-azul-gris/40 resize-none"
         />
       </div>
     </div>

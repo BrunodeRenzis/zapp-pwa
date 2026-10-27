@@ -99,7 +99,7 @@ async function recheck() {
           <span class="font-medium text-dark">{{ formatDate(payment.approved_at, "d MMM yyyy · HH:mm") }}</span>
         </div>
         <div v-if="Number(payment.discount_amount) > 0" class="flex justify-between text-sm py-1">
-          <span class="text-green-700">🎁 Descuento por invitación</span>
+          <span class="inline-flex items-center gap-1.5 text-green-700"><AppIcon name="gift" :size="14" />Descuento por invitación</span>
           <span class="font-medium text-green-700">−{{ formatCurrency(payment.discount_amount) }}</span>
         </div>
         <div class="flex justify-between items-center border-t border-azul-medio/10 mt-2 pt-3">
@@ -107,8 +107,9 @@ async function recheck() {
           <span class="text-lg font-bold text-azul-acero">{{ formatCurrency(payment.amount_paid) }}</span>
         </div>
       </div>
-      <p class="w-full max-w-sm text-xs text-azul-medio mb-6 leading-relaxed">
-        🔒 El monto queda retenido en garantía y se libera a {{ proName.split(' ')[0] }} cuando confirmes que el trabajo está terminado.
+      <p class="w-full max-w-sm flex gap-1.5 text-left text-xs text-azul-medio mb-6 leading-relaxed">
+        <AppIcon name="lock" :size="14" class="mt-0.5" />
+        <span>El monto queda retenido en garantía y se libera a {{ proName.split(' ')[0] }} cuando confirmes que el trabajo está terminado.</span>
       </p>
 
       <!-- Acciones -->
@@ -127,7 +128,7 @@ async function recheck() {
           Volver al inicio
         </button>
         <button
-          class="w-full border border-terracota text-terracota font-semibold py-3 rounded-button transition-colors active:scale-[0.99] hover:bg-terracota/5"
+          class="w-full border border-azul-acero text-azul-acero font-semibold py-3 rounded-button transition-colors active:scale-[0.99] hover:bg-azul-acero/5"
           @click="toast.info('El comprobante descargable estará disponible próximamente.')"
         >
           Ver mi comprobante
@@ -137,7 +138,7 @@ async function recheck() {
 
     <!-- Volvió como aprobado, pero el webhook todavía no lo confirmó -->
     <div v-else-if="outcome === 'success'" class="flex-1 flex flex-col items-center justify-center px-6 py-8 text-center">
-      <div class="w-24 h-24 rounded-full bg-amarillo/20 flex items-center justify-center mb-5 text-4xl">⏳</div>
+      <div class="w-24 h-24 rounded-full bg-amarillo/20 flex items-center justify-center mb-5 text-amber-700"><AppIcon name="hourglass" :size="40" /></div>
       <h1 class="text-2xl font-bold text-dark mb-2">Pago recibido</h1>
       <p class="text-sm text-azul-medio mb-6 max-w-sm">Estamos acreditando tu pago. Puede demorar unos segundos; cuando se confirme, el trabajo arranca y se abre el chat.</p>
       <div class="w-full max-w-sm flex flex-col gap-3">
@@ -152,7 +153,7 @@ async function recheck() {
 
     <!-- Pago pendiente -->
     <div v-else-if="outcome === 'pending'" class="flex-1 flex flex-col items-center justify-center px-6 py-8 text-center">
-      <div class="w-24 h-24 rounded-full bg-amarillo/20 flex items-center justify-center mb-5 text-4xl">⏳</div>
+      <div class="w-24 h-24 rounded-full bg-amarillo/20 flex items-center justify-center mb-5 text-amber-700"><AppIcon name="hourglass" :size="40" /></div>
       <h1 class="text-2xl font-bold text-dark mb-2">Pago pendiente</h1>
       <p class="text-sm text-azul-medio mb-6 max-w-sm">MercadoPago está procesando tu pago. Cuando se acredite, el trabajo arranca automáticamente y se abre el chat con el profesional.</p>
       <button class="w-full max-w-sm bg-azul-acero hover:bg-azul-acero-dark text-white font-semibold py-3.5 rounded-button transition-colors active:scale-[0.99]" @click="router.replace(`/client/jobs/${id}`)">
@@ -162,11 +163,11 @@ async function recheck() {
 
     <!-- Pago rechazado / no completado -->
     <div v-else class="flex-1 flex flex-col items-center justify-center px-6 py-8 text-center">
-      <div class="w-24 h-24 rounded-full bg-red-500/10 flex items-center justify-center mb-5 text-4xl text-red-500">✕</div>
+      <div class="w-24 h-24 rounded-full bg-red-500/10 flex items-center justify-center mb-5 text-red-500"><AppIcon name="x" :size="40" class="stroke-[2.5]" /></div>
       <h1 class="text-2xl font-bold text-dark mb-2">El pago no se completó</h1>
       <p class="text-sm text-azul-medio mb-6 max-w-sm">No se realizó ningún cargo. Podés intentarlo nuevamente.</p>
       <div class="w-full max-w-sm flex flex-col gap-3">
-        <button class="w-full bg-terracota hover:bg-terracota-dark text-white font-semibold py-3.5 rounded-button transition-colors active:scale-[0.99]" @click="router.replace(`/client/jobs/${id}/pay/${quoteId}`)">
+        <button class="w-full bg-azul-acero hover:bg-azul-acero-dark text-white font-semibold py-3.5 rounded-button transition-colors active:scale-[0.99]" @click="router.replace(`/client/jobs/${id}/pay/${quoteId}`)">
           Reintentar el pago
         </button>
         <button class="w-full bg-white border border-azul-medio/25 text-dark font-semibold py-3.5 rounded-button transition-colors active:scale-[0.99]" @click="router.replace(`/client/jobs/${id}`)">

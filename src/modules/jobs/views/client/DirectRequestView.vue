@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppIcon from '@/shared/components/AppIcon.vue'
 import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { supabase } from '@/lib/supabase'
@@ -143,31 +144,32 @@ async function submit() {
           </div>
         </div>
 
-        <p class="text-xs text-azul-medio bg-amarillo/10 border border-amarillo/30 rounded-xl p-3 leading-relaxed">
-          📩 Es un único mensaje. Describí bien el problema: el profesional responderá con un presupuesto y, si lo aceptás y abonás, se habilita el chat.
+        <p class="flex gap-2 text-xs text-azul-medio bg-amarillo/10 border border-amarillo/30 rounded-xl p-3 leading-relaxed">
+          <AppIcon name="mail" :size="16" class="mt-px text-amber-700" />
+<span>Es un único mensaje. Describí bien el problema: el profesional responderá con un presupuesto y, si lo aceptás y abonás, se habilita el chat.</span>
         </p>
 
         <!-- Rubro -->
         <div v-if="rubros.length > 1">
-          <label class="text-[11px] font-semibold uppercase tracking-wide text-azul-medio block mb-2">Rubro</label>
+          <label class="text-sm font-medium text-azul-gris block mb-1">Rubro</label>
           <CategoryPicker v-model="form.category_id" :categories="rubros" />
         </div>
 
         <!-- Descripción -->
         <div>
-          <label class="text-[11px] font-semibold uppercase tracking-wide text-azul-medio block mb-2">Descripción del problema</label>
+          <label class="text-sm font-medium text-azul-gris block mb-1">Descripción del problema</label>
           <textarea
             v-model="form.description"
             rows="5"
             placeholder="Contale con el mayor detalle posible qué necesitás..."
             required
-            class="w-full rounded-xl border border-azul-medio/25 bg-white px-3.5 py-3 text-sm text-dark placeholder:text-azul-medio/40 focus:outline-none focus:ring-2 focus:ring-azul-acero resize-none"
+            class="w-full rounded-md border border-azul-gris/25 bg-white px-3 py-2.5 text-sm text-dark placeholder:text-azul-gris/40 transition focus:outline-none focus:ring-2 focus:ring-azul-acero hover:border-azul-gris/40 resize-none"
           />
         </div>
 
         <!-- Fotos -->
         <div>
-          <label class="text-[11px] font-semibold uppercase tracking-wide text-azul-medio block mb-2">
+          <label class="text-sm font-medium text-azul-gris block mb-1">
             Fotos <span class="text-azul-medio/50 normal-case font-normal">(opcional · hasta {{ MAX_PHOTOS }})</span>
           </label>
           <input ref="fileInput" type="file" accept="image/*" multiple class="hidden" @change="onPickPhotos" />
@@ -194,7 +196,7 @@ async function submit() {
 
         <!-- Urgencia -->
         <div>
-          <label class="text-[11px] font-semibold uppercase tracking-wide text-azul-medio block mb-2">Urgencia</label>
+          <label class="text-sm font-medium text-azul-gris block mb-1">Urgencia</label>
           <div class="flex gap-2">
             <button
               v-for="opt in urgencyPills"

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import AppEmptyState from '@/shared/components/AppEmptyState.vue'
+import AppIcon from '@/shared/components/AppIcon.vue'
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useJobsStore } from '@/modules/jobs/store/jobs.store'
@@ -93,24 +95,21 @@ const filtroTab = computed({
     <!-- Empty state global -->
     <div
       v-if="!jobs.loading && !jobs.jobs.length"
-      class="flex flex-col items-center justify-center px-8 text-center pt-24"
+      class="pt-8"
     >
-      <div class="w-24 h-24 rounded-2xl border-2 border-dashed border-azul-medio/25 flex items-center justify-center mb-5">
-        <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="text-azul-medio/40">
-          <path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" />
-        </svg>
-      </div>
-      <h2 class="text-lg font-bold text-dark mb-1.5">Todavía no publicaste nada</h2>
-      <p class="text-sm text-azul-medio leading-relaxed max-w-xs mb-6">
-        Contá tu inconveniente en un solo paso y recibí presupuestos de profesionales de tu zona.
-      </p>
-      <button
-        class="inline-flex items-center gap-2 bg-azul-acero hover:bg-azul-acero-dark text-white font-semibold px-5 py-3 rounded-button transition-colors active:scale-95"
-        @click="router.push('/client/jobs/create')"
+      <AppEmptyState
+        icon="clipboard-list"
+        title="Todavía no publicaste nada"
+        text="Contá tu inconveniente en un solo paso y recibí presupuestos de profesionales de tu zona."
       >
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14" /></svg>
-        Publicar un trabajo
-      </button>
+        <button
+          class="inline-flex items-center gap-2 bg-azul-acero hover:bg-azul-acero-dark text-white font-semibold px-5 py-3 rounded-button transition-colors active:scale-95"
+          @click="router.push('/client/jobs/create')"
+        >
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14" /></svg>
+          Publicar un trabajo
+        </button>
+      </AppEmptyState>
     </div>
 
     <!-- Lista -->
@@ -121,20 +120,18 @@ const filtroTab = computed({
       <AppSpinner v-if="jobs.loading" class="py-12" />
 
       <!-- Sin solicitudes activas (los demás trabajos están en "En curso") -->
-      <div v-else-if="!requests.length" class="text-center py-16 px-6">
-        <p class="text-sm text-azul-medio">No tenés solicitudes esperando presupuestos.</p>
+      <AppEmptyState v-else-if="!requests.length" icon="clock" title="No tenés solicitudes esperando presupuestos">
         <button
           v-if="hasJobsInProgressSection"
-          class="mt-3 text-sm font-semibold text-azul-acero hover:underline"
+          class="inline-flex items-center gap-1 text-sm font-semibold text-azul-acero hover:underline"
           @click="router.push('/client/in-progress')"
         >
-          Ver tus trabajos en curso →
+          Ver tus trabajos en curso
+          <AppIcon name="arrow-right" :size="14" />
         </button>
-      </div>
+      </AppEmptyState>
 
-      <div v-else-if="!visibleJobs.length" class="text-center py-16 text-azul-medio text-sm">
-        No hay solicitudes con este filtro.
-      </div>
+      <AppEmptyState v-else-if="!visibleJobs.length" icon="sliders" title="No hay solicitudes con este filtro" />
 
       <!-- Cards -->
       <div v-else class="flex flex-col gap-3">

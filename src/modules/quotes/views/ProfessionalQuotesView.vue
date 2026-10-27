@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppEmptyState from '@/shared/components/AppEmptyState.vue'
 import { ref, computed, onMounted } from 'vue'
 import { supabase } from '@/lib/supabase'
 import { useAuthStore } from '@/modules/auth/store/auth.store'
@@ -203,11 +204,12 @@ function chatOf(q: any) {
   <div class="px-4 py-4">
     <AppSpinner v-if="loading" class="py-12" />
 
-    <div v-else-if="!quotes.length" class="text-center py-16">
-      <span class="text-5xl block mb-4">📋</span>
-      <p class="font-semibold text-dark">Todavía no enviaste presupuestos</p>
-      <p class="text-sm text-azul-medio mt-1">Encontrá trabajos en Inicio y enviá tu cotización</p>
-    </div>
+    <AppEmptyState
+      v-else-if="!quotes.length"
+      icon="clipboard-list"
+      title="Todavía no enviaste presupuestos"
+      text="Encontrá trabajos en Inicio y enviá tu cotización."
+    />
 
     <template v-else>
       <!-- Activos / Historial + resto de los filtros en el panel -->
@@ -216,11 +218,9 @@ function chatOf(q: any) {
         <AppFilterButton :active-count="activeFilterCount" @click="showFilters = true" />
       </div>
 
-      <div v-if="!visibleQuotes.length" class="text-center py-16 text-azul-medio text-sm">
-        <template v-if="activeFilterCount">No hay presupuestos con estos filtros.</template>
-        <template v-else-if="bucket === 'activos'">No tenés presupuestos activos.</template>
-        <template v-else>Todavía no hay trabajos en tu historial.</template>
-      </div>
+      <AppEmptyState v-if="!visibleQuotes.length && activeFilterCount" icon="sliders" title="No hay presupuestos con estos filtros" />
+      <AppEmptyState v-else-if="!visibleQuotes.length && bucket === 'activos'" icon="clipboard-list" title="No tenés presupuestos activos" />
+      <AppEmptyState v-else-if="!visibleQuotes.length" icon="clock" title="Todavía no hay trabajos en tu historial" />
 
       <!-- Cards -->
       <div v-else class="flex flex-col gap-3">

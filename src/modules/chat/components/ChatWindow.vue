@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppEmptyState from '@/shared/components/AppEmptyState.vue'
 import { ref, watch, nextTick, computed } from 'vue'
 import type { Conversation, Message } from '@/types/database'
 import { formatCurrency, formatDayLabel } from '@/shared/utils/formatters'
@@ -116,18 +117,20 @@ function send() {
         <span v-if="readOnly" class="block text-xs">Trabajo cancelado</span>
         <span v-else-if="agreedAmount" class="block text-xs">{{ formatCurrency(agreedAmount) }} {{ amountNote }}</span>
       </span>
-      <span class="shrink-0 font-semibold whitespace-nowrap">Ver trabajo ›</span>
+      <span class="shrink-0 inline-flex items-center gap-0.5 font-semibold whitespace-nowrap">Ver trabajo <AppIcon name="chevron-right" :size="14" /></span>
     </button>
 
     <!-- Mensajes -->
     <div ref="scroller" class="flex-1 min-h-0 overflow-y-auto px-4 py-3 flex flex-col gap-2">
       <AppSpinner v-if="loading" class="py-8" />
-      <div v-else-if="!messages.length" class="m-auto text-center px-6">
-        <p class="text-sm font-semibold text-dark">Todavía no hay mensajes</p>
-        <p class="text-xs text-azul-medio mt-1">
-          Escribile a {{ other?.full_name?.split(' ')[0] ?? 'la otra persona' }} para coordinar los detalles del trabajo.
-        </p>
-      </div>
+      <AppEmptyState
+        v-else-if="!messages.length"
+        class="m-auto"
+        icon="message"
+        title="Todavía no hay mensajes"
+        :text="`Escribile a ${other?.full_name?.split(' ')[0] ?? 'la otra persona'} para coordinar los detalles del trabajo.`"
+        compact
+      />
       <template v-else>
         <template v-for="item in items" :key="item.key">
           <span

@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { useRouter, type RouteLocationRaw } from 'vue-router'
+import AppIcon from '@/shared/components/AppIcon.vue'
 
-// Barra "‹ Volver" + título de las pantallas de una tarea (publicar, pagar,
+// Barra "Volver" + título de las pantallas de una tarea (publicar, pagar,
 // finalizar, calificar...). Van dentro del layout, así que la barra de abajo
 // sigue disponible. Si no hay a dónde volver en el historial (se llegó por un
 // link o desde MercadoPago), "Volver" lleva a `fallback` en vez de no hacer nada.
@@ -19,10 +20,11 @@ function back() {
   <div class="relative bg-white border-b border-azul-medio/15 px-4 py-2.5 flex items-center shrink-0">
     <button
       type="button"
-      class="relative z-10 inline-flex items-center gap-0.5 bg-terracota hover:bg-terracota-dark text-white text-xs font-semibold px-2.5 py-1.5 rounded-button active:scale-95 transition-all"
+      class="relative z-10 inline-flex items-center gap-1 bg-terracota hover:bg-terracota-dark text-white text-xs font-semibold px-2.5 py-1.5 rounded-button active:scale-95 transition-all"
       @click="back"
     >
-      ‹ Volver
+      <AppIcon name="arrow-left" :size="14" />
+      Volver
     </button>
     <h1 class="absolute inset-x-0 px-24 text-center text-base font-bold text-dark truncate pointer-events-none">
       {{ title }}

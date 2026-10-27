@@ -1,13 +1,15 @@
 <script setup lang="ts">
 import { useToast } from '@/shared/composables/useToast'
+import AppIcon from '@/shared/components/AppIcon.vue'
+import type { IconName } from '@/shared/utils/icons'
 
 const { toasts, remove } = useToast()
 
-const icons: Record<string, string> = {
-  success: '✓',
-  error: '✕',
-  warning: '⚠',
-  info: 'ℹ'
+const icons: Record<string, IconName> = {
+  success: 'check',
+  error: 'x',
+  warning: 'alert-triangle',
+  info: 'info'
 }
 
 const colors: Record<string, string> = {
@@ -35,7 +37,7 @@ const colors: Record<string, string> = {
           :class="['flex items-start gap-3 rounded-xl px-4 py-3 shadow-lg pointer-events-auto cursor-pointer', colors[toast.type]]"
           @click="remove(toast.id)"
         >
-          <span class="text-base font-bold shrink-0 mt-px">{{ icons[toast.type] }}</span>
+          <AppIcon :name="icons[toast.type] ?? 'info'" :size="18" class="mt-px" />
           <p class="text-sm leading-snug">{{ toast.message }}</p>
         </div>
       </TransitionGroup>

@@ -37,13 +37,13 @@ const baseNavItems = [
     name: 'professional-chat',
     to: '/professional/chat',
     label: 'Chat',
-    path: 'M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z'
+    path: 'M7.9 20A9 9 0 1 0 4 16.1L2 22Z'
   },
   {
     name: 'professional-profile',
     to: '/professional/profile',
     label: 'Perfil',
-    path: 'M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2 M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z'
+    path: 'M17 8a5 5 0 1 1-10 0 5 5 0 0 1 10 0z M20 21a8 8 0 0 0-16 0'
   }
 ]
 
@@ -63,7 +63,7 @@ const activeNav = useActiveSection(
   name => (baseNavItems.some(item => item.name === name) ? name : null),
   r => {
     const name = String(r.name ?? '')
-    if (['plans', 'checkout', 'referrals', 'earnings', 'objectives', 'public', 'portfolio'].some(k => name.includes(k))) return 'professional-profile'
+    if (['plans', 'checkout', 'referrals', 'earnings', 'public', 'portfolio'].some(k => name.includes(k))) return 'professional-profile'
     if (['job', 'review', 'report'].some(k => name.includes(k))) return 'professional-quotes'
     return 'professional-feed'
   }

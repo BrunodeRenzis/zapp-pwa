@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import AppEmptyState from '@/shared/components/AppEmptyState.vue'
+import AppIcon from '@/shared/components/AppIcon.vue'
 import { ref, computed, watch, onMounted, nextTick } from 'vue'
 import { useAuthStore } from '@/modules/auth/store/auth.store'
 import { useProfiles } from '@/modules/profiles/composables/useProfiles'
@@ -350,7 +352,7 @@ function openReplaceModal(certification: Certifications) {
       <div class="shrink-0 text-right">
         <template v-if="auth.profile?.rating_count">
           <p class="text-lg font-bold text-dark leading-tight">
-            <span class="text-amarillo">★</span> {{ Number(auth.profile.rating_avg ?? 0).toFixed(1) }}
+            <AppIcon name="star" :size="16" filled class="inline-block text-amarillo align-[-2px]" /> {{ Number(auth.profile.rating_avg ?? 0).toFixed(1) }}
           </p>
           <p class="text-xs text-azul-medio">
             {{ auth.profile.rating_count }} reseña{{ auth.profile.rating_count === 1 ? '' : 's' }}
@@ -478,11 +480,14 @@ function openReplaceModal(certification: Certifications) {
 
           <AppSpinner v-if="loadingPortfolio" size="sm" class="pb-4" />
 
-          <div v-else-if="!portfolioItems.length" class="text-center px-6 pt-2 pb-6">
-            <span class="text-3xl block mb-2">🗂️</span>
-            <p class="text-sm font-medium text-dark">Todavía no tenés trabajos en tu galería</p>
-            <p class="text-xs text-azul-medio mt-1">Cuando finalices un trabajo con las fotos del antes y después, va a aparecer acá.</p>
-          </div>
+          <AppEmptyState
+            v-else-if="!portfolioItems.length"
+            class="!pt-2"
+            icon="images"
+            title="Todavía no tenés trabajos en tu galería"
+            text="Cuando finalices un trabajo con las fotos del antes y después, va a aparecer acá."
+            compact
+          />
 
           <ul v-else class="divide-y divide-azul-gris/10 border-t border-azul-gris/10">
             <li
@@ -505,7 +510,7 @@ function openReplaceModal(certification: Certifications) {
                     :alt="portfolioTitle(item)"
                   />
                   <div v-else class="w-full h-full flex items-center justify-center text-azul-medio/40 text-xl">
-                    📷
+                    <AppIcon name="image" :size="22" />
                   </div>
                 </div>
 
@@ -560,7 +565,7 @@ function openReplaceModal(certification: Certifications) {
               </button>
 
               <!-- Flecha detalle -->
-              <span class="text-azul-medio/40 text-lg shrink-0 pointer-events-none" aria-hidden="true">›</span>
+              <AppIcon name="chevron-right" :size="18" class="text-azul-medio/50 pointer-events-none" />
             </li>
           </ul>
         </AppCard>

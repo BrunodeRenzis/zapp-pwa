@@ -28,7 +28,7 @@ Zapp es una plataforma de dos lados (marketplace):
 - El cliente compara presupuestos, **acepta uno y paga** (pago simulado tipo MercadoPago). A partir de ahí se abre un **chat en tiempo real** entre ambos para coordinar.
 - Cuando el profesional termina, **finaliza el trabajo** (con fotos de "después") y ambos se **califican** mutuamente con estrellas.
 
-Hay además un sistema de **planes** (Free vs Premium), **objetivos semanales** para profesionales, y un **backoffice** aparte para que los administradores moderen usuarios y denuncias.
+Hay además un sistema de **planes** (Free vs Premium) y un **backoffice** aparte para que los administradores moderen usuarios y denuncias.
 
 ### Los dos tipos de usuario y sus flujos
 
@@ -149,13 +149,12 @@ npm run build             # termina con "dist/sw.js" si todo salió bien
 - **Calificar al profesional** al finalizar (modal de review con estrellas).
 - **Cancelar** y **denunciar** trabajos (con modales de motivo).
 
-### 🔧 Lado Profesional (módulos `jobs`, `quotes`, `objectives`, `profiles`)
+### 🔧 Lado Profesional (módulos `jobs`, `quotes`, `profiles`)
 - **Feed de trabajos** (`ProfessionalFeedView`): trabajos disponibles filtrados por rubro/zona.
 - **Detalle del trabajo + enviar presupuesto** (`ProfessionalJobDetailView` + `SendQuoteModal`).
 - **Mis presupuestos** (`ProfessionalQuotesView`): lista unificada de presupuestos enviados + trabajos asignados, con estado (pendiente/aceptado/en proceso/finalizado/cancelado/rechazado).
 - **Finalizar trabajo** (`FinishJobView`): subir fotos y mensaje de cierre.
 - **Calificar al cliente** (`RateClientView`).
-- **Objetivos semanales** (`ObjectivesView`): metas (cantidad de trabajos + rating mínimo) que otorgan recompensas (semana premium / boost).
 - **Perfil profesional** (`ProfessionalProfileView`): rubros, galería (portfolio), título/matrícula, avatar.
 - **Cancelar** y **denunciar** trabajos/clientes.
 
@@ -203,7 +202,6 @@ Todo el backend vive en un único proyecto Supabase:
 | `plans` | Catálogo de planes (Free/Premium) con sus límites. |
 | `user_subscriptions` | Suscripción de un usuario a un plan. |
 | `platform_settings` | Configuración global (ej. `platform_fee_percent`). |
-| `objective_progress` | Progreso de objetivos semanales de cada profesional. |
 
 **Tablas que usa el backoffice (moderación):**
 
@@ -309,7 +307,7 @@ El backoffice **modera lo que pasa en la app**: ve los usuarios/denuncias que ge
 ### ✅ Lo que está
 - App PWA completa: registro por rol, login, guards, instalable.
 - Flujo cliente: publicar trabajo, ver presupuestos, **aceptar + pagar (simulado)**, chat, calificar, cancelar, denunciar.
-- Flujo profesional: feed, presupuestos, finalizar trabajo, calificar, objetivos, perfil con galería.
+- Flujo profesional: feed, presupuestos, finalizar trabajo, calificar, perfil con galería.
 - Chat en tiempo real con banner de presupuesto acordado.
 - Planes Free/Premium con límite de 2 trabajos activos en Free y gate Premium.
 - Backoffice: dashboard, usuarios (bloqueo), denuncias, inactivos, gestión de admins.
@@ -348,8 +346,7 @@ zapp-app/
 │       ├── quotes/                 # presupuestos del profesional
 │       ├── chat/                   # conversaciones realtime
 │       ├── profiles/               # perfiles cliente/profesional, búsqueda, portfolio
-│       ├── plans/                  # planes Free/Premium
-│       └── objectives/             # objetivos semanales del profesional
+│       └── plans/                  # planes Free/Premium
 ├── index.html                      # fonts (Arvo/Montserrat), meta PWA
 ├── vite.config.ts                  # Vite + Tailwind + PWA
 └── .env                            # VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY (no se commitea)

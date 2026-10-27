@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppIcon from '@/shared/components/AppIcon.vue'
 import { ref, watch } from 'vue'
 import { useAuthStore } from '@/modules/auth/store/auth.store'
 import { useProfiles } from '@/modules/profiles/composables/useProfiles'
@@ -79,7 +80,7 @@ async function save() {
       <div class="shrink-0 text-right">
         <template v-if="auth.profile?.rating_count">
           <p class="text-lg font-bold text-dark leading-tight">
-            <span class="text-amarillo">★</span> {{ Number(auth.profile.rating_avg ?? 0).toFixed(1) }}
+            <AppIcon name="star" :size="16" filled class="inline-block text-amarillo align-[-2px]" /> {{ Number(auth.profile.rating_avg ?? 0).toFixed(1) }}
           </p>
           <p class="text-xs text-azul-medio">
             {{ auth.profile.rating_count }} reseña{{ auth.profile.rating_count === 1 ? '' : 's' }}

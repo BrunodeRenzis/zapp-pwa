@@ -20,9 +20,10 @@ const opts: { value: QuoteSort; label: string; hint: string }[] = [
   <Teleport to="body">
     <div class="fixed inset-0 z-50 flex items-end justify-center bg-black/40 backdrop-blur-sm" @click.self="emit('close')">
       <div class="w-full max-w-md bg-white rounded-t-2xl px-5 pt-5 pb-8">
+        <div class="w-10 h-1 bg-azul-medio/25 rounded-full mx-auto mb-4" aria-hidden="true" />
         <div class="flex items-center justify-between mb-4">
           <h2 class="text-lg font-bold text-dark">Ordenar por</h2>
-          <button class="text-terracota" @click="emit('close')">
+          <button type="button" class="text-terracota" aria-label="Cerrar" @click="emit('close')">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12" /></svg>
           </button>
         </div>

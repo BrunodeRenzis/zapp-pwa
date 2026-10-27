@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppSubHeader from '@/shared/components/AppSubHeader.vue'
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useJobsStore } from '@/modules/jobs/store/jobs.store'
@@ -205,13 +206,10 @@ async function requestCancel() {
 </script>
 
 <template>
-  <div class="px-4 py-5">
-    <button
-      class="inline-flex items-center gap-1 bg-terracota hover:bg-terracota-dark text-white text-sm font-semibold px-3 py-1.5 rounded-button active:scale-95 transition-all mb-5"
-      @click="router.back()"
-    >
-      ‹ Volver
-    </button>
+  <div class="h-full flex flex-col">
+    <AppSubHeader title="Detalle del trabajo" fallback="/professional/feed" />
+
+    <div class="flex-1 min-h-0 overflow-y-auto px-4 py-5">
 
     <AppSpinner v-if="jobsStore.loading && !job" class="py-16" />
 
@@ -346,5 +344,6 @@ async function requestCancel() {
       @close="showReportModal = false"
       @sent="onReported"
     />
+    </div>
   </div>
 </template>

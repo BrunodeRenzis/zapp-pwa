@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppIcon from '@/shared/components/AppIcon.vue'
 import { ref, computed } from 'vue'
 import type { RegisterLocationForm } from '@/modules/auth/types'
 import { useGeolocation } from '@/shared/composables/useGeolocation'
@@ -60,12 +61,14 @@ async function useGPS() {
     <p class="text-sm text-azul-medio text-center -mt-2">Usamos tu ubicación para mostrarte clientes cercanos</p>
 
     <AppButton variant="ghost" type="button" :loading="geoLoading" @click="useGPS">
-      📍 Usar mi ubicación actual
+      <AppIcon name="map-pin" :size="16" />
+      Usar mi ubicación actual
     </AppButton>
 
     <p v-if="geoError" class="text-xs text-red-500">{{ geoError }}</p>
-    <p v-if="modelValue.latitude" class="text-xs text-green-600 font-medium">
-      ✓ Ubicación detectada ({{ modelValue.city || 'OK' }})
+    <p v-if="modelValue.latitude" class="flex items-center gap-1 text-xs text-green-600 font-medium">
+      <AppIcon name="check" :size="14" class="stroke-[2.5]" />
+      Ubicación detectada ({{ modelValue.city || 'OK' }})
     </p>
 
     <div class="grid grid-cols-2 gap-3">

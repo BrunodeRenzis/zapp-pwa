@@ -103,9 +103,10 @@ const until = computed(() => formatCertDate(props.certification.expiration_date)
         :href="certification.verification_link"
         target="_blank"
         rel="noopener noreferrer"
-        class="flex-1 text-center rounded-button border border-azul-acero text-azul-acero text-xs font-semibold px-3 py-2 hover:bg-azul-acero/5 transition-colors"
+        class="flex-1 inline-flex items-center justify-center gap-1 rounded-button border border-azul-acero text-azul-acero text-xs font-semibold px-3 py-2 hover:bg-azul-acero/5 transition-colors"
       >
-        Registro oficial ↗
+        Registro oficial
+        <AppIcon name="external-link" :size="12" />
       </a>
     </div>
   </div>
