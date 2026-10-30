@@ -6,6 +6,7 @@ import { supabase } from '@/lib/supabase'
 import { useJobsStore } from '@/modules/jobs/store/jobs.store'
 import { useAuthStore } from '@/modules/auth/store/auth.store'
 import { useToast } from '@/shared/composables/useToast'
+import { usableServices } from '@/modules/profiles/utils/planCategories'
 import type { Profile } from '@/types/database'
 import AppSpinner from '@/shared/components/AppSpinner.vue'
 import CategoryPicker from '@/shared/components/CategoryPicker.vue'
@@ -41,7 +42,8 @@ const urgencyPills = [
 ] as const
 
 onMounted(async () => {
-  // Guard: ambos deben ser premium
+  // Guard: la solicitud directa es Premium para el cliente. El profesional puede
+  // tener cualquier plan.
   if (!auth.isPremium) {
     toast.error('El contacto directo es una función Premium.')
     router.back()
@@ -49,15 +51,16 @@ onMounted(async () => {
   }
   const [{ data: profile }, { data: services }] = await Promise.all([
     supabase.from('profiles').select('*').eq('id', props.id).single(),
-    supabase.from('professional_services').select('category:service_categories(id, name)').eq('professional_id', props.id)
+    supabase.from('professional_services').select('created_at, category:service_categories(id, name)').eq('professional_id', props.id)
   ])
   pro.value = profile as Profile
-  if (!pro.value?.is_premium) {
-    toast.error('Este profesional no acepta solicitudes directas.')
+  if (!pro.value) {
+    toast.error('No se encontró al profesional.')
     router.back()
     return
   }
-  rubros.value = (services ?? []).map((s: any) => s.category).filter(Boolean)
+  // Sin Premium el profesional trabaja solo en su rubro principal
+  rubros.value = usableServices(services as any[], pro.value.is_premium).map(s => s.category).filter(Boolean)
   if (rubros.value.length) form.value.category_id = rubros.value[0].id
   loading.value = false
 })

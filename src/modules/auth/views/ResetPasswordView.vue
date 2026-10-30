@@ -7,7 +7,9 @@ import { useToast } from '@/shared/composables/useToast'
 import { toSpanishError } from '@/lib/errorMessages'
 import AppButton from '@/shared/components/AppButton.vue'
 import AppInput from '@/shared/components/AppInput.vue'
-import AppCard from '@/shared/components/AppCard.vue'
+
+// Mismo texto del diseño, para el link que no sirve (vencido o ya usado)
+const LINK_INVALIDO = 'El link de recuperación es inválido o expiró. Pedí uno nuevo.'
 
 const route = useRoute()
 const router = useRouter()
@@ -22,14 +24,14 @@ const isValidLink = ref(false)
 onMounted(async () => {
   const code = route.query.code as string
   if (!code) {
-    error.value = 'Link inválido o expirado'
+    error.value = LINK_INVALIDO
     return
   }
 
   try {
     const { error: err } = await supabase.auth.exchangeCodeForSession(code)
     if (err) {
-      error.value = err.message ? toSpanishError(err.message) : 'Link inválido o expirado'
+      error.value = err.message ? toSpanishError(err.message) : LINK_INVALIDO
       return
     }
     isValidLink.value = true
@@ -72,12 +74,13 @@ async function handleResetPassword() {
 <template>
   <div>
     <h1 class="text-2xl font-bold text-dark mb-2">Recuperar contraseña</h1>
-    <p class="text-sm text-azul-medio mb-6">Ingresá tu nueva contraseña</p>
+    <p v-if="!error" class="text-sm text-azul-medio mb-6">Ingresá tu nueva contraseña</p>
 
     <template v-if="error">
-      <AppCard class="mb-4 border-l-4 border-red-500">
-        <p class="text-sm text-red-600">{{ error }}</p>
-      </AppCard>
+      <div role="alert" class="mt-5 mb-4 flex items-start gap-2.5 rounded-2xl bg-red-500/10 px-3.5 py-3 text-red-700">
+        <AppIcon name="alert-triangle" :size="18" class="mt-px" />
+        <p class="text-[13px] leading-snug">{{ error }}</p>
+      </div>
       <AppButton variant="secondary" full @click="router.push('/auth/login')">
         Volver a iniciar sesión
       </AppButton>

@@ -4,7 +4,6 @@ import { ref, computed, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { supabase } from '@/lib/supabase'
 import { useAuthStore } from '@/modules/auth/store/auth.store'
-import { useToast } from '@/shared/composables/useToast'
 import { usePremiumGate } from '@/shared/composables/usePremiumGate'
 import { timeAgo, formatCurrency } from '@/shared/utils/formatters'
 import type { Profile, PortfolioItem, Certifications } from '@/types/database'
@@ -33,7 +32,6 @@ const props = defineProps<{ id: string }>()
 const router = useRouter()
 const route = useRoute()
 const auth = useAuthStore()
-const toast = useToast()
 const { gate } = usePremiumGate()
 
 const profile = ref<Profile | null>(null)
@@ -162,10 +160,6 @@ function goToDetail(item: PortfolioItem) {
 function contactDirect() {
   if (!auth.isPremium) {
     gate('El contacto directo te permite pedirle un presupuesto a este profesional sin publicar el trabajo. Es una función Premium.')
-    return
-  }
-  if (!profile.value?.is_premium) {
-    toast.error('Este profesional todavía no acepta solicitudes directas.')
     return
   }
   router.push(`/client/professionals/${props.id}/request`)
@@ -317,7 +311,7 @@ function contactDirect() {
             {{ activeQuoteAmount != null ? formatCurrency(activeQuoteAmount) : '' }}
           </p>
         </div>
-        <AppButton variant="terracota" @click="continueToPayment">Continuar</AppButton>
+        <AppButton variant="secondary" @click="continueToPayment">Continuar</AppButton>
       </div>
 
       <div v-else-if="isClientView" class="shrink-0 px-4 py-3 bg-crema border-t border-azul-medio/10">
