@@ -485,6 +485,12 @@ async function submit() {
                 </span>
               </span>
             </button>
+            <div v-else-if="licenseFile?.type.startsWith('image/') && licensePreview" class="relative">
+              <img :src="licensePreview" class="w-full max-h-52 object-cover rounded-xl border border-azul-medio/15" alt="Vista previa de la matrícula" />
+              <button type="button" class="absolute top-2 right-2 w-7 h-7 rounded-button bg-dark/70 text-white flex items-center justify-center" aria-label="Quitar imagen" @click="removeLicense">
+                <AppIcon name="x" :size="16" />
+              </button>
+            </div>
             <div v-else class="flex items-center justify-between gap-3 border border-azul-medio/25 rounded-xl p-3">
               <p class="text-sm text-dark truncate">{{ licenseFile?.name }}</p>
               <button type="button" class="text-xs font-semibold text-terracota shrink-0" @click="removeLicense">
