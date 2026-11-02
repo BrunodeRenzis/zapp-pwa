@@ -19,6 +19,7 @@ import AppMenuRow from '@/shared/components/AppMenuRow.vue'
 import AppSection from '@/shared/components/AppSection.vue'
 import { useToast } from '@/shared/composables/useToast'
 import CategoryIcon from '@/shared/components/CategoryIcon.vue'
+import CategoryPicker from '@/shared/components/CategoryPicker.vue'
 import ProfileAvatar from '@/modules/profiles/components/ProfileAvatar.vue'
 import VerifiedIcon from '@/assets/icons/VerifiedIcon.vue'
 import CreateCertificationModal from '../components/CreateCertificationModal.vue'
@@ -86,6 +87,10 @@ const visibleMyCategories = computed(() => {
 const pausedCategories = computed(() =>
   myCategories.value.filter(id => !visibleMyCategories.value.includes(id))
 )
+
+// "Mis rubros": los suyos (activos y pausados) como botones; el resto, en el desplegable
+const ownCategories = computed(() => allCategories.value.filter(c => myCategories.value.includes(c.id)))
+const otherCategories = computed(() => allCategories.value.filter(c => !myCategories.value.includes(c.id)))
 
 // Estado de verificación del perfil del profesional, según is_verified:
 // null / undefined (todavía no revisado por el backoffice) → "En proceso de verificación"
@@ -413,25 +418,38 @@ function openReplaceModal(certification: Certifications) {
             </button>
           </div>
           <AppSpinner v-if="loadingCats" size="sm" />
-          <div v-else class="flex flex-wrap gap-2">
-            <button
-              v-for="cat in allCategories"
-              :key="cat.id"
-              type="button"
-              :class="[
-                'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-button text-xs font-medium border transition-all',
-                visibleMyCategories.includes(cat.id)
-                  ? 'bg-terracota text-white border-terracota'
-                  : pausedCategories.includes(cat.id)
+          <!-- Con 12 rubros no entran todos como botones: se muestran los suyos
+               y los demás se agregan desde el desplegable -->
+          <div v-else class="flex flex-col gap-3">
+            <div v-if="ownCategories.length" class="flex flex-wrap gap-2">
+              <button
+                v-for="cat in ownCategories"
+                :key="cat.id"
+                type="button"
+                :aria-label="pausedCategories.includes(cat.id) ? `${cat.name} (pausado: requiere Premium)` : `Quitar ${cat.name}`"
+                :class="[
+                  'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-button text-xs font-medium border transition-all',
+                  pausedCategories.includes(cat.id)
                     ? 'bg-white text-azul-medio border-dashed border-terracota/50'
-                    : 'bg-white text-azul-medio border-azul-medio/25 hover:border-terracota/50'
-              ]"
-              @click="toggleCategory(cat.id)"
-            >
-              <CategoryIcon :name="cat.name" />
-              {{ cat.name }}
-              <PremiumBadge v-if="pausedCategories.includes(cat.id)" label="" sr-text="(pausado: requiere Premium)" />
-            </button>
+                    : 'bg-terracota text-white border-terracota hover:bg-terracota-dark'
+                ]"
+                @click="toggleCategory(cat.id)"
+              >
+                <CategoryIcon :name="cat.name" />
+                {{ cat.name }}
+                <PremiumBadge v-if="pausedCategories.includes(cat.id)" label="" sr-text="" />
+                <AppIcon v-else name="x" :size="13" />
+              </button>
+            </div>
+            <p v-else class="text-xs text-azul-medio">Todavía no elegiste ningún rubro.</p>
+            <CategoryPicker
+              v-if="otherCategories.length"
+              model-value=""
+              :categories="otherCategories"
+              :placeholder="ownCategories.length ? 'Agregar otro rubro' : 'Elegí tu rubro'"
+              label="Agregar un rubro"
+              @update:model-value="toggleCategory"
+            />
           </div>
           <p v-if="!loadingCats && pausedCategories.length" class="text-xs text-azul-medio-dark leading-snug mt-3">
             Los rubros con <PremiumBadge label="" sr-text="rayo" /> quedaron pausados porque se venció tu Premium:

@@ -6,7 +6,8 @@ Se ejecutan **a mano** en Dashboard → SQL Editor → New query → Run, **en o
 - Todos se pueden volver a ejecutar sin errores (`if not exists` / `drop ... if exists`).
 - Todos son **aditivos**: no borran ni modifican columnas existentes. El único que
   corrige datos es el 03 (trabajos con presupuestos que habían quedado en `open`).
-- Cada uno tiene su script `*_rollback.sql` para revertirlo.
+  La excepción es el 11, que borra las tablas de objetivos semanales.
+- Cada uno tiene su script `*_rollback.sql` para revertirlo, salvo el 11.
 
 > ⚠️ La base es **compartida y en producción**. Los scripts marcados como aplicados
 > ya están corriendo: no hace falta ejecutarlos de nuevo al mergear.
@@ -25,16 +26,19 @@ Se ejecutan **a mano** en Dashboard → SQL Editor → New query → Run, **en o
 | 08 | `08_tiempo_real.sql` | Activa Realtime en `jobs`, `job_quotes`, `job_payments`, `withdrawal_requests`, `profiles` y `user_subscriptions` para que la app muestre los cambios de estado sin recargar (respeta RLS) | ✅ Aplicado |
 | 09 | `09_acreditaciones.sql` | Acreditaciones: el profesional ya no puede editarlas ni cargarlas aprobadas (solo el backoffice aprueba), no puede marcarse `is_verified`, y vencimiento diario: marca `is_expired` y saca de verificados a quien no tiene ninguna acreditación aprobada vigente | ✅ Aplicado |
 | 10 | `10_certificaciones_reemplazo.sql` | (De Ricardo) El profesional puede borrar sus acreditaciones **rechazadas**: lo usa "Volver a subir acreditación", que crea la corregida y borra la rechazada | ✅ Aplicado |
+| 11 | `11_quitar_objetivos.sql` | Borra `objective_progress` y `professional_objectives` (Zapp no tiene objetivos semanales). Antes controla que ninguna función, tarea programada, vista o tabla las use, y si encuentra algo frena sin borrar nada | ✅ Aplicado |
+| 12 | `12_rubros_nuevos.sql` | Pasa de 6 a 12 rubros: Cerrajero, Fumigador, Herrero, Jardinero, Techista y Técnico de aire acondicionado (si alguno ya existía, lo reactiva). El rollback los desactiva | ✅ Aplicado |
 
 ### Dependencias
 - **04** requiere **01** (agrega columnas a `job_payments`).
 - **05** requiere la extensión `pg_cron` (si falla, activarla en Database → Extensions).
 - **07** requiere **05** (reprograma la tarea de vencimiento).
 - **09** requiere **07** (amplía `protect_profile_fields`) y `pg_cron`. Al correrlo, aplica el vencimiento en el momento: puede marcar acreditaciones vencidas y sacar de verificados a profesionales cuyas acreditaciones aprobadas vencieron todas.
+- **11** no se puede revertir. Su control mira solo la base: el código del backoffice no está en este repo, aunque el README no nombra esas tablas entre las que usa.
 
 ## Para revertir
 
-Correr los `*_rollback.sql` en **orden inverso**: 10 → 09 → 08 → 07 → 06 → 05 → 04 → 03 → (02) → 01.
+Correr los `*_rollback.sql` en **orden inverso**: 12 → 10 → 09 → 08 → 07 → 06 → 05 → 04 → 03 → (02) → 01. El 11 no tiene.
 Antes de revertir 01, 04 o 05, volver a desplegar la versión anterior de las Edge
 Functions que los usan (ver `supabase/functions/README.md`).
 

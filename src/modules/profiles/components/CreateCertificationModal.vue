@@ -58,12 +58,12 @@ const fieldVisibility = reactive({
 const certificationSchema = yup.object({
   category_id: yup.string().required('Por favor, seleccione un rubro.'),
   accreditation_type: yup.string().trim().required('Por favor, seleccione el tipo de acreditación.'),
-  accreditation_type_other: yup.string().optional().matches(/^[a-zA-Z0-9áéíóúÁÉÍÓÚñÑ]*$/, "El tipo de acreditación no puede contener caracteres especiales."),
+  accreditation_type_other: yup.string().optional().matches(/^[a-zA-Z0-9 áéíóúÁÉÍÓÚñÑ]*$/, "El tipo de acreditación no puede contener caracteres especiales."),
   issuing_institution: yup.string().trim().required('Por favor, seleccione el organismo emisor.'),
-  issuing_institution_other: yup.string().optional().matches(/^[a-zA-Z0-9áéíóúÁÉÍÓÚñÑ]*$/, "La institución emisora no puede contener caracteres especiales."),
-  professional_title: yup.string().required('Por favor, ingrese el título de la acreditación.').matches(/^[a-zA-Z0-9áéíóúÁÉÍÓÚñÑ]*$/, "El título de la acreditación no puede contener caracteres especiales."),
+  issuing_institution_other: yup.string().optional().matches(/^[a-zA-Z0-9 áéíóúÁÉÍÓÚñÑ]*$/, "La institución emisora no puede contener caracteres especiales."),
+  professional_title: yup.string().required('Por favor, ingrese el título de la acreditación.').matches(/^[a-zA-Z0-9 áéíóúÁÉÍÓÚñÑ]*$/, "El título de la acreditación no puede contener caracteres especiales."),
   registration_number: yup.string().trim().optional().matches(/^[^a-zA-ZáéíóúÁÉÍÓÚÑñ]*$/, "El número de la acreditación no puede contener letras."),
-  professional_category_number: yup.string().optional().matches(/^[a-zA-Z0-9áéíóúÁÉÍÓÚñÑ]*$/, "La categoría profesional no puede contener caracteres especiales."),
+  professional_category_number: yup.string().optional().matches(/^[a-zA-Z0-9 áéíóúÁÉÍÓÚñÑ]*$/, "La categoría profesional no puede contener caracteres especiales."),
   issuing_date: yup.date()
     .transform((value, originalValue) => originalValue === '' || originalValue === null ? null : value)
     .typeError('Por favor, ingrese una fecha válida.')
@@ -75,7 +75,7 @@ const certificationSchema = yup.object({
     .nullable()
     .optional(),
   verification_link: yup.string().optional(),
-  description: yup.string().optional().max(800, 'La descripción no puede superar los 800 caracteres.').matches(/^[a-zA-Z0-9áéíóúÁÉÍÓÚñÑ]*$/, "La descripción no puede contener caracteres especiales."),
+  description: yup.string().optional().max(800, 'La descripción no puede superar los 800 caracteres.').matches(/^[a-zA-Z0-9áéíóúüÁÉÍÓÚÜñÑ\s.,;:¿?¡!()"'°%+/-]*$/, "La descripción no puede contener caracteres especiales."),
 })
 
 const showErrors = ref(false)

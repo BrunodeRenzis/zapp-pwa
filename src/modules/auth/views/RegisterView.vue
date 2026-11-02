@@ -20,6 +20,7 @@ import RegisterRoleSelector from '@/modules/auth/components/RegisterRoleSelector
 import RegisterBaseFormStep from '@/modules/auth/components/RegisterBaseForm.vue'
 import RegisterLocationFormStep from '@/modules/auth/components/RegisterLocationForm.vue'
 import RegisterProfessionalFormStep from '@/modules/auth/components/RegisterProfessionalForm.vue'
+import RegisterProfessionalSuccess from '@/modules/auth/components/RegisterProfessionalSuccess.vue'
 import AppButton from '@/shared/components/AppButton.vue'
 
 const router = useRouter()
@@ -29,6 +30,8 @@ const { registerClient, registerProfessional } = useAuth()
 const toast = useToast()
 
 const loading = ref(false)
+// Cuenta de profesional ya creada: se muestra qué sigue en vez del formulario
+const created = ref(false)
 // Formulario del paso profesional: valida la acreditación antes de crear la cuenta
 const proForm = ref<InstanceType<typeof RegisterProfessionalFormStep> | null>(null)
 
@@ -204,8 +207,10 @@ async function next() {
       await registerProfessional(base, wizard.value.location, wizard.value.professional)
     }
     await applyPendingReferral()
-    // Entrar directo a la app según el rol
-    router.replace(auth.dashboardRoute)
+    // El profesional ve primero qué sigue (revisión de su acreditación, completar
+    // el perfil); el cliente entra directo a la app
+    if (base.role === 'professional') created.value = true
+    else router.replace(auth.dashboardRoute)
   } catch (err: unknown) {
     toast.error(err instanceof Error ? err.message : 'Error al registrarse')
   } finally {
@@ -215,7 +220,9 @@ async function next() {
 </script>
 
 <template>
-  <div class="pt-1">
+  <RegisterProfessionalSuccess v-if="created" />
+
+  <div v-else class="pt-1">
     <!-- Stepper de línea conectada -->
     <div class="flex items-center mb-7 px-1">
       <template v-for="i in totalSteps" :key="i">
