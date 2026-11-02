@@ -8,6 +8,8 @@ import { useToast } from '@/shared/composables/useToast'
 import { supabase } from '@/lib/supabase'
 import { formatCurrency, timeAgoShort } from '@/shared/utils/formatters'
 import { clientJobProgress, type JobPersonInfo } from '@/modules/jobs/utils/jobProgress'
+import { autoConfirmLabel } from '@/modules/jobs/utils/autoConfirm'
+import { fetchJobReports, type JobReport } from '@/modules/jobs/services/jobReports'
 import AppSpinner from '@/shared/components/AppSpinner.vue'
 import AppButton from '@/shared/components/AppButton.vue'
 import AppCard from '@/shared/components/AppCard.vue'
@@ -65,10 +67,16 @@ async function confirmarFinalizacion() {
   }
 }
 
-// Cancelar en proceso: requiere haber denunciado antes (causa)
+// Cancelar en proceso: requiere haber denunciado antes (causa). Si el profesional
+// ya finalizó, no se cancela: el problema se denuncia y la plata queda en garantía
+// hasta que lo revise el equipo (la base también lo impide, ver supabase/sql/14).
 async function requestCancel() {
   const j = job.value
   if (!j || !auth.user?.id) return
+  if (j.status === 'in_progress' && proFinalized.value) {
+    toast.error('El profesional ya finalizó el trabajo. Si hay un problema, denuncialo y lo revisa el equipo.')
+    return
+  }
   if (j.status === 'in_progress') {
     const denunciado = j.selected_professional_id
       ? await jobsStore.hasReportedCounterpart(auth.user.id, j.selected_professional_id)
@@ -87,6 +95,13 @@ const showSortModal = ref(false)
 const isDirect = computed(() => job.value?.is_direct === true)
 // El profesional ya finalizó (subió las fotos del "después"): recién ahí el cliente puede confirmar
 const proFinalized = computed(() => (job.value?.completion_photos?.length ?? 0) > 0)
+const autoConfirmDay = computed(() => autoConfirmLabel(job.value?.finished_at))
+// Denuncia del cliente sobre este trabajo ya finalizado: frena la confirmación automática
+const reports = ref<JobReport[]>([])
+const reportedAfterFinish = computed(() => proFinalized.value && reports.value.some(r => r.mine))
+async function loadReports() {
+  reports.value = await fetchJobReports(props.id)
+}
 
 function haversineKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
   const R = 6371
@@ -113,7 +128,7 @@ onMounted(async () => {
     router.replace('/client/jobs')
     return
   }
-  await checkExistingReview()
+  await Promise.all([checkExistingReview(), loadReports()])
 })
 
 // Presupuestos que llegan, el profesional que finaliza, el pago que se acredita…
@@ -176,16 +191,18 @@ const progress = computed(() => {
   })
 })
 
-// "Más opciones": cancelar (y denunciar si el trabajo está en proceso)
+// "Más opciones": cancelar (y denunciar si el trabajo está en proceso). Con el
+// trabajo finalizado por el profesional solo queda denunciar, una vez.
 const showOptions = ref(false)
 const moreOptions = computed(() => {
   const status = job.value?.status
   if (!status || !['open', 'quoted', 'accepted', 'in_progress'].includes(status)) return []
+  const finished = status === 'in_progress' && proFinalized.value
   return [
-    ...(status === 'in_progress'
+    ...(status === 'in_progress' && !reportedAfterFinish.value
       ? [{ label: 'Denunciar al profesional', icon: 'flag' as const, tone: 'terracota' as const, onSelect: () => { showReportModal.value = true } }]
       : []),
-    { label: 'Cancelar trabajo', icon: 'x' as const, tone: 'rojo' as const, onSelect: requestCancel }
+    ...(finished ? [] : [{ label: 'Cancelar trabajo', icon: 'x' as const, tone: 'rojo' as const, onSelect: requestCancel }])
   ]
 })
 
@@ -355,6 +372,12 @@ async function submitReview(payload: { rating: number; comment: string }) {
           <AppIcon v-else name="check-circle" :size="18" />
           Confirmar finalización del trabajo
         </button>
+        <p v-if="reportedAfterFinish" class="text-xs text-azul-medio leading-snug text-center mt-2 px-2">
+          Reportaste un problema con este trabajo. El equipo lo va a revisar y, mientras tanto, el pago queda retenido. Si se resolvió, podés confirmar igual.
+        </p>
+        <p v-else-if="proFinalized && autoConfirmDay" class="text-xs text-azul-medio leading-snug text-center mt-2 px-2">
+          Si no lo confirmás ni denunciás un problema, se confirma solo {{ autoConfirmDay }} y se le libera el pago al profesional.
+        </p>
         <!-- Todavía trabajando: se avisa, en vez de un botón deshabilitado -->
         <JobNextStep v-else-if="progress.next" :next="progress.next" />
 

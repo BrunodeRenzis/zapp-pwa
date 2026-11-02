@@ -79,6 +79,8 @@ export interface Job {
   is_direct: boolean
   completion_photos: string[]
   completion_message: string | null
+  // Cuándo el profesional finalizó (lo pone la base al subir las fotos)
+  finished_at?: string | null
   created_at: string
   updated_at: string
   // Joined

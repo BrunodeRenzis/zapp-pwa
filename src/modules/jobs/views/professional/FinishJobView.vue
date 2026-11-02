@@ -7,6 +7,7 @@ import { useJobsStore } from '@/modules/jobs/store/jobs.store'
 import { useAuthStore } from '@/modules/auth/store/auth.store'
 import { useToast } from '@/shared/composables/useToast'
 import { proJobProgress, type JobPersonInfo } from '@/modules/jobs/utils/jobProgress'
+import { AUTO_CONFIRM_DAYS } from '@/modules/jobs/utils/autoConfirm'
 import JobCardHeader from '@/modules/jobs/components/JobCardHeader.vue'
 import JobPerson from '@/modules/jobs/components/JobPerson.vue'
 import AppSpinner from '@/shared/components/AppSpinner.vue'
@@ -109,7 +110,7 @@ async function markDone() {
     }).eq('id', job.value.id)
     if (error) throw new Error(error.message)
 
-    toast.success('Trabajo finalizado. Esperá la confirmación del cliente.')
+    toast.success(`Trabajo finalizado. Si el cliente no lo confirma en ${AUTO_CONFIRM_DAYS} días, se confirma solo.`)
     router.replace(`/professional/jobs/${job.value.id}/rate-client`)
   } catch (err: unknown) {
     toast.error(err instanceof Error ? err.message : 'Error al finalizar el trabajo')

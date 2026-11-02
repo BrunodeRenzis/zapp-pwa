@@ -8,6 +8,8 @@ import { useToast } from '@/shared/composables/useToast'
 import { usePremiumGate } from '@/shared/composables/usePremiumGate'
 import { formatCurrency, timeAgoShort } from '@/shared/utils/formatters'
 import { proJobProgress, feedJobProgress, type JobPersonInfo } from '@/modules/jobs/utils/jobProgress'
+import { autoConfirmLabel } from '@/modules/jobs/utils/autoConfirm'
+import { fetchJobReports, type JobReport } from '@/modules/jobs/services/jobReports'
 import AppSpinner from '@/shared/components/AppSpinner.vue'
 import AppButton from '@/shared/components/AppButton.vue'
 import SendQuoteModal from '@/modules/jobs/components/SendQuoteModal.vue'
@@ -62,6 +64,7 @@ onMounted(async () => {
   ])
   quotesCount.value = counts[props.id] ?? 0
   activeCount.value = enCurso
+  await loadReports()
 })
 
 // El cliente acepta, paga, cancela o confirma la finalización: se ve sin recargar
@@ -96,6 +99,23 @@ const myQuoteLabel = computed(() => {
 })
 // El profesional ya finalizó (subió fotos): queda a la espera de que el cliente confirme
 const alreadyFinalized = computed(() => (job.value?.completion_photos?.length ?? 0) > 0)
+const autoConfirmDay = computed(() => autoConfirmLabel(job.value?.finished_at))
+
+// Denuncia del cliente sobre este trabajo: el profesional la ve y puede contar su versión
+const reports = ref<JobReport[]>([])
+const clientReport = computed(() => [...reports.value].reverse().find(r => !r.mine) ?? null)
+const answeredReport = computed(() =>
+  !!clientReport.value && reports.value.some(r => r.mine && r.created_at >= clientReport.value!.created_at)
+)
+const showResponseModal = ref(false)
+async function loadReports() {
+  reports.value = isSelectedPro.value ? await fetchJobReports(props.id) : []
+}
+async function onResponseSent() {
+  showResponseModal.value = false
+  toast.success('Enviamos tu versión. El equipo la va a tener en cuenta.')
+  await loadReports()
+}
 // "Más opciones": cancelar (y denunciar al cliente si el trabajo está en proceso)
 const showOptions = ref(false)
 const moreOptions = computed(() => {
@@ -284,11 +304,37 @@ async function requestCancel() {
 
       <!-- Acciones de trabajo en proceso -->
       <template v-if="isActiveWork">
+        <!-- El cliente denunció este trabajo: qué reclama y la opción de contar su versión -->
+        <div v-if="clientReport" class="mt-4 rounded-xl border border-terracota/30 bg-terracota/10 px-3.5 py-3">
+          <p class="flex items-center gap-2 text-sm font-bold text-dark">
+            <AppIcon name="flag" :size="16" class="text-terracota" />
+            {{ clientPerson?.name.split(' ')[0] ?? 'El cliente' }} reportó un problema
+          </p>
+          <p class="text-xs text-azul-medio-dark leading-snug mt-1.5">Motivo: {{ clientReport.reason }}</p>
+          <p v-if="clientReport.description" class="text-xs text-azul-medio-dark leading-snug italic mt-0.5">“{{ clientReport.description }}”</p>
+          <p class="text-xs text-azul-medio-dark leading-snug mt-1.5">
+            {{ alreadyFinalized ? 'El pago queda retenido hasta que el equipo lo revise.' : 'El equipo lo va a revisar.' }}
+          </p>
+          <p v-if="answeredReport" class="inline-flex items-center gap-1.5 text-xs font-semibold text-dark mt-2">
+            <AppIcon name="check" :size="14" />
+            Enviaste tu versión. El equipo la va a tener en cuenta.
+          </p>
+          <button
+            v-else
+            type="button"
+            class="mt-2.5 inline-flex rounded-button bg-terracota hover:bg-terracota-dark text-white text-xs font-semibold px-3.5 py-1.5 transition-colors active:scale-95"
+            @click="showResponseModal = true"
+          >
+            Contar tu versión
+          </button>
+        </div>
+
         <!-- Ya finalizado por el profesional: esperando confirmación del cliente -->
         <div v-if="alreadyFinalized" class="mt-4 flex items-center gap-2.5 rounded-lg px-3 py-2.5 bg-amarillo/30 text-dark">
           <AppIcon name="clock" :size="16" />
           <p class="text-[13px] leading-snug">
             Subiste las fotos. Esperando que {{ clientPerson?.name.split(' ')[0] ?? 'el cliente' }} confirme la finalización.
+            <template v-if="autoConfirmDay && !clientReport">Si no lo confirma, el pago se libera solo {{ autoConfirmDay }}.</template>
           </p>
         </div>
         <!-- Finalizar (acción principal) -->
@@ -343,6 +389,14 @@ async function requestCancel() {
       target="client"
       @close="showReportModal = false"
       @sent="onReported"
+    />
+    <ReportJobModal
+      v-if="showResponseModal && job"
+      :job="job"
+      target="client"
+      response
+      @close="showResponseModal = false"
+      @sent="onResponseSent"
     />
     </div>
   </div>
