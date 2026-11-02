@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import AppIcon from '@/shared/components/AppIcon.vue'
 import { ref, computed } from 'vue'
+import type { UserRole } from '@/types/database'
 import type { RegisterLocationForm } from '@/modules/auth/types'
 import { useGeolocation } from '@/shared/composables/useGeolocation'
 import AppInput from '@/shared/components/AppInput.vue'
 import AppButton from '@/shared/components/AppButton.vue'
 
-const props = defineProps<{ modelValue: RegisterLocationForm }>()
+const props = defineProps<{ modelValue: RegisterLocationForm; role: UserRole }>()
 const emit = defineEmits<{ 'update:modelValue': [v: RegisterLocationForm] }>()
 
 // 2da capa de validación (ej: si el GPS autocompleta con números)
@@ -58,7 +59,9 @@ async function useGPS() {
 <template>
   <div class="flex flex-col gap-4">
     <h2 class="text-xl font-bold text-dark text-center">Tu ubicación</h2>
-    <p class="text-sm text-azul-medio text-center -mt-2">Usamos tu ubicación para mostrarte clientes cercanos</p>
+    <p class="text-sm text-azul-medio text-center -mt-2">
+      Usamos tu ubicación para mostrarte {{ role === 'professional' ? 'clientes' : 'profesionales' }} cercanos
+    </p>
 
     <AppButton variant="ghost" type="button" :loading="geoLoading" @click="useGPS">
       <AppIcon name="map-pin" :size="16" />

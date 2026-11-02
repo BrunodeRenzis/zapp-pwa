@@ -258,6 +258,7 @@ async function next() {
       <RegisterLocationFormStep
         v-else-if="wizard.step === 2"
         v-model="wizard.location"
+        :role="wizard.base.role"
       />
 
       <!-- Step 3: Professional-only -->
