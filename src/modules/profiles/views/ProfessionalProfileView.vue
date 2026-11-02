@@ -19,7 +19,6 @@ import AppMenuRow from '@/shared/components/AppMenuRow.vue'
 import AppSection from '@/shared/components/AppSection.vue'
 import { useToast } from '@/shared/composables/useToast'
 import CategoryIcon from '@/shared/components/CategoryIcon.vue'
-import CategoryPicker from '@/shared/components/CategoryPicker.vue'
 import ProfileAvatar from '@/modules/profiles/components/ProfileAvatar.vue'
 import VerifiedIcon from '@/assets/icons/VerifiedIcon.vue'
 import CreateCertificationModal from '../components/CreateCertificationModal.vue'
@@ -87,10 +86,6 @@ const visibleMyCategories = computed(() => {
 const pausedCategories = computed(() =>
   myCategories.value.filter(id => !visibleMyCategories.value.includes(id))
 )
-
-// "Mis rubros": los suyos (activos y pausados) como botones; el resto, en el desplegable
-const ownCategories = computed(() => allCategories.value.filter(c => myCategories.value.includes(c.id)))
-const otherCategories = computed(() => allCategories.value.filter(c => !myCategories.value.includes(c.id)))
 
 // Estado de verificación del perfil del profesional, según is_verified:
 // null / undefined (todavía no revisado por el backoffice) → "En proceso de verificación"
@@ -193,6 +188,25 @@ function gateCategories() {
   gate(`Con el plan gratuito podés ofrecer solo ${maxCats} rubro${maxCats === 1 ? '' : 's'}. Con Premium podés sumar hasta 10 rubros.`)
 }
 
+async function refetchProfessionalCategories() {
+  if (!auth.user?.id) return
+
+  const { data, error } = await supabase
+    .from('professional_services')
+    .select('category_id, category:service_categories(*)')
+    .eq('professional_id', auth.user.id)
+    .order('created_at', { ascending: true })
+
+  if (error) {
+    toast.error('No pudimos actualizar tus rubros.')
+    return
+  }
+
+  myCategories.value = (data ?? []).map(service => service.category_id)
+  professionalActiveCategories.value = (data ?? [])
+    .flatMap(service => service.category ?? []) as ServiceCategory[]
+}
+
 async function toggleCategory(catId: string) {
   if (!auth.user?.id) return
   // Pausado: se conserva para cuando vuelva a Premium (tocarlo no lo borra)
@@ -202,8 +216,12 @@ async function toggleCategory(catId: string) {
     return
   }
   if (myCategories.value.includes(catId)) {
-    await supabase.from('professional_services')
+    const { error } = await supabase.from('professional_services')
       .delete().eq('professional_id', auth.user.id).eq('category_id', catId)
+    if (error) {
+      toast.error('No pudimos quitar el rubro.')
+      return
+    }
     myCategories.value = myCategories.value.filter(c => c !== catId)
   } else {
     if (catLimitReached.value) {
@@ -214,10 +232,16 @@ async function toggleCategory(catId: string) {
       }
       return
     }
-    await supabase.from('professional_services')
+    const { error } = await supabase.from('professional_services')
       .insert({ professional_id: auth.user.id, category_id: catId })
+    if (error) {
+      toast.error('No pudimos agregar el rubro.')
+      return
+    }
     myCategories.value = [...myCategories.value, catId]
   }
+
+  await refetchProfessionalCategories()
 }
 
 async function save() {
@@ -275,35 +299,13 @@ async function toggleVisibility(item: PortfolioItem) {
 }
 
 async function refetchCertifications() {
-  const [{ data: certificationsData }, { data: activeCats }, { data: myServs }] = await Promise.all([
+  const [{ data: certificationsData }] = await Promise.all([
     supabase.from('certifications').select('*').eq('professional_id', auth.user!.id),
-    supabase.from('professional_services')
-      .select('*, category:service_categories(id, name)')
-      .eq('professional_id', auth.user!.id)
-      .order('created_at', { ascending: true }),
-    supabase.from('professional_services')
-      .select('category_id')
-      .eq('professional_id', auth.user!.id)
-      .order('created_at', { ascending: true })
+    refetchProfessionalCategories()
   ])
 
   professionalCertifications.value = (certificationsData as Certifications[]) ?? []
-
-  professionalActiveCategories.value = (activeCats ?? [])
-    .map(s => s.category)
-    .filter(Boolean) as ServiceCategory[]
-
-  myCategories.value = (myServs ?? []).map(s => s.category_id)
 }
-
-// Rubros que se pueden elegir al cargar una acreditación: los propios (en el
-// plan gratuito, solo el principal) y, mientras el plan permita sumar rubros,
-// también los demás (al guardar, el modal agrega el rubro a "Mis rubros")
-const certifiableCategories = computed(() => {
-  const own = allCategories.value.filter(c => visibleMyCategories.value.includes(c.id))
-  if (catLimitReached.value) return own
-  return [...own, ...allCategories.value.filter(c => !myCategories.value.includes(c.id))]
-})
 
 function handleAddCertificationClick() {
   replacingCertification.value = null
@@ -418,38 +420,25 @@ function openReplaceModal(certification: Certifications) {
             </button>
           </div>
           <AppSpinner v-if="loadingCats" size="sm" />
-          <!-- Con 12 rubros no entran todos como botones: se muestran los suyos
-               y los demás se agregan desde el desplegable -->
-          <div v-else class="flex flex-col gap-3">
-            <div v-if="ownCategories.length" class="flex flex-wrap gap-2">
-              <button
-                v-for="cat in ownCategories"
-                :key="cat.id"
-                type="button"
-                :aria-label="pausedCategories.includes(cat.id) ? `${cat.name} (pausado: requiere Premium)` : `Quitar ${cat.name}`"
-                :class="[
-                  'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-button text-xs font-medium border transition-all',
-                  pausedCategories.includes(cat.id)
+          <div v-else class="flex flex-wrap gap-2">
+            <button
+              v-for="cat in allCategories"
+              :key="cat.id"
+              type="button"
+              :class="[
+                'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-button text-xs font-medium border transition-all',
+                visibleMyCategories.includes(cat.id)
+                  ? 'bg-terracota text-white border-terracota'
+                  : pausedCategories.includes(cat.id)
                     ? 'bg-white text-azul-medio border-dashed border-terracota/50'
-                    : 'bg-terracota text-white border-terracota hover:bg-terracota-dark'
-                ]"
-                @click="toggleCategory(cat.id)"
-              >
-                <CategoryIcon :name="cat.name" />
-                {{ cat.name }}
-                <PremiumBadge v-if="pausedCategories.includes(cat.id)" label="" sr-text="" />
-                <AppIcon v-else name="x" :size="13" />
-              </button>
-            </div>
-            <p v-else class="text-xs text-azul-medio">Todavía no elegiste ningún rubro.</p>
-            <CategoryPicker
-              v-if="otherCategories.length"
-              model-value=""
-              :categories="otherCategories"
-              :placeholder="ownCategories.length ? 'Agregar otro rubro' : 'Elegí tu rubro'"
-              label="Agregar un rubro"
-              @update:model-value="toggleCategory"
-            />
+                    : 'bg-white text-azul-medio border-azul-medio/25 hover:border-terracota/50'
+              ]"
+              @click="toggleCategory(cat.id)"
+            >
+              <CategoryIcon :name="cat.name" />
+              {{ cat.name }}
+              <PremiumBadge v-if="pausedCategories.includes(cat.id)" label="" sr-text="(pausado: requiere Premium)" />
+            </button>
           </div>
           <p v-if="!loadingCats && pausedCategories.length" class="text-xs text-azul-medio-dark leading-snug mt-3">
             Los rubros con <PremiumBadge label="" sr-text="rayo" /> quedaron pausados porque se venció tu Premium:
@@ -631,7 +620,7 @@ function openReplaceModal(certification: Certifications) {
 
     <CreateCertificationModal
     v-model="showCertificationModal"
-    :categories="replacingCertification ? allCategories : certifiableCategories"
+    :categories="professionalActiveCategories"
     :replacing="replacingCertification"
     :hint="!auth.isPremium && catLimitReached ? 'Con el plan gratuito acreditás tu rubro principal. Con Premium, todos tus rubros.' : undefined"
     @created="refetchCertifications"
