@@ -10,7 +10,11 @@ const props = withDefaults(defineProps<{
   job: Job
   /** A quién se denuncia: al profesional (cliente denuncia) o al cliente (profesional denuncia) */
   target?: 'professional' | 'client'
-}>(), { target: 'professional' })
+  /** El profesional responde a la denuncia del cliente: sin motivo para elegir */
+  response?: boolean
+}>(), { target: 'professional', response: false })
+
+const RESPUESTA = 'Respuesta a la denuncia del cliente'
 
 const emit = defineEmits<{ close: []; sent: [] }>()
 
@@ -89,14 +93,17 @@ async function submit() {
   try {
     const evidence = await uploadEvidence()
     const selected = motivos.find(m => m.label === motivo.value)
-    const { error } = await supabase.from('reports').insert({
+    const report = {
       reporter_id: auth.user.id,
       reported_id: reportedId.value,
-      type: selected?.type ?? 'other',
-      reason: motivo.value,
+      type: props.response ? 'other' : selected?.type ?? 'other',
+      reason: props.response ? RESPUESTA : motivo.value,
       description: descripcion.value.trim(),
       evidence_urls: evidence
-    })
+    }
+    // job_id llega con supabase/sql/14; si la base todavía no lo tiene, se guarda sin él
+    let { error } = await supabase.from('reports').insert({ ...report, job_id: props.job.id })
+    if (error?.code === 'PGRST204') ({ error } = await supabase.from('reports').insert(report))
     if (error) throw new Error(error.message)
     emit('sent')
   } catch (err: unknown) {
@@ -113,7 +120,7 @@ async function submit() {
       <div class="w-full max-w-md bg-white rounded-t-2xl max-h-[92vh] overflow-y-auto px-5 pt-5 pb-8">
         <div class="w-10 h-1 bg-azul-medio/25 rounded-full mx-auto mb-4" aria-hidden="true" />
         <div class="flex items-center justify-between mb-3">
-          <h2 class="text-lg font-bold text-dark">Denunciar trabajo</h2>
+          <h2 class="text-lg font-bold text-dark">{{ response ? 'Contar tu versión' : 'Denunciar trabajo' }}</h2>
           <button type="button" class="text-terracota" aria-label="Cerrar" @click="emit('close')">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12" /></svg>
           </button>
@@ -122,13 +129,14 @@ async function submit() {
         <div class="bg-terracota/10 border border-terracota/30 rounded-xl px-3.5 py-2.5 mb-5">
           <p class="flex gap-2 text-xs text-terracota leading-relaxed">
             <AppIcon name="flag" :size="16" class="mt-px" />
-<span>Las denuncias se revisan por el equipo de moderación. El uso indebido podría afectar a tu cuenta.</span>
+<span v-if="response">Tu versión le llega al equipo de moderación junto con la denuncia del cliente sobre este trabajo.</span>
+<span v-else>Las denuncias se revisan por el equipo de moderación. El uso indebido podría afectar a tu cuenta.</span>
           </p>
         </div>
 
         <!-- Motivo -->
-        <p class="text-sm font-medium text-azul-gris mb-2">Motivo de la denuncia</p>
-        <div class="flex flex-col gap-2 mb-5">
+        <p v-if="!response" class="text-sm font-medium text-azul-gris mb-2">Motivo de la denuncia</p>
+        <div v-if="!response" class="flex flex-col gap-2 mb-5">
           <button
             v-for="m in motivos"
             :key="m.label"
@@ -149,7 +157,7 @@ async function submit() {
         <textarea
           v-model="descripcion"
           rows="3"
-          placeholder="Contanos qué pasó..."
+          :placeholder="response ? 'Contá cómo hiciste el trabajo y qué pasó con el cliente...' : 'Contanos qué pasó...'"
           class="w-full rounded-md border border-azul-gris/25 bg-white px-3 py-2.5 text-sm text-dark placeholder:text-azul-gris/40 transition focus:outline-none focus:ring-2 focus:ring-azul-acero hover:border-azul-gris/40 resize-none mb-5"
         />
 
@@ -188,7 +196,7 @@ async function submit() {
             <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
           </svg>
           <AppIcon v-if="!submitting" name="flag" :size="16" />
-          Enviar denuncia
+          {{ response ? 'Enviar mi versión' : 'Enviar denuncia' }}
         </button>
       </div>
     </div>

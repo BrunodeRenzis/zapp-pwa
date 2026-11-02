@@ -120,6 +120,9 @@ const AMOUNT_NOTES: Partial<Record<Job['status'], string>> = {
   completed: 'Pagado'
 }
 
+// El profesional ya finalizó: no se cancela, el problema se denuncia (ver supabase/sql/14)
+const finishedByPro = (job: Job) => job.status === 'in_progress' && (job.completion_photos?.length ?? 0) > 0
+
 // "Más opciones": denunciar o cancelar, fuera de la vista principal de la tarjeta
 const moreTarget = ref<Job | null>(null)
 const moreOptions = computed(() => {
@@ -127,11 +130,15 @@ const moreOptions = computed(() => {
   if (!job) return []
   return [
     { label: 'Denunciar al profesional', icon: 'flag' as const, tone: 'terracota' as const, onSelect: () => denunciar(job) },
-    { label: 'Cancelar trabajo', icon: 'x' as const, tone: 'rojo' as const, onSelect: () => openCancel(job) }
+    ...(finishedByPro(job) ? [] : [{ label: 'Cancelar trabajo', icon: 'x' as const, tone: 'rojo' as const, onSelect: () => openCancel(job) }])
   ]
 })
 
 async function openCancel(job: Job) {
+  if (finishedByPro(job)) {
+    toast.error('El profesional ya finalizó el trabajo. Si hay un problema, denuncialo y lo revisa el equipo.')
+    return
+  }
   // Un trabajo EN PROCESO solo se puede cancelar si antes se denunció (causa)
   if (job.status === 'in_progress') {
     const denunciado = job.selected_professional_id
