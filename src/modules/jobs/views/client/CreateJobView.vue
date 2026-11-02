@@ -152,7 +152,7 @@ async function submit() {
       <!-- Rubro -->
       <div>
         <label class="text-sm font-medium text-azul-gris block mb-1">Rubro</label>
-        <CategoryPicker v-model="form.category_id" :categories="jobsStore.categories" />
+        <CategoryPicker v-model="form.category_id" :categories="jobsStore.categories" placeholder="¿Qué tipo de trabajo es?" />
       </div>
 
       <!-- Título -->
