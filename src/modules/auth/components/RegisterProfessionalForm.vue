@@ -122,7 +122,7 @@ const certificationSchema = yup.object({
     .string()
     .optional()
     .matches(
-      /^[a-zA-Z0-9áéíóúÁÉÍÓÚñÑ]*$/,
+      /^[a-zA-Z0-9 áéíóúÁÉÍÓÚñÑ]*$/,
       "El tipo de acreditación no puede contener caracteres especiales.",
     ),
   issuing_institution: yup
@@ -133,14 +133,14 @@ const certificationSchema = yup.object({
     .string()
     .optional()
     .matches(
-      /^[a-zA-Z0-9áéíóúÁÉÍÓÚñÑ]*$/,
+      /^[a-zA-Z0-9 áéíóúÁÉÍÓÚñÑ]*$/,
       "La institución emisora no puede contener caracteres especiales.",
     ),
   professional_title: yup
     .string()
     .required("Por favor, ingrese el título de la acreditación.")
     .matches(
-      /^[a-zA-Z0-9áéíóúÁÉÍÓÚñÑ]*$/,
+      /^[a-zA-Z0-9 áéíóúÁÉÍÓÚñÑ]*$/,
       "El título de la acreditación no puede contener caracteres especiales.",
     ),
   registration_number: yup
@@ -180,7 +180,7 @@ const certificationSchema = yup.object({
     .optional()
     .max(800, "La descripción no puede superar los 800 caracteres.")
     .matches(
-      /^[a-zA-Z0-9áéíóúÁÉÍÓÚñÑ]*$/,
+      /^[a-zA-Z0-9áéíóúüÁÉÍÓÚÜñÑ\s.,;:¿?¡!()"'°%+/-]*$/,
       "La descripción no puede contener caracteres especiales.",
     ),
 });
@@ -251,14 +251,16 @@ const TOGGLE_OFF =
         Rubro principal <span class="text-terracota ml-0.5">*</span>
       </label>
       <p class="text-xs text-azul-medio mb-2">
-        Elegí tu rubro principal. Después vas a poder agregar otros desde tu
-        perfil.
+        Elegí tu rubro principal. Con Premium vas a poder sumar hasta 10 rubros.
       </p>
       <AppSpinner v-if="loadingCats" size="sm" />
       <CategoryPicker
         v-else
         :model-value="modelValue.category_ids[0] ?? ''"
         :categories="categories"
+        placeholder="Elegí tu rubro"
+        label="Rubro principal"
+        :invalid="!!errors.category_ids"
         @update:model-value="selectCategory"
       />
       <p
