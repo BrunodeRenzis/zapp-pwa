@@ -11,7 +11,7 @@ setTimeout(() => { showSplash.value = false }, 900)
 
 <template>
   <Transition name="splash-fade">
-    <LoadingScreen v-if="showSplash" label />
+    <LoadingScreen v-if="showSplash" />
   </Transition>
   <RouterView />
 

@@ -5,6 +5,7 @@ import { supabase } from '@/lib/supabase'
 import { useAuthStore } from '@/modules/auth/store/auth.store'
 import { useToast } from '@/shared/composables/useToast'
 import type { Job } from '@/types/database'
+import PhotoPicker from '@/shared/components/PhotoPicker.vue'
 
 const props = withDefaults(defineProps<{
   job: Job
@@ -47,24 +48,6 @@ const descripcion = ref('')
 const submitting = ref(false)
 
 const photoFiles = ref<File[]>([])
-const photoPreviews = ref<string[]>([])
-const fileInput = ref<HTMLInputElement | null>(null)
-
-function openPicker() { fileInput.value?.click() }
-function onPickPhotos(e: Event) {
-  const input = e.target as HTMLInputElement
-  for (const file of Array.from(input.files ?? [])) {
-    if (photoFiles.value.length >= MAX_PHOTOS) break
-    photoFiles.value.push(file)
-    photoPreviews.value.push(URL.createObjectURL(file))
-  }
-  input.value = ''
-}
-function removePhoto(i: number) {
-  URL.revokeObjectURL(photoPreviews.value[i])
-  photoFiles.value.splice(i, 1)
-  photoPreviews.value.splice(i, 1)
-}
 
 async function uploadEvidence(): Promise<string[]> {
   if (!photoFiles.value.length || !auth.user?.id) return []
@@ -163,28 +146,9 @@ async function submit() {
 
         <!-- Pruebas -->
         <p class="text-sm font-medium text-azul-gris mb-2">
-          Adjuntar pruebas <span class="normal-case font-normal text-azul-medio/60">(opcional)</span>
+          Adjuntar pruebas <span class="normal-case font-normal text-azul-medio/60">(opcional · {{ photoFiles.length }} de {{ MAX_PHOTOS }})</span>
         </p>
-        <input ref="fileInput" type="file" accept="image/*" multiple class="hidden" @change="onPickPhotos" />
-        <div class="grid grid-cols-3 gap-2.5 mb-6">
-          <div v-for="(src, i) in photoPreviews" :key="i" class="relative aspect-square rounded-xl overflow-hidden border border-azul-medio/15">
-            <img :src="src" class="w-full h-full object-cover" alt="" />
-            <button type="button" class="absolute top-1 right-1 w-5 h-5 rounded-button bg-dark/70 text-white flex items-center justify-center" @click="removePhoto(i)">
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12" /></svg>
-            </button>
-          </div>
-          <button
-            v-if="photoPreviews.length < MAX_PHOTOS"
-            type="button"
-            class="aspect-square rounded-xl bg-azul-medio/15 flex flex-col items-center justify-center gap-1 text-azul-medio active:scale-95 transition-transform"
-            @click="openPicker"
-          >
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z" /><circle cx="12" cy="13" r="3" />
-            </svg>
-            <span class="text-[10px] font-medium">Agregar foto</span>
-          </button>
-        </div>
+        <PhotoPicker v-model="photoFiles" :max="MAX_PHOTOS" class="mb-6" />
 
         <button
           class="w-full bg-terracota hover:bg-terracota-dark disabled:opacity-50 text-white font-semibold py-3.5 rounded-button transition-colors active:scale-[0.99] flex items-center justify-center gap-2"

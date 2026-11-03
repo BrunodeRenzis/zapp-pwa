@@ -11,6 +11,7 @@ import type { Profile } from '@/types/database'
 import AppSpinner from '@/shared/components/AppSpinner.vue'
 import CategoryPicker from '@/shared/components/CategoryPicker.vue'
 import AppSubHeader from '@/shared/components/AppSubHeader.vue'
+import PhotoPicker from '@/shared/components/PhotoPicker.vue'
 
 const props = defineProps<{ id: string }>()
 const router = useRouter()
@@ -18,7 +19,7 @@ const jobsStore = useJobsStore()
 const auth = useAuthStore()
 const toast = useToast()
 
-const MAX_PHOTOS = 2
+const MAX_PHOTOS = 3
 const loading = ref(true)
 const submitting = ref(false)
 const pro = ref<Profile | null>(null)
@@ -32,8 +33,6 @@ const form = ref<{ category_id: string; description: string; urgency: Urgency }>
 })
 
 const photoFiles = ref<File[]>([])
-const photoPreviews = ref<string[]>([])
-const fileInput = ref<HTMLInputElement | null>(null)
 
 const urgencyPills = [
   { value: 'urgente', label: 'Urgente' },
@@ -65,22 +64,6 @@ onMounted(async () => {
   loading.value = false
 })
 
-function openPicker() { fileInput.value?.click() }
-function onPickPhotos(e: Event) {
-  const input = e.target as HTMLInputElement
-  const files = Array.from(input.files ?? [])
-  for (const file of files) {
-    if (photoFiles.value.length >= MAX_PHOTOS) break
-    photoFiles.value.push(file)
-    photoPreviews.value.push(URL.createObjectURL(file))
-  }
-  input.value = ''
-}
-function removePhoto(i: number) {
-  URL.revokeObjectURL(photoPreviews.value[i])
-  photoFiles.value.splice(i, 1)
-  photoPreviews.value.splice(i, 1)
-}
 async function uploadPhotos(): Promise<string[]> {
   if (!photoFiles.value.length || !auth.user?.id) return []
   const urls: string[] = []
@@ -173,28 +156,9 @@ async function submit() {
         <!-- Fotos -->
         <div>
           <label class="text-sm font-medium text-azul-gris block mb-1">
-            Fotos <span class="text-azul-medio/50 normal-case font-normal">(opcional · hasta {{ MAX_PHOTOS }})</span>
+            Fotos <span class="text-azul-medio/50 normal-case font-normal">(opcional · {{ photoFiles.length }} de {{ MAX_PHOTOS }})</span>
           </label>
-          <input ref="fileInput" type="file" accept="image/*" multiple class="hidden" @change="onPickPhotos" />
-          <div class="flex flex-wrap gap-2.5">
-            <button
-              v-if="photoPreviews.length < MAX_PHOTOS"
-              type="button"
-              class="w-20 h-20 rounded-xl border-2 border-dashed border-azul-medio/30 flex flex-col items-center justify-center gap-1 text-azul-medio/60 active:scale-95 transition-transform"
-              @click="openPicker"
-            >
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <rect x="3" y="3" width="18" height="18" rx="2" /><circle cx="8.5" cy="8.5" r="1.5" /><path d="M21 15l-5-5L5 21" />
-              </svg>
-              <span class="text-[10px] font-medium">Agregar</span>
-            </button>
-            <div v-for="(src, i) in photoPreviews" :key="i" class="relative w-20 h-20 rounded-xl overflow-hidden border border-azul-medio/15">
-              <img :src="src" class="w-full h-full object-cover" alt="" />
-              <button type="button" class="absolute top-1 right-1 w-5 h-5 rounded-button bg-dark/70 text-white flex items-center justify-center" @click="removePhoto(i)">
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12" /></svg>
-              </button>
-            </div>
-          </div>
+          <PhotoPicker v-model="photoFiles" :max="MAX_PHOTOS" />
         </div>
 
         <!-- Urgencia -->

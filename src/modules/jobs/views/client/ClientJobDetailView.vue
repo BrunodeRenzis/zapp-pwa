@@ -348,7 +348,7 @@ async function submitReview(payload: { rating: number; comment: string }) {
               :key="i"
               :href="url"
               target="_blank"
-              class="block w-28 h-28 rounded-xl overflow-hidden border border-azul-medio/15 shrink-0"
+              class="block w-28 h-28 overflow-hidden border border-azul-medio/15 shrink-0"
             >
               <img :src="url" class="w-full h-full object-cover" alt="" />
             </a>

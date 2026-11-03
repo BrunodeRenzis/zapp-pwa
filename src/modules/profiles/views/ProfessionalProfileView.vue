@@ -509,7 +509,7 @@ function openReplaceModal(certification: Certifications) {
                 @click="goToDetail(item)"
               >
                 <!-- Miniatura -->
-                <div class="w-14 h-14 rounded-lg overflow-hidden shrink-0 bg-crema">
+                <div class="w-14 h-14 overflow-hidden shrink-0 bg-crema">
                   <img
                     v-if="portfolioThumb(item)"
                     :src="portfolioThumb(item)!"

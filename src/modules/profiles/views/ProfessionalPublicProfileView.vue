@@ -254,7 +254,7 @@ function contactDirect() {
                   class="w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-crema/50 transition-colors"
                   @click="goToDetail(item)"
                 >
-                  <div class="w-14 h-14 rounded-lg overflow-hidden shrink-0 bg-crema text-azul-medio/40 flex items-center justify-center">
+                  <div class="w-14 h-14 overflow-hidden shrink-0 bg-crema text-azul-medio/40 flex items-center justify-center">
                     <img v-if="portfolioThumb(item)" :src="portfolioThumb(item)!" class="w-full h-full object-cover" :alt="portfolioTitle(item)" />
                     <AppIcon v-else name="camera" :size="20" />
                   </div>

@@ -7,6 +7,7 @@ import { useToast } from '@/shared/composables/useToast'
 import { formatDate } from '@/shared/utils/formatters'
 import { isSubscriptionPaymentApplied } from '@/modules/plans/services/premium'
 import AppSpinner from '@/shared/components/AppSpinner.vue'
+import BrandDots from '@/shared/components/BrandDots.vue'
 
 // La ruta define el resultado (success/pending/failure) vía prop.
 const props = defineProps<{ outcome: 'success' | 'pending' | 'failure' }>()
@@ -69,7 +70,7 @@ function goToDashboard() {
 
 <template>
   <!-- Mismo formato que las demás pantallas de resultado (pago de un trabajo, cancelado, reseña) -->
-  <div class="min-h-full flex flex-col items-center justify-center px-6 py-8 text-center">
+  <div class="relative isolate min-h-full flex flex-col items-center justify-center px-6 py-8 text-center">
     <!-- Esperando confirmación del webhook (solo en éxito) -->
     <template v-if="processing">
       <AppSpinner />
@@ -78,6 +79,8 @@ function goToDashboard() {
 
     <!-- Pago aprobado pero el webhook todavía no acreditó -->
     <template v-else-if="outcome === 'success' && stillConfirming">
+      <BrandDots position="bottom" />
+
       <div class="w-24 h-24 rounded-full bg-amarillo/20 flex items-center justify-center mb-5 text-amber-700"><AppIcon name="hourglass" :size="40" /></div>
       <h1 class="text-2xl font-bold text-dark mb-2">Pago recibido</h1>
       <p class="text-sm text-azul-medio mb-6 max-w-sm">Estamos acreditando tu pago. Puede demorar unos segundos.</p>
@@ -88,6 +91,8 @@ function goToDashboard() {
 
     <!-- Éxito (premium ya activo por el webhook) -->
     <template v-else-if="outcome === 'success'">
+      <BrandDots />
+
       <div class="w-24 h-24 rounded-full bg-azul-acero flex items-center justify-center mb-5 shadow-[0_6px_20px_rgba(55,91,139,0.3)] text-white">
         <AppIcon name="check" :size="44" class="stroke-[2.5]" />
       </div>
@@ -103,6 +108,8 @@ function goToDashboard() {
 
     <!-- Pendiente -->
     <template v-else-if="outcome === 'pending'">
+      <BrandDots position="bottom" />
+
       <div class="w-24 h-24 rounded-full bg-amarillo/20 flex items-center justify-center mb-5 text-amber-700"><AppIcon name="hourglass" :size="40" /></div>
       <h1 class="text-2xl font-bold text-dark mb-2">Pago pendiente</h1>
       <p class="text-sm text-azul-medio mb-6 max-w-sm">MercadoPago está procesando tu pago. Cuando se acredite, tu Premium se activa automáticamente.</p>
@@ -113,6 +120,8 @@ function goToDashboard() {
 
     <!-- Fallo -->
     <template v-else>
+      <BrandDots position="bottom" />
+
       <div class="w-24 h-24 rounded-full bg-red-500/10 flex items-center justify-center mb-5 text-red-500"><AppIcon name="x" :size="40" class="stroke-[2.5]" /></div>
       <h1 class="text-2xl font-bold text-dark mb-2">El pago no se completó</h1>
       <p class="text-sm text-azul-medio mb-6 max-w-sm">No se realizó ningún cargo. Podés intentarlo nuevamente cuando quieras.</p>

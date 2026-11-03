@@ -277,7 +277,7 @@ async function requestCancel() {
         <template v-if="job.photos?.length">
           <h2 class="text-sm font-semibold text-azul-acero mt-4 mb-2">Fotos del trabajo</h2>
           <div class="grid grid-cols-3 gap-2">
-            <a v-for="(url, i) in job.photos" :key="i" :href="url" target="_blank" class="block aspect-square rounded-xl overflow-hidden border border-azul-medio/15">
+            <a v-for="(url, i) in job.photos" :key="i" :href="url" target="_blank" class="block aspect-square overflow-hidden border border-azul-medio/15">
               <img :src="url" class="w-full h-full object-cover" alt="" />
             </a>
           </div>

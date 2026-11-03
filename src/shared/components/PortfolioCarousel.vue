@@ -29,7 +29,7 @@ function goTo(index: number) {
   <div>
     <div
       ref="containerRef"
-      class="flex overflow-x-auto snap-x snap-mandatory scrollbar-hide rounded-xl"
+      class="flex overflow-x-auto snap-x snap-mandatory scrollbar-hide"
       @scroll="onScroll"
     >
       <div
