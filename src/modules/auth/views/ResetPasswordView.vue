@@ -21,18 +21,24 @@ const loading = ref(false)
 const error = ref('')
 const isValidLink = ref(false)
 
+// El link de recuperación llega de dos formas, según cómo esté configurado Supabase: con ?code= (PKCE)
+// o con la sesión ya iniciada (supabase-js la toma sola de la dirección). Vencido o usado, no hay sesión.
 onMounted(async () => {
-  const code = route.query.code as string
-  if (!code) {
-    error.value = LINK_INVALIDO
-    return
-  }
+  const code = route.query.code as string | undefined
 
   try {
-    const { error: err } = await supabase.auth.exchangeCodeForSession(code)
-    if (err) {
-      error.value = err.message ? toSpanishError(err.message) : LINK_INVALIDO
-      return
+    if (code) {
+      const { error: err } = await supabase.auth.exchangeCodeForSession(code)
+      if (err) {
+        error.value = err.message ? toSpanishError(err.message) : LINK_INVALIDO
+        return
+      }
+    } else {
+      const { data: { session } } = await supabase.auth.getSession()
+      if (!session) {
+        error.value = LINK_INVALIDO
+        return
+      }
     }
     isValidLink.value = true
   } catch (err) {
@@ -62,6 +68,8 @@ async function handleResetPassword() {
     if (err) throw new Error(err.message)
 
     toast.success('¡Contraseña actualizada!')
+    // Cierra la sesión del link: se entra de nuevo con la contraseña nueva
+    await supabase.auth.signOut()
     setTimeout(() => router.push('/auth/login'), 1500)
   } catch (err: unknown) {
     toast.error(err instanceof Error ? err.message : 'Error al actualizar contraseña')

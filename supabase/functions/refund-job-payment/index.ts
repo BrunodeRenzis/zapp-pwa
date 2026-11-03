@@ -6,7 +6,8 @@
 // profesional ('released') no se reembolsa por acá.
 //
 // La llama el frontend después de cancelar un trabajo. La pueden invocar el
-// cliente o el profesional del trabajo.
+// cliente o el profesional del trabajo, o un admin del backoffice (al resolver
+// una denuncia con devolución, ver supabase/sql/15).
 // =============================================================================
 
 // @ts-nocheck  -- se ejecuta en Deno (Supabase), no en el TS del proyecto Vue.
@@ -56,7 +57,9 @@ Deno.serve(async (req) => {
       .maybeSingle()
     if (!job) return json({ error: 'Trabajo no encontrado' }, 404)
     if (user.id !== job.client_id && user.id !== job.selected_professional_id) {
-      return json({ error: 'No participás de este trabajo' }, 403)
+      // Un admin del backoffice también puede (misma función is_admin que usa el backoffice)
+      const { data: esAdmin } = await admin.rpc('is_admin', { uid: user.id })
+      if (!esAdmin) return json({ error: 'No participás de este trabajo' }, 403)
     }
     if (job.status !== 'cancelled') {
       return json({ error: 'Solo se reembolsan trabajos cancelados' }, 400)

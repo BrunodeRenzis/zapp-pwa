@@ -30,6 +30,8 @@ Se ejecutan **a mano** en Dashboard → SQL Editor → New query → Run, **en o
 | 12 | `12_rubros_nuevos.sql` | Pasa de 6 a 12 rubros: Cerrajero, Fumigador, Herrero, Jardinero, Techista y Técnico de aire acondicionado (si alguno ya existía, lo reactiva). El rollback los desactiva | ✅ Aplicado |
 | 13 | `13_confirmacion_automatica.sql` | Si el cliente no confirma, el trabajo se confirma solo (y se libera el pago) a los 3 días de que el profesional lo finalizó, salvo que el cliente haya denunciado al profesional. Guarda `jobs.finished_at` (lo pone la base) y corre una tarea cada hora | ✅ Aplicado |
 | 14 | `14_denuncias_del_trabajo.sql` | Las denuncias guardan el trabajo (`reports.job_id`); el cliente ya no puede cancelar (ni recibir el reembolso) un trabajo que el profesional finalizó; `job_reports_for_me` para que cada parte vea las denuncias de su trabajo; la confirmación automática se frena solo por denuncias de ese trabajo | ✅ Aplicado |
+| 15 | `15_resolver_denuncias.sql` | El backoffice resuelve las denuncias de un trabajo: los admins ven todos los trabajos y pagos, estado `resolved` para las denuncias y `admin_resolve_job_report` (libera el pago al profesional o cancela el trabajo para devolvérselo al cliente; marca resueltas las denuncias del trabajo y avisa a los dos). Se usa junto con la nueva versión de `refund-job-payment` | ✅ Aplicado |
+| 16 | `16_retiros_backoffice.sql` | El backoffice resuelve los pedidos de retiro: los admins los ven, `withdrawal_requests` guarda quién lo resolvió, cuándo y una nota (n.º de operación o motivo), y `admin_resolve_withdrawal` los marca como transferidos o rechazados (el rechazado vuelve al saldo) y le avisa al profesional | ⏳ Pendiente |
 
 ### Dependencias
 - **04** requiere **01** (agrega columnas a `job_payments`).
@@ -38,11 +40,13 @@ Se ejecutan **a mano** en Dashboard → SQL Editor → New query → Run, **en o
 - **09** requiere **07** (amplía `protect_profile_fields`) y `pg_cron`. Al correrlo, aplica el vencimiento en el momento: puede marcar acreditaciones vencidas y sacar de verificados a profesionales cuyas acreditaciones aprobadas vencieron todas.
 - **13** requiere **01** (libera el pago con su trigger) y `pg_cron`.
 - **14** requiere **13** (`jobs.finished_at` y la confirmación automática).
+- **16** requiere **01** (`withdrawal_requests`) y la función `is_admin(uuid)` del backoffice.
+- **15** requiere **14** (`reports.job_id`) y la función `is_admin(uuid)` del backoffice. Después de correrlo, volver a desplegar `refund-job-payment` (ahora acepta admins).
 - **11** no se puede revertir. Su control mira solo la base: el código del backoffice no está en este repo, aunque el README no nombra esas tablas entre las que usa.
 
 ## Para revertir
 
-Correr los `*_rollback.sql` en **orden inverso**: 14 → 13 → 12 → 10 → 09 → 08 → 07 → 06 → 05 → 04 → 03 → (02) → 01. El 11 no tiene.
+Correr los `*_rollback.sql` en **orden inverso**: 16 → 15 → 14 → 13 → 12 → 10 → 09 → 08 → 07 → 06 → 05 → 04 → 03 → (02) → 01. El 11 no tiene.
 Antes de revertir 01, 04 o 05, volver a desplegar la versión anterior de las Edge
 Functions que los usan (ver `supabase/functions/README.md`).
 

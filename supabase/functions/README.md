@@ -13,7 +13,7 @@ final de referencia: acá el **Access Token secreto** de MercadoPago vive seguro
 |---|---|---|
 | `create-preference` | Preferencia de la **suscripción Premium** | ✅ ON |
 | `create-job-preference` | Preferencia del **pago de un trabajo** (modelo garantía) | ✅ ON |
-| `refund-job-payment` | Reembolsa el pago de un trabajo **cancelado** (si sigue en garantía) | ✅ ON |
+| `refund-job-payment` | Reembolsa el pago de un trabajo **cancelado** (si sigue en garantía). La llaman el cliente, el profesional o un admin del backoffice | ✅ ON |
 | `mp-webhook` | Recibe la notificación de MP, verifica el pago y actúa server-side | ❌ **OFF** |
 
 Las tres primeras las llama el frontend con el JWT del usuario, por eso mantienen
@@ -45,8 +45,10 @@ clave de firma `x-signature`.
 3. Cuando el cliente confirma que el trabajo terminó, un trigger lo pasa a `released`
    (disponible en "Mis ganancias").
 4. Si se cancela antes, `refund-job-payment` lo reembolsa → `refunded`.
+   Si hay una denuncia, el equipo la resuelve desde el backoffice (`admin_resolve_job_report`, ver `supabase/sql/15`): libera el pago o cancela el trabajo y lo reembolsa con esta misma función.
 5. El profesional pide el retiro (`request_withdrawal`) y alguien de Zapp transfiere
-   desde MP y marca la solicitud como `paid` en el Table Editor.
+   desde MP y lo marca como transferido (o lo rechaza) desde la pantalla Retiros del
+   backoffice (`admin_resolve_withdrawal`, ver `supabase/sql/16`).
 
 Los cambios de base de datos (tablas, triggers, funciones y su orden de ejecución)
 están documentados en **`supabase/sql/README.md`**.
