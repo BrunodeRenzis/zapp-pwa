@@ -12,6 +12,7 @@ import AppInput from '@/shared/components/AppInput.vue'
 import CategoryPicker from '@/shared/components/CategoryPicker.vue'
 import PremiumBadge from '@/shared/components/PremiumBadge.vue'
 import AppSubHeader from '@/shared/components/AppSubHeader.vue'
+import PhotoPicker from '@/shared/components/PhotoPicker.vue'
 
 const router = useRouter()
 const jobsStore = useJobsStore()
@@ -24,29 +25,6 @@ const activeJobsCount = ref(0)
 
 const MAX_PHOTOS = 3
 const photoFiles = ref<File[]>([])
-const photoPreviews = ref<string[]>([])
-const fileInput = ref<HTMLInputElement | null>(null)
-
-function openPicker() {
-  fileInput.value?.click()
-}
-
-function onPickPhotos(e: Event) {
-  const input = e.target as HTMLInputElement
-  const files = Array.from(input.files ?? [])
-  for (const file of files) {
-    if (photoFiles.value.length >= MAX_PHOTOS) break
-    photoFiles.value.push(file)
-    photoPreviews.value.push(URL.createObjectURL(file))
-  }
-  input.value = ''
-}
-
-function removePhoto(i: number) {
-  URL.revokeObjectURL(photoPreviews.value[i])
-  photoFiles.value.splice(i, 1)
-  photoPreviews.value.splice(i, 1)
-}
 
 async function uploadPhotos(): Promise<string[]> {
   if (!photoFiles.value.length || !auth.user?.id) return []
@@ -176,40 +154,9 @@ async function submit() {
       <!-- Fotos del inconveniente -->
       <div>
         <label class="text-sm font-medium text-azul-gris block mb-1">
-          Fotos del inconveniente <span class="text-azul-medio/50 normal-case font-normal">(opcional)</span>
+          Fotos del inconveniente <span class="text-azul-medio/50 normal-case font-normal">(opcional · {{ photoFiles.length }} de {{ MAX_PHOTOS }})</span>
         </label>
-        <input ref="fileInput" type="file" accept="image/*" multiple class="hidden" @change="onPickPhotos" />
-        <div class="grid grid-cols-3 gap-2.5">
-          <template v-for="i in MAX_PHOTOS" :key="i">
-            <!-- Slot con foto -->
-            <div
-              v-if="photoPreviews[i - 1]"
-              class="relative aspect-square rounded-xl overflow-hidden border border-azul-medio/15"
-            >
-              <img :src="photoPreviews[i - 1]" class="w-full h-full object-cover" alt="" />
-              <button
-                type="button"
-                class="absolute top-1 right-1 w-5 h-5 rounded-button bg-dark/70 text-white flex items-center justify-center"
-                @click="removePhoto(i - 1)"
-              >
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12" /></svg>
-              </button>
-            </div>
-
-            <!-- Slot vacío: Agregar foto -->
-            <button
-              v-else
-              type="button"
-              class="aspect-square rounded-xl bg-azul-medio/30 flex flex-col items-center justify-center gap-1 text-azul-medio/80 active:scale-95 transition-transform"
-              @click="openPicker"
-            >
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z" /><circle cx="12" cy="13" r="3" />
-              </svg>
-              <span class="text-[10px] font-medium">Agregar foto</span>
-            </button>
-          </template>
-        </div>
+        <PhotoPicker v-model="photoFiles" :max="MAX_PHOTOS" />
       </div>
 
       <!-- Urgencia -->

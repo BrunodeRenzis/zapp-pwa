@@ -5,6 +5,7 @@ import { useAuthStore } from '@/modules/auth/store/auth.store'
 import type { IconName } from '@/shared/utils/icons'
 import AppCard from '@/shared/components/AppCard.vue'
 import AppIcon from '@/shared/components/AppIcon.vue'
+import BrandDots from '@/shared/components/BrandDots.vue'
 
 // Cierre del registro del profesional: qué pasa con la cuenta recién creada y
 // por dónde seguir. El cliente no la ve: entra directo a la app.
@@ -38,7 +39,10 @@ const steps = computed<{ icon: IconName; title: string; text: string }[]>(() => 
 </script>
 
 <template>
-  <div class="flex flex-col items-center text-center pt-2">
+  <div class="relative isolate flex flex-col items-center text-center pt-2">
+    <!-- Los márgenes compensan el padding del AuthLayout para llegar al borde de la pantalla -->
+    <BrandDots class="-mx-5 -mt-7" />
+
     <!-- Check -->
     <div class="w-24 h-24 rounded-full bg-azul-acero flex items-center justify-center mb-6 shadow-[0_6px_20px_rgba(55,91,139,0.3)]">
       <svg aria-hidden="true" width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">

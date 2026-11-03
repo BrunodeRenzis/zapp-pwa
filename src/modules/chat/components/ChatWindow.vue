@@ -8,6 +8,7 @@ import MessageBubble from './MessageBubble.vue'
 import AppSpinner from '@/shared/components/AppSpinner.vue'
 import AppIcon from '@/shared/components/AppIcon.vue'
 import CategoryIcon from '@/shared/components/CategoryIcon.vue'
+import BrandPattern from '@/shared/components/BrandPattern.vue'
 
 const props = defineProps<{
   conversation: Conversation
@@ -120,28 +121,31 @@ function send() {
       <span class="shrink-0 inline-flex items-center gap-0.5 font-semibold whitespace-nowrap">Ver trabajo <AppIcon name="chevron-right" :size="14" /></span>
     </button>
 
-    <!-- Mensajes -->
-    <div ref="scroller" class="flex-1 min-h-0 overflow-y-auto px-4 py-3 flex flex-col gap-2">
-      <AppSpinner v-if="loading" class="py-8" />
-      <AppEmptyState
-        v-else-if="!messages.length"
-        class="m-auto"
-        icon="message"
-        title="Todavía no hay mensajes"
-        :text="`Escribile a ${other?.full_name?.split(' ')[0] ?? 'la otra persona'} para coordinar los detalles del trabajo.`"
-        compact
-      />
-      <template v-else>
-        <template v-for="item in items" :key="item.key">
-          <span
-            v-if="item.type === 'day'"
-            class="self-center text-[11px] font-medium text-azul-medio bg-white border border-azul-medio/15 rounded-full px-3 py-0.5 my-1"
-          >
-            {{ item.label }}
-          </span>
-          <MessageBubble v-else :message="item.msg" :mine="item.msg.sender_id === userId" />
+    <!-- Mensajes, sobre la trama de la marca (queda quieta al scrollear) -->
+    <div class="relative flex-1 min-h-0">
+      <BrandPattern class="text-azul-acero opacity-[0.08]" />
+      <div ref="scroller" class="relative h-full overflow-y-auto px-4 py-3 flex flex-col gap-2">
+        <AppSpinner v-if="loading" class="py-8" />
+        <AppEmptyState
+          v-else-if="!messages.length"
+          class="m-auto"
+          icon="message"
+          title="Todavía no hay mensajes"
+          :text="`Escribile a ${other?.full_name?.split(' ')[0] ?? 'la otra persona'} para coordinar los detalles del trabajo.`"
+          compact
+        />
+        <template v-else>
+          <template v-for="item in items" :key="item.key">
+            <span
+              v-if="item.type === 'day'"
+              class="self-center text-[11px] font-medium text-azul-medio bg-white border border-azul-medio/15 rounded-full px-3 py-0.5 my-1"
+            >
+              {{ item.label }}
+            </span>
+            <MessageBubble v-else :message="item.msg" :mine="item.msg.sender_id === userId" />
+          </template>
         </template>
-      </template>
+      </div>
     </div>
 
     <!-- Trabajo cancelado: solo lectura -->

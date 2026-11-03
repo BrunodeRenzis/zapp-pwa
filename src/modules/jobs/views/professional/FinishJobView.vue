@@ -12,6 +12,7 @@ import JobCardHeader from '@/modules/jobs/components/JobCardHeader.vue'
 import JobPerson from '@/modules/jobs/components/JobPerson.vue'
 import AppSpinner from '@/shared/components/AppSpinner.vue'
 import AppSubHeader from '@/shared/components/AppSubHeader.vue'
+import PhotoPicker from '@/shared/components/PhotoPicker.vue'
 
 const props = defineProps<{ id: string }>()
 const router = useRouter()
@@ -24,8 +25,6 @@ const loading = ref(true)
 const submitting = ref(false)
 const message = ref('')
 const photoFiles = ref<File[]>([])
-const photoPreviews = ref<string[]>([])
-const fileInput = ref<HTMLInputElement | null>(null)
 
 onMounted(async () => {
   await jobsStore.fetchJob(props.id)
@@ -43,21 +42,6 @@ const clientPerson = computed<JobPersonInfo | null>(() => {
   return { name: c.full_name, avatarUrl: c.avatar_url, rating: c.rating_avg, ratingCount: c.rating_count, role: 'Cliente' }
 })
 
-function openPicker() { fileInput.value?.click() }
-function onPickPhotos(e: Event) {
-  const input = e.target as HTMLInputElement
-  for (const file of Array.from(input.files ?? [])) {
-    if (photoFiles.value.length >= MAX_PHOTOS) break
-    photoFiles.value.push(file)
-    photoPreviews.value.push(URL.createObjectURL(file))
-  }
-  input.value = ''
-}
-function removePhoto(i: number) {
-  URL.revokeObjectURL(photoPreviews.value[i])
-  photoFiles.value.splice(i, 1)
-  photoPreviews.value.splice(i, 1)
-}
 async function uploadPhotos(): Promise<string[]> {
   if (!photoFiles.value.length || !auth.user?.id) return []
   const urls: string[] = []
@@ -147,28 +131,9 @@ async function markDone() {
         />
 
         <!-- Evidencia -->
-        <h3 class="text-sm font-semibold text-azul-acero mt-5 mb-1">Fotos del trabajo terminado <span class="text-terracota">*</span></h3>
+        <h3 class="text-sm font-semibold text-azul-acero mt-5 mb-1">Fotos del trabajo terminado <span class="text-terracota">*</span> <span class="font-normal text-azul-medio/60">({{ photoFiles.length }} de {{ MAX_PHOTOS }})</span></h3>
         <p class="text-xs text-azul-medio mb-2">Obligatorio: se publican en tu galería junto con las fotos iniciales (antes y después).</p>
-        <input ref="fileInput" type="file" accept="image/*" multiple class="hidden" @change="onPickPhotos" />
-        <div class="grid grid-cols-3 gap-2.5 mb-5">
-          <div v-for="(src, i) in photoPreviews" :key="i" class="relative aspect-square rounded-xl overflow-hidden border border-azul-medio/15">
-            <img :src="src" class="w-full h-full object-cover" alt="" />
-            <button type="button" class="absolute top-1 right-1 w-5 h-5 rounded-button bg-dark/70 text-white flex items-center justify-center" @click="removePhoto(i)">
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12" /></svg>
-            </button>
-          </div>
-          <button
-            v-if="photoPreviews.length < MAX_PHOTOS"
-            type="button"
-            class="aspect-square rounded-xl bg-azul-medio/15 flex flex-col items-center justify-center gap-1 text-azul-medio active:scale-95 transition-transform"
-            @click="openPicker"
-          >
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z" /><circle cx="12" cy="13" r="3" />
-            </svg>
-            <span class="text-[10px] font-medium">Agregar foto</span>
-          </button>
-        </div>
+        <PhotoPicker v-model="photoFiles" :max="MAX_PHOTOS" class="mb-5" />
 
         <!-- Mensaje -->
         <h3 class="text-sm font-semibold text-azul-acero mb-2">Mensaje</h3>
