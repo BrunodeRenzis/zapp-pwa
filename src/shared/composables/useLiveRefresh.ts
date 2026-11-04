@@ -11,6 +11,7 @@ export type LiveTable =
   | 'profiles'
   | 'user_subscriptions'
   | 'messages' // ya estaba publicada por el chat (supabase-setup.sql)
+  | 'notification_queue' // avisos de la campana (supabase/sql/17)
 
 export interface LiveSource {
   table: LiveTable
