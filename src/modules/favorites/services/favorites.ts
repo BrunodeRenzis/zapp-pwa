@@ -5,13 +5,13 @@ import { usableServices } from '@/modules/profiles/utils/planCategories'
 // Datos de un profesional que se muestran en las tarjetas de búsqueda y favoritos
 export type ProfessionalSummary = Pick<
   Profile,
-  'id' | 'full_name' | 'avatar_url' | 'professional_title' | 'is_premium' | 'rating_avg' | 'rating_count' | 'city' | 'is_verified'
+  'id' | 'full_name' | 'avatar_url' | 'professional_title' | 'is_premium' | 'rating_avg' | 'rating_count' | 'city' | 'is_verified' | 'is_blocked'
 > & {
   // Rubros que ofrece (los chips de la tarjeta)
   services?: { created_at?: string | null; category?: { id: string; name: string } | null }[]
 }
 
-const PRO_FIELDS = 'id, full_name, avatar_url, professional_title, is_premium, rating_avg, rating_count, city, is_verified, services:professional_services(created_at, category:service_categories(id, name))'
+const PRO_FIELDS = 'id, full_name, avatar_url, professional_title, is_premium, rating_avg, rating_count, city, is_verified, is_blocked, services:professional_services(created_at, category:service_categories(id, name))'
 
 // Sin Premium, solo su rubro principal (igual que en Buscar)
 function withUsableServices(p: ProfessionalSummary): ProfessionalSummary {
@@ -31,7 +31,8 @@ export async function fetchFavoriteProfessionals(clientId: string): Promise<Prof
   type Row = { professional: ProfessionalSummary | ProfessionalSummary[] | null }
   return ((data ?? []) as unknown as Row[])
     .map(r => (Array.isArray(r.professional) ? r.professional[0] : r.professional))
-    .filter((p): p is ProfessionalSummary => !!p)
+    // Los bloqueados por el backoffice no se muestran
+    .filter((p): p is ProfessionalSummary => !!p && !p.is_blocked)
     .map(withUsableServices)
 }
 
@@ -56,5 +57,5 @@ export async function fetchWorkedWithProfessionals(clientId: string): Promise<Pr
   if (prosError) throw prosError
 
   const byId = new Map(((pros ?? []) as unknown as ProfessionalSummary[]).map(p => [p.id, p]))
-  return ids.map(id => byId.get(id)).filter((p): p is ProfessionalSummary => !!p).map(withUsableServices)
+  return ids.map(id => byId.get(id)).filter((p): p is ProfessionalSummary => !!p && !p.is_blocked).map(withUsableServices)
 }

@@ -6,9 +6,12 @@ import AppBottomNav from '@/shared/components/AppBottomNav.vue'
 import { useChatNotifications } from '@/modules/chat/composables/useChatNotifications'
 import ChatNotificationsBell from '@/modules/chat/components/ChatNotificationsBell.vue'
 import { useLiveRefresh } from '@/shared/composables/useLiveRefresh'
+import { useBlockedAccount } from '@/modules/auth/composables/useBlockedAccount'
 import { useActiveSection } from '@/shared/composables/useActiveSection'
 
 const auth = useAuthStore()
+// Si el backoffice bloquea la cuenta, la saca en el momento
+useBlockedAccount()
 
 // Perfil y suscripción al día en toda la app (Premium que se activa o vence,
 // calificación nueva) sin recargar

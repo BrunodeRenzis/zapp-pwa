@@ -83,12 +83,11 @@ export const useAuthStore = defineStore('auth', () => {
       await Promise.all([fetchProfile(), fetchPlan()])
       // Si el usuario fue bloqueado mientras tenía sesión activa, expulsarlo
       if (profile.value?.is_blocked) {
-        blockedMessage.value = profile.value.block_reason ||
-          'Tu cuenta fue suspendida. Contactá al soporte para más información.'
-        await logout()
+        await expelBlocked(profile.value.block_reason)
         initialized.value = true
         return
       }
+      touchLastSeen()
     }
 
     supabase.auth.onAuthStateChange((_event: string, session: { user: unknown } | null) => {
@@ -96,6 +95,7 @@ export const useAuthStore = defineStore('auth', () => {
       setTimeout(async () => {
         if (user.value) {
           await Promise.all([fetchProfile(), fetchPlan()])
+          touchLastSeen()
         } else {
           profile.value = null
           subscription.value = null
@@ -105,6 +105,20 @@ export const useAuthStore = defineStore('auth', () => {
     })
 
     initialized.value = true
+  }
+
+  // Última conexión. Además de al iniciar sesión, se actualiza al abrir la app con
+  // la sesión guardada (la PWA no vuelve a pedir la contraseña) y mientras se usa,
+  // como mucho una vez por hora. Sin esto, "Inactivos" del backoffice marcaba como
+  // inactivo a quien usa la app todos los días sin cerrar sesión.
+  async function touchLastSeen() {
+    if (!user.value?.id || profile.value?.is_blocked) return
+    const last = profile.value?.last_seen_at ? new Date(profile.value.last_seen_at).getTime() : 0
+    if (Date.now() - last < 60 * 60 * 1000) return
+    const now = new Date().toISOString()
+    if (profile.value) profile.value.last_seen_at = now
+    const { error } = await supabase.from('profiles').update({ last_seen_at: now }).eq('id', user.value.id)
+    if (error) console.error('No se pudo registrar la última conexión:', error)
   }
 
   async function fetchProfile() {
@@ -173,6 +187,12 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
+  // Cierra la sesión de una cuenta bloqueada; la pantalla de ingreso muestra el motivo
+  async function expelBlocked(reason?: string | null) {
+    blockedMessage.value = reason || 'Tu cuenta fue suspendida. Contactá al soporte para más información.'
+    await logout()
+  }
+
   async function logout() {
     await supabase.auth.signOut()
     user.value = null
@@ -182,7 +202,7 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   return {
-    user, profile, subscription, currentPlan, initialized, loading, blockedMessage,
+    user, profile, subscription, currentPlan, initialized, loading, blockedMessage, expelBlocked,
     isAuthenticated, isClient, isProfessional, dashboardRoute,
     planLimits, isPremium,
     init, login, logout, fetchProfile, fetchPlan

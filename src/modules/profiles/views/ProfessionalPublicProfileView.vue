@@ -206,6 +206,14 @@ function contactDirect() {
 
     <AppSpinner v-if="loading" class="py-16" />
 
+    <!-- Bloqueado por el backoffice: no se muestra ni se le puede pedir presupuesto -->
+    <AppEmptyState
+      v-else-if="profile?.is_blocked"
+      icon="lock"
+      title="Este profesional no está disponible"
+      text="Por ahora no podés ver su perfil ni pedirle presupuestos."
+    />
+
     <template v-else-if="profile">
       <div class="flex-1 min-h-0 overflow-y-auto px-4 py-6 flex flex-col gap-6">
         <!-- Encabezado: foto, nombre (verificado, PRO) y título; a la derecha, la calificación -->
