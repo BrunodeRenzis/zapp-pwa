@@ -19,6 +19,13 @@ export const useJobsStore = defineStore('jobs', () => {
     categories.value = data ?? []
   }
 
+  // Presupuestos sin responder de profesionales bloqueados por el backoffice: no se muestran
+  // (el cliente no puede elegirlos). Los aceptados o pagados quedan: son parte del historial.
+  function withoutBlockedQuotes(job: Job): Job {
+    if (!job.quotes) return job
+    return { ...job, quotes: job.quotes.filter(q => !(q.status === 'pending' && q.professional?.is_blocked)) }
+  }
+
   // silent: recarga sin activar `loading` (actualización automática, sin spinner)
   interface FetchOptions { silent?: boolean }
 
@@ -29,11 +36,11 @@ export const useJobsStore = defineStore('jobs', () => {
         .from('jobs')
         // Presupuestos con monto y profesional: la tarjeta muestra "desde $X" y,
         // una vez elegido, quién hace el trabajo y cuánto se paga
-        .select('*, category:service_categories(*), quotes:job_quotes!job_quotes_job_id_fkey(id, status, amount, professional_id, professional:profiles!job_quotes_professional_id_fkey(full_name, avatar_url, rating_avg, rating_count))')
+        .select('*, category:service_categories(*), quotes:job_quotes!job_quotes_job_id_fkey(id, status, amount, professional_id, professional:profiles!job_quotes_professional_id_fkey(full_name, avatar_url, rating_avg, rating_count, is_blocked))')
         .eq('client_id', clientId)
         .order('created_at', { ascending: false })
       if (error) throw error
-      jobs.value = (data as Job[]) ?? []
+      jobs.value = ((data as Job[]) ?? []).map(withoutBlockedQuotes)
     } catch (err) {
       console.error('Error cargando trabajos del cliente:', err)
       if (!silent) jobs.value = []
@@ -48,7 +55,9 @@ export const useJobsStore = defineStore('jobs', () => {
     try {
       const { data, error } = await supabase
         .from('jobs')
-        .select('*, category:service_categories(*), client:profiles!jobs_client_id_fkey(full_name, city, rating_avg, rating_count, avatar_url), quotes:job_quotes!job_quotes_job_id_fkey(id, status, professional_id)')
+        // Sin los trabajos de clientes bloqueados por el backoffice
+        .select('*, category:service_categories(*), client:profiles!jobs_client_id_fkey!inner(full_name, city, rating_avg, rating_count, avatar_url, is_blocked), quotes:job_quotes!job_quotes_job_id_fkey(id, status, professional_id)')
+        .eq('client.is_blocked', false)
         .in('category_id', categoryIds)
         .in('status', ['open', 'quoted'])
         .eq('is_direct', false)
@@ -68,7 +77,8 @@ export const useJobsStore = defineStore('jobs', () => {
   async function fetchDirectRequests(professionalId: string) {
     const { data } = await supabase
       .from('jobs')
-      .select('*, category:service_categories(*), client:profiles!jobs_client_id_fkey(full_name, city, rating_avg, rating_count, avatar_url), quotes:job_quotes!job_quotes_job_id_fkey(id, status, professional_id)')
+      .select('*, category:service_categories(*), client:profiles!jobs_client_id_fkey!inner(full_name, city, rating_avg, rating_count, avatar_url, is_blocked), quotes:job_quotes!job_quotes_job_id_fkey(id, status, professional_id)')
+      .eq('client.is_blocked', false)
       .eq('is_direct', true)
       .eq('selected_professional_id', professionalId)
       .in('status', ['open', 'quoted'])
@@ -119,12 +129,12 @@ export const useJobsStore = defineStore('jobs', () => {
         *,
         category:service_categories(*),
         client:profiles!jobs_client_id_fkey(id, full_name, city, rating_avg, rating_count, avatar_url),
-        quotes:job_quotes!job_quotes_job_id_fkey(*, professional:profiles!job_quotes_professional_id_fkey(id, full_name, rating_avg, rating_count, professional_title, avatar_url, boosted_until, latitude, longitude, is_premium))
+        quotes:job_quotes!job_quotes_job_id_fkey(*, professional:profiles!job_quotes_professional_id_fkey(id, full_name, rating_avg, rating_count, professional_title, avatar_url, boosted_until, latitude, longitude, is_premium, is_blocked))
       `)
         .eq('id', id)
         .single()
       if (error) throw error
-      currentJob.value = data as Job
+      currentJob.value = withoutBlockedQuotes(data as Job)
     } catch (err) {
       console.error('Error cargando el trabajo:', err)
       // En una recarga silenciosa (ej. sin conexión) se conserva lo que ya se ve

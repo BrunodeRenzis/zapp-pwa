@@ -210,7 +210,7 @@ Todo el backend vive en un único proyecto Supabase:
 | `roles` | Catálogo de roles administrativos (`admin`, `super_admin`). |
 | `user_roles` | Qué usuario tiene qué rol administrativo. **Es lo que da acceso al backoffice.** |
 | `reports` | Denuncias entre usuarios (denunciante, denunciado, motivo, evidencia). |
-| `notification_queue` | Avisos a los usuarios (denuncia resuelta, retiro transferido, inactivos…). Se ven en la campana de la app (`supabase/sql/17`); el envío push está pendiente. |
+| `notification_queue` | Avisos a los usuarios (denuncia resuelta, retiro transferido o rechazado…). Se ven en la campana de la app (`supabase/sql/17`); el envío push está pendiente. |
 | `admin_audit_log` | Registro de acciones de los administradores. |
 | `push_tokens` | Tokens de dispositivos para notificaciones push *(pendiente de uso real)*. |
 
@@ -273,11 +273,14 @@ El login del backoffice valida **dos cosas**, y `profiles` **no** es una de ella
 
 | Pantalla | Función |
 |---|---|
-| **Dashboard** | Stats: cantidad de clientes, profesionales, bloqueados, denuncias pendientes. |
-| **Usuarios** | Lista con filtros (rol/estado/búsqueda). Detalle con **bloquear/desbloquear** (se escribe un motivo que el usuario verá). |
-| **Denuncias** | Lista filtrable. El detalle muestra denunciante + denunciado completos y la evidencia (fotos). Resolver = **desestimar** o **bloquear** al denunciado. |
-| **Inactivos** | Filtra usuarios por días sin actividad (`last_seen_at`) y **encola notificaciones push** en `notification_queue`. |
-| **Admins** *(solo super_admin)* | Otorgar/revocar el rol admin a usuarios. |
+| **Resumen** | Clientes, profesionales, bloqueados, denuncias pendientes, retiros por transferir, reembolsos pendientes, lo ganado por Zapp en el mes, Premium activos y acreditaciones. |
+| **Usuarios** | Lista con filtros (rol, estado, última conexión y búsqueda). Detalle con **bloquear/desbloquear**: se escribe un motivo que el usuario ve, y la app lo saca en el momento. |
+| **Validación de perfil y certificaciones** | Aprobar o rechazar acreditaciones y perfiles; las vencidas se marcan y, al aprobar la renovada, el perfil se vuelve a verificar. |
+| **Denuncias** | Una fila por trabajo, con la denuncia del cliente y la versión del profesional. Con el pago en garantía se decide **liberarlo** al profesional o **devolverlo** al cliente (bloqueo opcional); sin pago, **desestimar** o **bloquear**. |
+| **Retiros** | Pedidos de retiro de los profesionales: copiar el CVU o alias, marcar como transferido o rechazar con motivo. |
+| **Pagos y comisiones** | Pagos de trabajos y lo que gana Zapp por período, **reembolsos pendientes** con botón para reintentar, y cambio de la comisión (plan gratis y Premium). |
+| **Premium** | Suscripciones activas, canceladas y vencidas, y lo cobrado. |
+| **Administradores** *(solo super_admin)* | Otorgar/revocar el rol admin a usuarios. |
 
 ### Relación app ↔ backoffice
 
@@ -310,7 +313,7 @@ El backoffice **modera lo que pasa en la app**: ve los usuarios/denuncias que ge
 - Flujo profesional: feed, presupuestos, finalizar trabajo, calificar, perfil con galería.
 - Chat en tiempo real con banner de presupuesto acordado.
 - Planes Free/Premium con límite de 2 trabajos activos en Free y gate Premium.
-- Backoffice: dashboard, usuarios (bloqueo), denuncias, inactivos, gestión de admins.
+- Backoffice: resumen, usuarios (bloqueo), acreditaciones, denuncias con decisión sobre el pago, retiros, pagos y comisiones, Premium y gestión de admins.
 - Build sin errores de tipos (`vue-tsc` + `vite build`).
 
 ### ⚠️ Lo que falta o está pendiente / simulado

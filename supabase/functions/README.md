@@ -40,12 +40,14 @@ clave de firma `x-signature`.
 1. `create-job-preference` registra el pago en `job_payments` (`pending`) con el monto
    leído de la base, la comisión y el neto del profesional. Si hay un beneficio por
    referidos disponible (`user_benefits`), aplica uno solo: primero el descuento del
-   cliente; si no hay, el trabajo sin comisión del profesional.
+   cliente; si no hay, el trabajo sin comisión del profesional. No cobra si el
+   profesional está bloqueado desde el backoffice.
 2. `mp-webhook` confirma el pago → `approved` (en garantía) → trabajo `in_progress`.
 3. Cuando el cliente confirma que el trabajo terminó, un trigger lo pasa a `released`
    (disponible en "Mis ganancias").
 4. Si se cancela antes, `refund-job-payment` lo reembolsa → `refunded`.
    Si hay una denuncia, el equipo la resuelve desde el backoffice (`admin_resolve_job_report`, ver `supabase/sql/15`): libera el pago o cancela el trabajo y lo reembolsa con esta misma función.
+   Si el reembolso falla (el trabajo queda cancelado con el pago en `approved`), el backoffice lo muestra como "Reembolso pendiente" en Pagos y comisiones, con un botón para reintentarlo.
 5. El profesional pide el retiro (`request_withdrawal`) y alguien de Zapp transfiere
    desde MP y lo marca como transferido (o lo rechaza) desde la pantalla Retiros del
    backoffice (`admin_resolve_withdrawal`, ver `supabase/sql/16`).

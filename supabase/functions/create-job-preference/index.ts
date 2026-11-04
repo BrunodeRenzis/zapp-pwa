@@ -102,8 +102,12 @@ Deno.serve(async (req) => {
         .select('platform_fee_percent, premium_fee_percent')
         .limit(1)
         .maybeSingle(),
-      admin.from('profiles').select('is_premium').eq('id', quote.professional_id).maybeSingle(),
+      admin.from('profiles').select('is_premium, is_blocked').eq('id', quote.professional_id).maybeSingle(),
     ])
+    // Bloqueado por el backoffice: no se le paga (la app ya no muestra sus presupuestos sin responder)
+    if (proProfile?.is_blocked === true) {
+      return json({ error: 'Este profesional no está disponible. Elegí otro presupuesto.' }, 400)
+    }
     // Los profesionales Premium pagan una comisión menor
     const feePercent = proProfile?.is_premium === true
       ? Number(settings?.premium_fee_percent ?? 5)
