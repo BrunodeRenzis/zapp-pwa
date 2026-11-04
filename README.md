@@ -210,7 +210,7 @@ Todo el backend vive en un único proyecto Supabase:
 | `roles` | Catálogo de roles administrativos (`admin`, `super_admin`). |
 | `user_roles` | Qué usuario tiene qué rol administrativo. **Es lo que da acceso al backoffice.** |
 | `reports` | Denuncias entre usuarios (denunciante, denunciado, motivo, evidencia). |
-| `notification_queue` | Cola de notificaciones push (ej. avisos a usuarios inactivos). |
+| `notification_queue` | Avisos a los usuarios (denuncia resuelta, retiro transferido, inactivos…). Se ven en la campana de la app (`supabase/sql/17`); el envío push está pendiente. |
 | `admin_audit_log` | Registro de acciones de los administradores. |
 | `push_tokens` | Tokens de dispositivos para notificaciones push *(pendiente de uso real)*. |
 
@@ -319,7 +319,7 @@ El backoffice **modera lo que pasa en la app**: ve los usuarios/denuncias que ge
 - **RLS**: revisar/cerrar policies de todas las tablas (especialmente la de `jobs` para el profesional asignado, y las tablas nuevas del backoffice).
 - **Políticas de Storage** para los buckets `job-photos`, `reports`, `licenses`.
 - **Columnas de finalización** en `jobs` (`completion_photos`, `completion_message`) — confirmar que estén creadas.
-- **Notificaciones push reales**: hoy solo se **encolan** en `notification_queue`; falta el envío efectivo.
+- **Notificaciones push reales**: los avisos de `notification_queue` se ven en la campana de la app, pero todavía no se mandan como push.
 
 ---
 
