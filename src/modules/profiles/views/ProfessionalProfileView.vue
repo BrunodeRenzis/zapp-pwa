@@ -19,6 +19,7 @@ import AppMenuRow from '@/shared/components/AppMenuRow.vue'
 import AppSection from '@/shared/components/AppSection.vue'
 import { useToast } from '@/shared/composables/useToast'
 import CategoryIcon from '@/shared/components/CategoryIcon.vue'
+import CategoryPicker from '@/shared/components/CategoryPicker.vue'
 import ProfileAvatar from '@/modules/profiles/components/ProfileAvatar.vue'
 import VerifiedIcon from '@/assets/icons/VerifiedIcon.vue'
 import CreateCertificationModal from '../components/CreateCertificationModal.vue'
@@ -181,6 +182,17 @@ const headerSubtitle = computed(() =>
 // Llegó al máximo de rubros de su plan (en el gratuito, 1)
 const catLimitReached = computed(() =>
   myCategories.value.length >= auth.planLimits.max_professional_categories
+)
+
+// Los que todavía puede sumar (el desplegable "Agregar otro rubro")
+const availableCategories = computed(() =>
+  allCategories.value.filter(c => !myCategories.value.includes(c.id))
+)
+// Rubros que ofrece, en el orden en que los cargó (los pausados también)
+const myCategoryList = computed(() =>
+  myCategories.value
+    .map(id => allCategories.value.find(c => c.id === id))
+    .filter((c): c is ServiceCategory => !!c)
 )
 
 function gateCategories() {
@@ -420,25 +432,37 @@ function openReplaceModal(certification: Certifications) {
             </button>
           </div>
           <AppSpinner v-if="loadingCats" size="sm" />
-          <div v-else class="flex flex-wrap gap-2">
-            <button
-              v-for="cat in allCategories"
-              :key="cat.id"
-              type="button"
-              :class="[
-                'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-button text-xs font-medium border transition-all',
-                visibleMyCategories.includes(cat.id)
-                  ? 'bg-terracota text-white border-terracota'
-                  : pausedCategories.includes(cat.id)
+          <div v-else class="flex flex-col gap-3">
+            <!-- Los que ofrece: se quitan con la X. Los pausados (se venció el Premium) no se borran -->
+            <div v-if="myCategoryList.length" class="flex flex-wrap gap-2">
+              <button
+                v-for="cat in myCategoryList"
+                :key="cat.id"
+                type="button"
+                :aria-label="pausedCategories.includes(cat.id) ? `${cat.name}, pausado: requiere Premium` : `Quitar ${cat.name}`"
+                :class="[
+                  'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-button text-xs font-medium border transition-all',
+                  pausedCategories.includes(cat.id)
                     ? 'bg-white text-azul-medio border-dashed border-terracota/50'
-                    : 'bg-white text-azul-medio border-azul-medio/25 hover:border-terracota/50'
-              ]"
-              @click="toggleCategory(cat.id)"
-            >
-              <CategoryIcon :name="cat.name" />
-              {{ cat.name }}
-              <PremiumBadge v-if="pausedCategories.includes(cat.id)" label="" sr-text="(pausado: requiere Premium)" />
-            </button>
+                    : 'bg-terracota text-white border-terracota hover:bg-terracota-dark'
+                ]"
+                @click="toggleCategory(cat.id)"
+              >
+                <CategoryIcon :name="cat.name" />
+                {{ cat.name }}
+                <PremiumBadge v-if="pausedCategories.includes(cat.id)" label="" sr-text="" />
+                <AppIcon v-else name="x" :size="13" />
+              </button>
+            </div>
+            <!-- Para sumar otro: elegirlo lo agrega (con el plan gratis, al llegar al límite avisa de Premium) -->
+            <CategoryPicker
+              v-if="availableCategories.length"
+              model-value=""
+              :categories="availableCategories"
+              :placeholder="myCategoryList.length ? 'Agregar otro rubro' : 'Elegí tu rubro'"
+              label="Agregar un rubro"
+              @update:model-value="toggleCategory"
+            />
           </div>
           <p v-if="!loadingCats && pausedCategories.length" class="text-xs text-azul-medio-dark leading-snug mt-3">
             Los rubros con <PremiumBadge label="" sr-text="rayo" /> quedaron pausados porque se venció tu Premium:
