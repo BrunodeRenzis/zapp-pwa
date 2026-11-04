@@ -5,6 +5,7 @@ import { useRouter, useRoute } from 'vue-router'
 import { supabase } from '@/lib/supabase'
 import { useAuthStore } from '@/modules/auth/store/auth.store'
 import { usePremiumGate } from '@/shared/composables/usePremiumGate'
+import { useLiveRefresh } from '@/shared/composables/useLiveRefresh'
 import { timeAgo, formatCurrency } from '@/shared/utils/formatters'
 import type { Profile, PortfolioItem, Certifications } from '@/types/database'
 import AppSpinner from '@/shared/components/AppSpinner.vue'
@@ -42,6 +43,7 @@ const loading = ref(true)
 
 const certifications = ref<Certifications[]>([])
 const allCategories = ref<{ id: string; name: string }[]>([])
+const usableCategoryIds = ref<Set<string>>(new Set())
 
 const fromJob = computed(() => route.query.fromJob as string | undefined)
 const quoteId = computed(() => route.query.q as string | undefined)
@@ -80,6 +82,30 @@ const certificationCategories = computed(() => {
   return Array.from(seen.values())
 })
 
+function setCertifications(data: Certifications[]) {
+  certifications.value = data.filter(c =>
+    profile.value?.is_premium || !c.category_id || usableCategoryIds.value.has(c.category_id)
+  )
+}
+
+async function refetchCertifications() {
+  const { data, error } = await supabase
+    .from('certifications')
+    .select('*')
+    .eq('professional_id', props.id)
+    .eq('is_checked', true)
+    .eq('is_active', true)
+    .order('created_at', { ascending: false })
+
+  if (error) throw error
+  setCertifications((data ?? []) as Certifications[])
+}
+
+useLiveRefresh(
+  () => [{ table: 'certifications', filter: `professional_id=eq.${props.id}` }],
+  refetchCertifications
+)
+
 onMounted(async () => {
   const [profileRes, portfolioRes, catsRes, reviewsRes, certsRes, allCatsRes] = await Promise.all([
     supabase.from('profiles').select('*').eq('id', props.id).single(),
@@ -115,7 +141,9 @@ onMounted(async () => {
   // Sin Premium se muestra solo su rubro principal (y sus acreditaciones)
   const services = usableServices(catsRes.data as { created_at: string; category: { id: string; name: string } | null }[] | null, profile.value?.is_premium)
   categories.value = services.map(s => s.category?.name).filter(Boolean) as string[]
-  const usableIds = new Set(services.map(s => s.category?.id))
+  const usableIds = new Set(
+    services.map(s => s.category?.id).filter((id): id is string => !!id)
+  )
   reviews.value = ((reviewsRes.data ?? []) as any[]).map(r => ({
     rating: r.rating,
     comment: r.comment,
@@ -124,8 +152,8 @@ onMounted(async () => {
   }))
 
   allCategories.value = (allCatsRes.data ?? []) as { id: string; name: string }[]
-  certifications.value = ((certsRes.data ?? []) as Certifications[])
-    .filter(c => profile.value?.is_premium || !c.category_id || usableIds.has(c.category_id))
+  usableCategoryIds.value = usableIds
+  setCertifications((certsRes.data ?? []) as Certifications[])
 
   // Si vengo desde un presupuesto, traigo el monto para el banner
   if (quoteId.value) {

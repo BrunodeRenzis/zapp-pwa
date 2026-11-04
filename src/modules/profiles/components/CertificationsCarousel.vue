@@ -15,6 +15,7 @@ const props = defineProps<{
   certifications: Certifications[]
   categories: { id: string; name: string }[]
   owner?: boolean
+  refetch?: () => Promise<void>
 }>()
 // Volver a subir una acreditación rechazada (solo en Mi perfil)
 defineEmits<{ replace: [certification: Certifications] }>()
@@ -67,7 +68,7 @@ const visible = computed(() =>
       :class="{ 'con-puntos': visible.length > 1 }"
     >
       <SwiperSlide v-for="certification in visible" :key="certification.id">
-        <CertificationCard :certification="certification" :owner="owner" @replace="$emit('replace', $event)" />
+        <CertificationCard @create="refetch?.()" :certification="certification" :owner="owner" @replace="$emit('replace', $event)" />
       </SwiperSlide>
     </Swiper>
   </div>

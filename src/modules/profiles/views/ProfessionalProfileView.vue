@@ -9,6 +9,7 @@ import { useRouter, useRoute } from 'vue-router'
 import { supabase } from '@/lib/supabase'
 import type { ServiceCategory, PortfolioItem, Certifications } from '@/types/database'
 import { usePremiumGate } from '@/shared/composables/usePremiumGate'
+import { useLiveRefresh } from '@/shared/composables/useLiveRefresh'
 import AppInput from '@/shared/components/AppInput.vue'
 import AppButton from '@/shared/components/AppButton.vue'
 import AppCard from '@/shared/components/AppCard.vue'
@@ -57,8 +58,6 @@ const replacingCertification = ref<Certifications | null>(null)
 watch(showCertificationModal, open => {
   if (!open) replacingCertification.value = null
 })
-
-// TODO Agregar validaciones a los campos
 
 const certificationCategories = computed(() => {
   const categories = new Map<string, ServiceCategory>()
@@ -311,13 +310,21 @@ async function toggleVisibility(item: PortfolioItem) {
 }
 
 async function refetchCertifications() {
-  const [{ data: certificationsData }] = await Promise.all([
+  const [{ data: certificationsData, error }] = await Promise.all([
     supabase.from('certifications').select('*').eq('professional_id', auth.user!.id),
     refetchProfessionalCategories()
   ])
 
+  if (error) throw error
   professionalCertifications.value = (certificationsData as Certifications[]) ?? []
 }
+
+useLiveRefresh(
+  () => auth.user?.id
+    ? [{ table: 'certifications', filter: `professional_id=eq.${auth.user.id}` }]
+    : [],
+  refetchCertifications
+)
 
 function handleAddCertificationClick() {
   replacingCertification.value = null
@@ -491,6 +498,7 @@ function openReplaceModal(certification: Certifications) {
               v-else
               :certifications="professionalCertifications"
               :categories="visibleCertificationCategories"
+              :refetch="refetchCertifications"
               owner
               @replace="openReplaceModal"
             />

@@ -2,7 +2,6 @@ import { onMounted, onUnmounted } from 'vue'
 import type { RealtimeChannel } from '@supabase/supabase-js'
 import { supabase } from '@/lib/supabase'
 
-// Tablas que la base publica en tiempo real (supabase/sql/08_tiempo_real.sql)
 export type LiveTable =
   | 'jobs'
   | 'job_quotes'
@@ -10,8 +9,9 @@ export type LiveTable =
   | 'withdrawal_requests'
   | 'profiles'
   | 'user_subscriptions'
-  | 'messages' // ya estaba publicada por el chat (supabase-setup.sql)
-  | 'notification_queue' // avisos de la campana (supabase/sql/17)
+  | 'messages'
+  | 'notification_queue'
+  | 'certifications'
 
 export interface LiveSource {
   table: LiveTable

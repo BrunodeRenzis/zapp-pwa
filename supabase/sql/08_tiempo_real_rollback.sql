@@ -14,7 +14,8 @@ begin
     'job_payments',
     'withdrawal_requests',
     'profiles',
-    'user_subscriptions'
+    'user_subscriptions',
+    'certifications'
   ]
   loop
     if exists (
