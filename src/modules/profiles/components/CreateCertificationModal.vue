@@ -346,10 +346,10 @@ async function submit() {
   <Teleport to="body">
     <div
       v-if="modelValue"
-      class="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/40 backdrop-blur-sm sm:p-4"
+      class="fixed inset-0 z-50 flex items-end sm:items-end justify-center bg-black/40 backdrop-blur-sm"
       @click.self="close"
     >
-      <div class="bg-white w-full max-w-md rounded-t-2xl sm:rounded-2xl max-h-[90vh] overflow-y-auto px-5 pt-5 pb-8">
+      <div class="bg-white w-full max-w-md rounded-t-2xl max-h-[90vh] overflow-y-auto px-5 pt-5 pb-8">
         <div class="w-10 h-1 bg-azul-medio/25 rounded-full mx-auto mb-4" aria-hidden="true" />
 
         <div class="flex items-center justify-between mb-4">
