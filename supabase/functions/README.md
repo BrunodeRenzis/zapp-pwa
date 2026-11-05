@@ -67,7 +67,8 @@ las functions los ven:
 | Secret | De dónde sale |
 |---|---|
 | `MERCADOPAGO_ACCESS_TOKEN` | Access Token del **Seller Test User** (cuentas de prueba de MP) |
-| `FRONTEND_URL` | URL del frontend para las `back_urls` (HTTPS para que funcione `auto_return`) |
+| `FRONTEND_URL` | URL del frontend por defecto para las `back_urls` (HTTPS para que funcione `auto_return`). La app manda su propia dirección (`return_origin`) y MercadoPago vuelve ahí, así cada uno vuelve a su sesión; `FRONTEND_URL` se usa si esa dirección no es conocida |
+| `RETURN_ORIGINS` | *(Opcional)* Más direcciones a las que puede volver MercadoPago, separadas por coma (ej. la de producción). `localhost`, `127.0.0.1`, la IP de la red local y ngrok ya se aceptan |
 
 > `SUPABASE_URL`, `SUPABASE_ANON_KEY` y `SUPABASE_SERVICE_ROLE_KEY` los inyecta
 > Supabase automáticamente; no hay que cargarlos.

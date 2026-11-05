@@ -55,7 +55,8 @@ Deno.serve(async (req) => {
       return json({ error: 'No autenticado' }, 401)
     }
 
-    const { job_id, quote_id } = await req.json().catch(() => ({}))
+    // return_origin: la dirección de la app desde donde se paga (ver returnOrigin)
+    const { job_id, quote_id, return_origin } = await req.json().catch(() => ({}))
     if (!job_id || !quote_id) return json({ error: 'Faltan job_id o quote_id' }, 400)
 
     const admin = createClient(supabaseUrl, serviceKey)
@@ -214,7 +215,7 @@ Deno.serve(async (req) => {
 
     // --- 4. Preferencia de MercadoPago ---------------------------------------
     const accessToken = Deno.env.get('MERCADOPAGO_ACCESS_TOKEN')!
-    const frontendUrl = Deno.env.get('FRONTEND_URL') ?? 'http://localhost:5173'
+    const frontendUrl = returnOrigin(return_origin)
     // MercadoPago solo acepta auto_return con back_urls HTTPS. En localhost se omite.
     const isHttps = frontendUrl.startsWith('https://')
     const base = `${frontendUrl}/client/jobs/${job.id}`
@@ -266,6 +267,27 @@ Deno.serve(async (req) => {
     return json({ error: 'Error interno', detail: String(e) }, 500)
   }
 })
+
+// Dirección a la que vuelve MercadoPago: la de la app desde donde se pagó, así cada uno vuelve a su
+// propia sesión (la sesión se guarda por dirección: localhost:5173 no es lo mismo que :5174, ni que
+// 127.0.0.1, la IP de la red o ngrok). Solo se acepta si es conocida; si no, FRONTEND_URL.
+// RETURN_ORIGINS (secreto opcional): más direcciones permitidas, separadas por coma (ej. la de producción).
+function returnOrigin(requested: unknown): string {
+  const fallback = (Deno.env.get('FRONTEND_URL') ?? 'http://localhost:5173').replace(/\/+$/, '')
+  if (typeof requested !== 'string') return fallback
+  let url: URL
+  try { url = new URL(requested) } catch { return fallback }
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') return fallback
+  const host = url.hostname
+  const known = [fallback, ...(Deno.env.get('RETURN_ORIGINS') ?? '').split(',')]
+    .map((o) => { try { return new URL(o.trim()).origin } catch { return '' } })
+    .filter(Boolean)
+  const local = host === 'localhost' || host === '127.0.0.1' || host === '[::1]'
+  // IP de la red de la casa (para probar desde el celular)
+  const lan = /^(10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+)$/.test(host)
+  const ngrok = url.protocol === 'https:' && /\.(ngrok-free\.app|ngrok-free\.dev|ngrok\.app|ngrok\.io)$/.test(host)
+  return local || lan || ngrok || known.includes(url.origin) ? url.origin : fallback
+}
 
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
