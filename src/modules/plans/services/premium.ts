@@ -37,7 +37,11 @@ export async function getPremiumPlan(isProfessional: boolean): Promise<Plan | nu
  * Equivale a lo que en la referencia hacía CheckoutController::iniciar().
  */
 export async function startPremiumCheckout(planId: string): Promise<string> {
-  const { data, error } = await invokeFunction<{ init_point: string }>('create-preference', { plan_id: planId })
+  const { data, error } = await invokeFunction<{ init_point: string }>('create-preference', {
+    plan_id: planId,
+    // MercadoPago vuelve a esta misma dirección, donde está la sesión
+    return_origin: window.location.origin
+  })
 
   if (error) {
     const detail = await functionErrorMessage(error)

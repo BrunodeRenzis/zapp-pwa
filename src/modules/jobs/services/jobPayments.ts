@@ -10,7 +10,12 @@ import type { JobPayment } from '@/types/database'
 
 /** Crea la preferencia del trabajo (server-side) y devuelve el init_point de MP. */
 export async function startJobCheckout(jobId: string, quoteId: string): Promise<string> {
-  const { data, error } = await invokeFunction<{ init_point: string }>('create-job-preference', { job_id: jobId, quote_id: quoteId })
+  const { data, error } = await invokeFunction<{ init_point: string }>('create-job-preference', {
+    job_id: jobId,
+    quote_id: quoteId,
+    // MercadoPago vuelve a esta misma dirección, donde está la sesión
+    return_origin: window.location.origin
+  })
 
   if (error) {
     const detail = await functionErrorMessage(error)
