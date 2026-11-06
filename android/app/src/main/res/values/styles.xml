@@ -13,6 +13,8 @@
         <item name="windowActionBar">false</item>
         <item name="windowNoTitle">true</item>
         <item name="android:background">@null</item>
+        <!-- Detrás de las barras del sistema se ve el azul de la app (no un blanco que esconde los íconos) -->
+        <item name="android:windowBackground">@color/zappBlue</item>
     </style>
 
 
