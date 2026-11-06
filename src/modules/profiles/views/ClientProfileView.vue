@@ -19,7 +19,6 @@ const { logout } = useAuth()
 const toast = useToast()
 
 const loading = ref(false)
-// El formulario de datos arranca plegado para no ocupar toda la pantalla
 const editOpen = ref(false)
 
 function profileToForm() {
@@ -35,13 +34,10 @@ function profileToForm() {
 
 const form = ref(profileToForm())
 
-// El perfil se recarga solo (tiempo real / al volver a la app): mientras el
-// usuario está editando no se le pisa lo que escribió
 watch(() => auth.profile, (p) => {
   if (p && !editOpen.value) form.value = profileToForm()
 })
 
-// Descarta lo que se editó y vuelve a plegar
 function cancelEdit() {
   form.value = profileToForm()
   editOpen.value = false
@@ -67,10 +63,8 @@ async function save() {
 </script>
 
 <template>
-  <!-- Orden: quién sos → Mi actividad → Mi cuenta → salir.
-       La separación entre bloques la da este contenedor (gap-6), no cada bloque. -->
+
   <div class="px-4 py-6 flex flex-col gap-6">
-    <!-- Encabezado: foto, nombre y rol; a la derecha, la calificación -->
     <div class="flex items-center gap-3">
       <ProfileAvatar :name="auth.profile?.full_name" :url="auth.profile?.avatar_url" tone="amarillo" />
       <div class="flex-1 min-w-0">
