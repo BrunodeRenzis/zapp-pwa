@@ -5,6 +5,7 @@ import { ref, computed, onMounted } from 'vue'
 import { useAuthStore } from '@/modules/auth/store/auth.store'
 import { useToast } from '@/shared/composables/useToast'
 import { formatDate } from '@/shared/utils/formatters'
+import { appOrigin, shareLink } from '@/lib/platform'
 import {
   MAX_REWARDED_REFERRALS,
   getMyReferralCode,
@@ -24,7 +25,7 @@ const code = ref('')
 const referrals = ref<Referral[]>([])
 const benefits = ref<UserBenefit[]>([])
 
-const shareUrl = computed(() => `${window.location.origin}/auth/register?ref=${code.value}`)
+const shareUrl = computed(() => `${appOrigin() || window.location.origin}/auth/register?ref=${code.value}`)
 // Lo que gana quien invita depende de SU rol
 const profileRoute = computed(() => auth.isProfessional ? '/professional/profile' : '/client/profile')
 const myReward = computed(() => auth.isProfessional ? 'un trabajo sin comisión' : '10% de descuento en un trabajo')
@@ -70,13 +71,13 @@ async function copyLink() {
 
 // En el celular abre el menú nativo (WhatsApp, etc.); si no hay, copia el link
 async function share() {
-  if (!navigator.share) return copyLink()
   try {
-    await navigator.share({
+    const shared = await shareLink({
       title: 'Zapp',
       text: `Sumate a Zapp con mi código ${code.value} y recibí un beneficio en tu primer trabajo.`,
       url: shareUrl.value
     })
+    if (!shared) return copyLink()
   } catch {
     // el usuario cerró el menú de compartir: no es un error
   }

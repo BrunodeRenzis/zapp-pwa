@@ -126,6 +126,42 @@ npx vue-tsc -b --noEmit   # chequea tipos sin generar archivos
 npm run build             # termina con "dist/sw.js" si todo salió bien
 ```
 
+### 4) App Android (APK) con Capacitor
+
+La misma base de código se empaqueta como app Android con [Capacitor](https://capacitorjs.com) (WebView nativo). **La PWA no cambia**: el build normal (`npm run dev` / `npm run build`) sigue igual; el APK usa su propio modo de build (`--mode android`), sin service worker.
+
+**Qué es distinto en la app nativa** (todo concentrado en [`src/lib/platform.ts`](src/lib/platform.ts) y [`src/lib/native.ts`](src/lib/native.ts); en el navegador cada helper hace lo de siempre):
+
+| Tema | Navegador / PWA | App Android |
+|---|---|---|
+| Dirección pública (`appOrigin()`) | `window.location.origin` | `VITE_APP_URL` (en el APK `origin` es `https://localhost`) |
+| Pago MercadoPago (`openCheckout()`) | Redirige la pestaña | Chrome Custom Tab; al volver consulta el estado del pago |
+| Compartir (`shareLink()`) | `navigator.share` o copiar link | Menú nativo de Android (plugin Share) |
+| Links `zapp://ruta` | — | Abren la app y navegan a `/ruta` |
+
+**Requisitos:** Android Studio (trae el JDK y el SDK). Variable opcional `VITE_APP_URL` en `.env` (ver `.env.example`).
+
+```bash
+npm run build:android     # type-check + build web (modo android) + cap sync
+npm run android:open      # abre el proyecto en Android Studio (Run ▶ para probar)
+
+# APK debug por línea de comandos (PowerShell, rutas de Windows):
+#   $env:JAVA_HOME="C:\Program Files\Android\Android Studio\jbr"
+#   cd android; .\gradlew assembleDebug
+# Resultado: android/app/build/outputs/apk/debug/app-debug.apk
+```
+
+> `android/local.properties` lo crea Android Studio (o a mano: `sdk.dir=C:/Users/<vos>/AppData/Local/Android/Sdk`, **con barras normales**). No se versiona.
+
+**Íconos y splash:** salen de `assets/` (`icon-only`, `icon-foreground`, `icon-background`, `splash`). Para regenerar: `npx capacitor-assets generate --android --assetPath assets`.
+
+**Pendiente antes de publicar en Google Play:**
+- **Volver de MercadoPago directo a la app (App Links):** necesita un dominio HTTPS propio. Agregar el dominio al `AndroidManifest.xml` (`autoVerify`) y publicar `/.well-known/assetlinks.json`. Mientras tanto, al cerrar la pestaña de pago la app consulta el estado del pago sola.
+- **Firmar el APK/AAB de release** (keystore propio; Google Play pide AAB: `.\gradlew bundleRelease`).
+- **Premium en Google Play:** Google suele exigir Play Billing para suscripciones digitales; hoy el Premium se cobra con MercadoPago.
+- **Notificaciones push** (FCM): no están implementadas ni en la PWA.
+- Si se usa el link de recuperación de contraseña desde la app, agregar `VITE_APP_URL` a las *Redirect URLs* de Supabase Auth.
+
 ---
 
 ## ✅ Funcionalidades implementadas
