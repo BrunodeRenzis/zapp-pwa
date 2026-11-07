@@ -1,5 +1,6 @@
 import { supabase } from '@/lib/supabase'
 import { invokeFunction, functionErrorMessage } from '@/lib/functions'
+import { appOrigin } from '@/lib/platform'
 import type { JobPayment } from '@/types/database'
 
 // =============================================================================
@@ -14,7 +15,7 @@ export async function startJobCheckout(jobId: string, quoteId: string): Promise<
     job_id: jobId,
     quote_id: quoteId,
     // MercadoPago vuelve a esta misma dirección, donde está la sesión
-    return_origin: window.location.origin
+    return_origin: appOrigin() || undefined
   })
 
   if (error) {

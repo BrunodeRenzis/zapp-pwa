@@ -1,4 +1,5 @@
 import { supabase } from '@/lib/supabase'
+import { appOrigin } from '@/lib/platform'
 import { useAuthStore } from '@/modules/auth/store/auth.store'
 import { useToast } from '@/shared/composables/useToast'
 import { useRouter } from 'vue-router'
@@ -164,7 +165,8 @@ export function useAuth() {
 
   async function requestPasswordReset(email: string) {
     const { error } = await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: `${window.location.origin}/auth/reset-password`
+      // En la app nativa sin VITE_APP_URL no se manda: Supabase usa su "Site URL"
+      ...(appOrigin() ? { redirectTo: `${appOrigin()}/auth/reset-password` } : {})
     })
     if (error) throw new Error(error.message)
   }

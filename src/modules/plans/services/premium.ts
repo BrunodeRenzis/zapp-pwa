@@ -1,5 +1,6 @@
 import { supabase } from '@/lib/supabase'
 import { invokeFunction, functionErrorMessage } from '@/lib/functions'
+import { appOrigin } from '@/lib/platform'
 import type { Plan } from '@/types/database'
 
 // =============================================================================
@@ -40,7 +41,7 @@ export async function startPremiumCheckout(planId: string): Promise<string> {
   const { data, error } = await invokeFunction<{ init_point: string }>('create-preference', {
     plan_id: planId,
     // MercadoPago vuelve a esta misma dirección, donde está la sesión
-    return_origin: window.location.origin
+    return_origin: appOrigin() || undefined
   })
 
   if (error) {

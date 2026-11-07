@@ -6,7 +6,9 @@ import { useAuthStore } from '@/modules/auth/store/auth.store'
 import { useToast } from '@/shared/composables/useToast'
 import { formatCurrency } from '@/shared/utils/formatters'
 import { usePlatformFee } from '@/shared/composables/usePlatformFee'
-import { startJobCheckout } from '@/modules/jobs/services/jobPayments'
+import { useRouter } from 'vue-router'
+import { openCheckout } from '@/lib/platform'
+import { startJobCheckout, getLatestJobPayment } from '@/modules/jobs/services/jobPayments'
 import { getActiveBenefit, clientDiscountFor } from '@/modules/referrals/services/referrals'
 import type { UserBenefit } from '@/types/database'
 import AppSpinner from '@/shared/components/AppSpinner.vue'
@@ -15,6 +17,7 @@ import AppSubHeader from '@/shared/components/AppSubHeader.vue'
 const props = defineProps<{ id: string; quoteId: string }>()
 const jobsStore = useJobsStore()
 const auth = useAuthStore()
+const router = useRouter()
 const toast = useToast()
 const { rates, loadFee } = usePlatformFee()
 
@@ -52,11 +55,29 @@ async function pay() {
   if (!job.value || !quote.value || paying.value) return
   paying.value = true
   try {
-    window.location.href = await startJobCheckout(job.value.id, quote.value.id)
+    // Navegador: salimos hacia MercadoPago. App nativa: se abre aparte y acá volvemos al cerrarlo.
+    const outcome = await openCheckout(await startJobCheckout(job.value.id, quote.value.id))
+    if (outcome === 'closed') {
+      await onCheckoutClosed()
+      paying.value = false
+    }
   } catch (err: unknown) {
     toast.error(err instanceof Error ? err.message : 'Error al iniciar el pago')
     paying.value = false // en éxito no reseteamos porque ya navegamos afuera
   }
+}
+
+// App nativa: el usuario cerró la pestaña de MercadoPago sin pasar por un link de
+// retorno. Si el webhook ya confirmó el pago vamos a la pantalla de resultado.
+async function onCheckoutClosed() {
+  for (let i = 0; i < 4; i++) {
+    const payment = await getLatestJobPayment(props.id)
+    if (payment?.status === 'approved' || payment?.status === 'released') {
+      return router.push({ name: 'client-payment-approved', params: { id: props.id, quoteId: props.quoteId } })
+    }
+    await new Promise((r) => setTimeout(r, 1500))
+  }
+  toast.info('Si ya pagaste, el trabajo arranca en unos instantes.')
 }
 </script>
 

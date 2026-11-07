@@ -2,6 +2,8 @@
 import AppSubHeader from '@/shared/components/AppSubHeader.vue'
 import AppIcon from '@/shared/components/AppIcon.vue'
 import { computed, ref, onMounted } from 'vue'
+import { useRouter } from 'vue-router'
+import { openCheckout } from '@/lib/platform'
 import { useAuthStore, FREE_PLAN } from '@/modules/auth/store/auth.store'
 import { useToast } from '@/shared/composables/useToast'
 import { usePlatformFee } from '@/shared/composables/usePlatformFee'
@@ -10,6 +12,7 @@ import { getPremiumPlan, startPremiumCheckout, cancelSubscription } from '@/modu
 import type { Plan } from '@/types/database'
 
 const auth = useAuthStore()
+const router = useRouter()
 const toast = useToast()
 const { rates, loadFee } = usePlatformFee()
 
@@ -66,11 +69,28 @@ async function onSubscribe() {
     if (!premiumPlan.value) throw new Error('No encontramos el plan Premium.')
 
     const initPoint = await startPremiumCheckout(premiumPlan.value.id)
-    window.location.href = initPoint // salimos hacia MercadoPago
+    // Navegador: salimos hacia MercadoPago. App nativa: se abre aparte y acá volvemos al cerrarlo.
+    if (await openCheckout(initPoint) === 'closed') {
+      await onCheckoutClosed()
+      loading.value = false
+    }
   } catch (e) {
     toast.error(e instanceof Error ? e.message : 'No pudimos iniciar el pago.')
     loading.value = false // en éxito no reseteamos porque ya navegamos afuera
   }
+}
+
+// App nativa: el usuario cerró la pestaña de MercadoPago sin pasar por un link de
+// retorno. Si el webhook ya acreditó el Premium vamos a la pantalla de resultado.
+async function onCheckoutClosed() {
+  for (let i = 0; i < 4; i++) {
+    await Promise.all([auth.fetchProfile(), auth.fetchPlan()])
+    if (auth.isPremium) {
+      return router.push(`${isPro.value ? '/professional' : '/client'}/plans/checkout/success`)
+    }
+    await new Promise((r) => setTimeout(r, 1500))
+  }
+  toast.info('Si ya pagaste, tu Premium se activa en unos instantes.')
 }
 
 interface Row { label: string; free: string; premium: string }
