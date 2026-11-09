@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import AppEmptyState from '@/shared/components/AppEmptyState.vue'
 import AppIcon from '@/shared/components/AppIcon.vue'
+import { LIMITS } from '@/shared/utils/validation'
 import { ref, computed, onMounted, watch } from 'vue'
 import { onClickOutside } from '@vueuse/core'
 import { useRouter, useRoute } from 'vue-router'
@@ -265,6 +266,7 @@ const filtered = computed(() => {
         v-model="search"
         type="text"
         placeholder="Buscar oficio o profesional..."
+        :maxlength="LIMITS.search"
         class="w-full rounded-full border border-azul-medio/20 bg-white pl-10 pr-4 py-2.5 text-sm text-dark placeholder:text-azul-medio/40 focus:outline-none focus:ring-2 focus:ring-azul-acero"
       />
     </div>

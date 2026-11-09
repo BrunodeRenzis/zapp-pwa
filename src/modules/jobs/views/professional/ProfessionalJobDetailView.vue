@@ -21,6 +21,7 @@ import ReportJobModal from '@/modules/jobs/components/ReportJobModal.vue'
 import PremiumBadge from '@/shared/components/PremiumBadge.vue'
 import AppIcon from '@/shared/components/AppIcon.vue'
 import { useLiveRefresh } from '@/shared/composables/useLiveRefresh'
+import { supabase } from '@/lib/supabase'
 import JobOptionsSheet from '@/modules/jobs/components/JobOptionsSheet.vue'
 
 const props = defineProps<{ id: string }>()
@@ -60,7 +61,8 @@ onMounted(async () => {
   }
   const [counts, enCurso] = await Promise.all([
     jobsStore.quoteCounts([props.id]),
-    me && !auth.isPremium ? jobsStore.activeJobsCount(me) : Promise.resolve(0)
+    me && !auth.isPremium ? jobsStore.activeJobsCount(me) : Promise.resolve(0),
+    loadMyReview()
   ])
   quotesCount.value = counts[props.id] ?? 0
   activeCount.value = enCurso
@@ -82,6 +84,10 @@ useLiveRefresh(
 const job = computed(() => jobsStore.currentJob)
 const myQuote = computed(() => job.value?.quotes?.find(q => q.professional_id === auth.user?.id))
 const canQuote = computed(() => job.value?.status === 'open' || job.value?.status === 'quoted')
+// Solo presupuesta quien ya verificó el backoffice (la base también lo controla: SQL 19).
+// false = rechazado; null = todavía sin revisar, o se le vencieron las acreditaciones.
+const isVerified = computed(() => auth.profile?.is_verified === true)
+const verificationRejected = computed(() => auth.profile?.is_verified === false)
 const isSelectedPro = computed(() => job.value?.selected_professional_id === auth.user?.id)
 const isActiveWork = computed(() => isSelectedPro.value && job.value?.status === 'in_progress')
 // Solicitud directa aceptada: el cliente todavía no pagó, así que no se puede finalizar
@@ -108,6 +114,24 @@ const answeredReport = computed(() =>
   !!clientReport.value && reports.value.some(r => r.mine && r.created_at >= clientReport.value!.created_at)
 )
 const showResponseModal = ref(false)
+
+// Mi calificación al cliente en este trabajo (se califica una sola vez; suele ser al finalizar)
+const myReview = ref<{ rating: number } | null>(null)
+const reviewChecked = ref(false)
+async function loadMyReview() {
+  const me = auth.user?.id
+  if (!me) return
+  const { data } = await supabase
+    .from('reviews')
+    .select('rating')
+    .eq('job_id', props.id)
+    .eq('reviewer_id', me)
+    .limit(1)
+    .maybeSingle()
+  myReview.value = data
+  reviewChecked.value = true
+}
+
 async function loadReports() {
   reports.value = isSelectedPro.value ? await fetchJobReports(props.id) : []
 }
@@ -145,7 +169,8 @@ const progress = computed(() =>
     : proJobProgress(job.value!, {
         meId: auth.user?.id,
         myQuoteStatus: myQuote.value?.status,
-        clientName: clientPerson.value?.name
+        clientName: clientPerson.value?.name,
+        rated: !!myReview.value
       })
 )
 
@@ -176,6 +201,7 @@ const MAX_UNPUBLISHED_JOBS = Number(import.meta.env.VITE_MAX_UNPUBLISHED_JOBS) |
 // galería, ni más trabajos en curso de los que permite el plan.
 async function requestQuote() {
   if (!auth.user?.id) return
+  if (!isVerified.value) return
   const [pendientes, enCurso] = await Promise.all([
     jobsStore.unpublishedCompletedCount(auth.user.id),
     jobsStore.activeJobsCount(auth.user.id)
@@ -293,14 +319,38 @@ async function requestCancel() {
       </div>
 
       <!-- CTA Enviar presupuesto -->
-      <button
-        v-if="!myQuote && canQuote"
-        class="w-full bg-azul-acero hover:bg-azul-acero-dark text-white font-semibold py-3.5 rounded-button transition-colors active:scale-[0.99] mt-4 flex items-center justify-center gap-2"
-        @click="requestQuote"
-      >
-        Enviar presupuesto
-        <PremiumBadge v-if="quoteLimitReached" />
-      </button>
+      <template v-if="!myQuote && canQuote">
+        <button
+          v-if="isVerified"
+          class="w-full bg-azul-acero hover:bg-azul-acero-dark text-white font-semibold py-3.5 rounded-button transition-colors active:scale-[0.99] mt-4 flex items-center justify-center gap-2"
+          @click="requestQuote"
+        >
+          Enviar presupuesto
+          <PremiumBadge v-if="quoteLimitReached" />
+        </button>
+        <!-- Sin verificar: todavía no puede presupuestar -->
+        <div v-else class="mt-4 rounded-xl border border-azul-medio/20 bg-azul-medio/10 px-3.5 py-3">
+          <p class="flex items-center gap-2 text-sm font-bold text-dark">
+            <AppIcon name="shield" :size="16" class="text-azul-acero" />
+            Todavía no podés presupuestar
+          </p>
+          <p class="mt-1.5 text-xs leading-snug text-azul-medio-dark">
+            <template v-if="verificationRejected">
+              No pudimos verificar tu perfil. Subí una matrícula o certificado vigente para que lo volvamos a revisar.
+            </template>
+            <template v-else>
+              Primero el equipo de Zapp tiene que verificar tu perfil. Si todavía no subiste tu matrícula o certificado, subilo desde tus acreditaciones.
+            </template>
+          </p>
+          <RouterLink
+            to="/professional/profile?seccion=acreditaciones"
+            class="mt-2 inline-flex items-center gap-1 text-sm font-semibold text-azul-acero hover:underline"
+          >
+            Ver mis acreditaciones
+            <AppIcon name="chevron-right" :size="14" />
+          </RouterLink>
+        </div>
+      </template>
 
       <!-- Acciones de trabajo en proceso -->
       <template v-if="isActiveWork">
@@ -350,8 +400,12 @@ async function requestCancel() {
       </template>
 
       <!-- Completado: ir al chat / calificar -->
-      <div v-if="job.status === 'completed' && isSelectedPro" class="mt-4">
-        <AppButton variant="secondary" full @click="router.push(`/professional/jobs/${job.id}/rate-client`)">
+      <div v-if="job.status === 'completed' && isSelectedPro && reviewChecked" class="mt-4">
+        <p v-if="myReview" class="flex items-center justify-center gap-1.5 py-2 text-sm text-azul-medio">
+          <AppIcon name="star" :size="16" class="text-amarillo-dark" />
+          Ya calificaste a {{ clientPerson?.name.split(' ')[0] ?? 'el cliente' }} con {{ myReview.rating }} de 5
+        </p>
+        <AppButton v-else variant="secondary" full @click="router.push(`/professional/jobs/${job.id}/rate-client`)">
           <AppIcon name="star" :size="16" />
           Calificar al cliente
         </AppButton>

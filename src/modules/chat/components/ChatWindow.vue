@@ -9,6 +9,7 @@ import AppSpinner from '@/shared/components/AppSpinner.vue'
 import AppIcon from '@/shared/components/AppIcon.vue'
 import CategoryIcon from '@/shared/components/CategoryIcon.vue'
 import BrandPattern from '@/shared/components/BrandPattern.vue'
+import { LIMITS } from '@/shared/utils/validation'
 
 const props = defineProps<{
   conversation: Conversation
@@ -165,6 +166,7 @@ function send() {
           v-model="input"
           rows="1"
           placeholder="Escribí un mensaje…"
+          :maxlength="LIMITS.chatMessage"
           aria-label="Mensaje"
           class="flex-1 rounded-3xl border border-azul-medio/25 bg-crema/40 px-4 py-2.5 text-sm text-dark placeholder:text-azul-medio/70 focus:outline-none focus:ring-2 focus:ring-azul-acero focus:border-transparent resize-none overflow-y-hidden max-h-[120px]"
           @input="autoGrow"

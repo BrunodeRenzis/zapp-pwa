@@ -7,6 +7,8 @@ import { useToast } from '@/shared/composables/useToast'
 import { toSpanishError } from '@/lib/errorMessages'
 import AppButton from '@/shared/components/AppButton.vue'
 import AppInput from '@/shared/components/AppInput.vue'
+import { useFormErrors } from '@/shared/composables/useFormErrors'
+import { LIMITS, newPasswordError, passwordConfirmError } from '@/shared/utils/validation'
 
 // Mismo texto del diseño, para el link que no sirve (vencido o ya usado)
 const LINK_INVALIDO = 'El link de recuperación es inválido o expiró. Pedí uno nuevo.'
@@ -46,21 +48,14 @@ onMounted(async () => {
   }
 })
 
+// La misma regla que al registrarse: al menos 8 caracteres, con letras y números
+const { errors, touch, validate } = useFormErrors({
+  password: () => newPasswordError(password.value),
+  confirm: () => passwordConfirmError(password.value, confirmPassword.value)
+})
+
 async function handleResetPassword() {
-  if (!password.value || !confirmPassword.value) {
-    toast.error('Completá todos los campos')
-    return
-  }
-
-  if (password.value !== confirmPassword.value) {
-    toast.error('Las contraseñas no coinciden')
-    return
-  }
-
-  if (password.value.length < 6) {
-    toast.error('La contraseña debe tener al menos 6 caracteres')
-    return
-  }
+  if (!(await validate())) return
 
   loading.value = true
   try {
@@ -94,22 +89,31 @@ async function handleResetPassword() {
       </AppButton>
     </template>
 
-    <form v-else-if="isValidLink" class="flex flex-col gap-4" @submit.prevent="handleResetPassword">
+    <form v-else-if="isValidLink" novalidate class="flex flex-col gap-4" @submit.prevent="handleResetPassword">
       <AppInput
         v-model="password"
         label="Nueva contraseña"
         type="password"
         placeholder="••••••••"
+        hint="Al menos 8 caracteres, con letras y números"
+        :error="errors.password"
+        :maxlength="LIMITS.passwordMax"
+        autocomplete="new-password"
         required
+        @blur="touch('password')"
       />
       <AppInput
         v-model="confirmPassword"
         label="Confirmar contraseña"
         type="password"
         placeholder="••••••••"
+        :error="errors.confirm"
+        :maxlength="LIMITS.passwordMax"
+        autocomplete="new-password"
         required
+        @blur="touch('confirm')"
       />
-      <AppButton type="submit" variant="secondary" full size="lg" :loading="loading" :disabled="!password || !confirmPassword">
+      <AppButton type="submit" variant="secondary" full size="lg" :loading="loading">
         Actualizar contraseña
       </AppButton>
     </form>

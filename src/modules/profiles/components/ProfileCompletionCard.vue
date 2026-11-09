@@ -81,7 +81,7 @@ const notices = computed<Notice[]>(() => {
     list.push({
       kind: 'vencido', icon: 'clock', tone: 'rojo',
       title: 'Tu acreditación venció',
-      text: 'Subí la renovada para volver a aparecer en las búsquedas de los clientes.',
+      text: 'Subí la renovada para volver a presupuestar y a aparecer en las búsquedas de los clientes.',
       action: { label: 'Subir la renovada', to: ACREDITACIONES }
     })
   } else if (p.is_verified !== true) {
@@ -97,7 +97,7 @@ const notices = computed<Notice[]>(() => {
       list.push({
         kind: 'verificar', icon: 'shield', tone: 'azul',
         title: 'Verificá tu perfil',
-        text: 'Subí tu matrícula o certificado: hasta que lo aprobemos, no aparecés en las búsquedas de los clientes.',
+        text: 'Subí tu matrícula o certificado: hasta que lo aprobemos, no podés presupuestar ni aparecés en las búsquedas de los clientes.',
         action: { label: 'Subir matrícula', to: ACREDITACIONES }
       })
     }
@@ -116,7 +116,7 @@ const notices = computed<Notice[]>(() => {
     list.push({
       kind: 'revision', icon: 'clock', tone: 'neutral',
       title: 'Tu perfil está en revisión',
-      text: 'Estamos revisando tu acreditación. Cuando la aprobemos, vas a aparecer en las búsquedas de los clientes.'
+      text: 'Estamos revisando tu acreditación. Cuando la aprobemos, vas a poder presupuestar y aparecer en las búsquedas de los clientes.'
     })
   }
 

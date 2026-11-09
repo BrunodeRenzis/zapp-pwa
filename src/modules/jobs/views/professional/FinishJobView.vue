@@ -13,6 +13,8 @@ import JobPerson from '@/modules/jobs/components/JobPerson.vue'
 import AppSpinner from '@/shared/components/AppSpinner.vue'
 import AppSubHeader from '@/shared/components/AppSubHeader.vue'
 import PhotoPicker from '@/shared/components/PhotoPicker.vue'
+import AppTextarea from '@/shared/components/AppTextarea.vue'
+import { LIMITS } from '@/shared/utils/validation'
 
 const props = defineProps<{ id: string }>()
 const router = useRouter()
@@ -137,11 +139,12 @@ async function markDone() {
 
         <!-- Mensaje -->
         <h3 class="text-sm font-semibold text-azul-acero mb-2">Mensaje</h3>
-        <textarea
+        <AppTextarea
           v-model="message"
-          rows="4"
+          :rows="4"
           placeholder="Contale al cliente cómo y cuándo lo resolviste"
-          class="w-full rounded-md border border-azul-gris/25 bg-white px-3 py-2.5 text-sm text-dark placeholder:text-azul-gris/40 transition focus:outline-none focus:ring-2 focus:ring-azul-acero hover:border-azul-gris/40 resize-none mb-5"
+          :maxlength="LIMITS.finishMessage"
+          class="mb-5"
         />
 
         <button

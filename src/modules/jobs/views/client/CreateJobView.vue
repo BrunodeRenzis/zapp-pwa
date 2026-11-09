@@ -9,6 +9,9 @@ import { usePremiumGate } from '@/shared/composables/usePremiumGate'
 import type { CreateJobForm } from '@/modules/jobs/types'
 import LocationPicker from '@/modules/jobs/components/LocationPicker.vue'
 import AppInput from '@/shared/components/AppInput.vue'
+import AppTextarea from '@/shared/components/AppTextarea.vue'
+import { useFormErrors } from '@/shared/composables/useFormErrors'
+import { LIMITS, textError, placeError, addressError } from '@/shared/utils/validation'
 import CategoryPicker from '@/shared/components/CategoryPicker.vue'
 import PremiumBadge from '@/shared/components/PremiumBadge.vue'
 import AppSubHeader from '@/shared/components/AppSubHeader.vue'
@@ -52,6 +55,17 @@ const form = ref<CreateJobForm>({
   longitude: auth.profile?.longitude ?? null
 })
 
+// Al tocar "Publicar" se marca lo que falta o está mal. La ubicación viene del perfil
+// y se puede cambiar; sin ciudad los profesionales de la zona no lo encuentran.
+const { errors, touch, validate } = useFormErrors({
+  category_id: () => (form.value.category_id ? undefined : 'Elegí el rubro.'),
+  title: () => textError(form.value.title, { required: 'Escribí un título.', min: 5, max: LIMITS.jobTitle }),
+  description: () => textError(form.value.description, { required: 'Contá qué necesitás.', min: 10, max: LIMITS.jobDescription }),
+  city: () => placeError(form.value.city, 'ciudad'),
+  province: () => placeError(form.value.province, 'provincia'),
+  address: () => addressError(form.value.address, false)
+})
+
 onMounted(async () => {
   jobsStore.fetchCategories()
   if (auth.user?.id) {
@@ -88,18 +102,19 @@ async function submit() {
     gate(`Alcanzaste el límite de ${maxJobs.value} trabajos activos simultáneos del plan gratuito. Con Premium podés publicar sin límites.`)
     return
   }
+  if (!(await validate())) return
   loading.value = true
   try {
     const photos = await uploadPhotos()
     const job = await jobsStore.createJob({
       client_id: auth.user.id,
       category_id: form.value.category_id,
-      title: form.value.title,
-      description: form.value.description,
+      title: form.value.title.trim().replace(/\s+/g, ' '),
+      description: form.value.description.trim(),
       urgency: form.value.urgency,
-      city: form.value.city || null,
-      province: form.value.province || null,
-      address: form.value.address || null,
+      city: form.value.city.trim() || null,
+      province: form.value.province.trim() || null,
+      address: form.value.address.trim() || null,
       latitude: form.value.latitude,
       longitude: form.value.longitude,
       photos
@@ -118,7 +133,7 @@ async function submit() {
     <AppSubHeader title="Publicar trabajo" fallback="/client/jobs" />
 
     <!-- Body -->
-    <form class="flex-1 min-h-0 overflow-y-auto px-4 py-5 flex flex-col gap-5" @submit.prevent="submit">
+    <form novalidate class="flex-1 min-h-0 overflow-y-auto px-4 py-5 flex flex-col gap-5" @submit.prevent="submit">
       <!-- Alerta límite de plan -->
       <div v-if="jobLimitReached" class="p-4 bg-amarillo/10 border border-amarillo/30 rounded-xl">
         <p class="font-semibold text-dark text-sm">Límite de trabajos alcanzado</p>
@@ -130,24 +145,39 @@ async function submit() {
       <!-- Rubro -->
       <div>
         <label class="text-sm font-medium text-azul-gris block mb-1">Rubro</label>
-        <CategoryPicker v-model="form.category_id" :categories="jobsStore.categories" placeholder="¿Qué tipo de trabajo es?" />
+        <CategoryPicker
+          v-model="form.category_id"
+          :categories="jobsStore.categories"
+          placeholder="¿Qué tipo de trabajo es?"
+          :invalid="!!errors.category_id"
+        />
+        <p v-if="errors.category_id" class="text-xs text-red-500 mt-1" role="alert">{{ errors.category_id }}</p>
       </div>
 
       <!-- Título -->
       <div>
         <label class="text-sm font-medium text-azul-gris block mb-1">Título</label>
-        <AppInput v-model="form.title" placeholder="Ej: Pérdida de agua bajo la pileta" required />
+        <AppInput
+          v-model="form.title"
+          placeholder="Ej: Pérdida de agua bajo la pileta"
+          :error="errors.title"
+          :maxlength="LIMITS.jobTitle"
+          required
+          @blur="touch('title')"
+        />
       </div>
 
       <!-- Descripción -->
       <div>
         <label class="text-sm font-medium text-azul-gris block mb-1">Descripción</label>
-        <textarea
+        <AppTextarea
           v-model="form.description"
-          rows="4"
+          :rows="4"
           placeholder="Contanos qué pasó, hace cuánto, etc."
+          :maxlength="LIMITS.jobDescription"
+          :error="errors.description"
           required
-          class="w-full rounded-md border border-azul-gris/25 bg-white px-3 py-2.5 text-sm text-dark placeholder:text-azul-gris/40 transition focus:outline-none focus:ring-2 focus:ring-azul-acero hover:border-azul-gris/40 resize-none"
+          @blur="touch('description')"
         />
       </div>
 
@@ -184,7 +214,11 @@ async function submit() {
       <!-- Ubicación -->
       <div>
         <label class="text-sm font-medium text-azul-gris block mb-1">Ubicación</label>
-        <LocationPicker v-model="form" />
+        <LocationPicker
+          v-model="form"
+          :errors="{ city: errors.city, province: errors.province, address: errors.address }"
+          @blur="touch"
+        />
       </div>
     </form>
 
@@ -192,7 +226,7 @@ async function submit() {
     <div class="shrink-0 px-4 py-4 bg-crema border-t border-azul-medio/10">
       <button
         class="w-full bg-azul-acero hover:bg-azul-acero-dark disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold py-3.5 rounded-button transition-colors active:scale-[0.99] flex items-center justify-center gap-2"
-        :disabled="loading || (!jobLimitReached && (!form.category_id || !form.title || !form.description))"
+        :disabled="loading"
         @click="submit"
       >
         <svg v-if="loading" class="animate-spin h-4 w-4" viewBox="0 0 24 24" fill="none">

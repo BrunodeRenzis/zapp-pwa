@@ -12,6 +12,9 @@ import AppSpinner from '@/shared/components/AppSpinner.vue'
 import CategoryPicker from '@/shared/components/CategoryPicker.vue'
 import AppSubHeader from '@/shared/components/AppSubHeader.vue'
 import PhotoPicker from '@/shared/components/PhotoPicker.vue'
+import AppTextarea from '@/shared/components/AppTextarea.vue'
+import { useFormErrors } from '@/shared/composables/useFormErrors'
+import { LIMITS, textError } from '@/shared/utils/validation'
 
 const props = defineProps<{ id: string }>()
 const router = useRouter()
@@ -79,8 +82,15 @@ async function uploadPhotos(): Promise<string[]> {
   return urls
 }
 
+// Al tocar "Enviar solicitud" se marca lo que falta o está mal
+const { errors, touch, validate } = useFormErrors({
+  category_id: () => (form.value.category_id ? undefined : 'Elegí el rubro.'),
+  description: () => textError(form.value.description, { required: 'Contale qué necesitás.', min: 10, max: LIMITS.jobDescription })
+})
+
 async function submit() {
-  if (!auth.user?.id || !pro.value || !form.value.category_id || !form.value.description.trim()) return
+  if (!auth.user?.id || !pro.value) return
+  if (!(await validate())) return
   submitting.value = true
   try {
     const photos = await uploadPhotos()
@@ -117,7 +127,7 @@ async function submit() {
     <AppSpinner v-if="loading" class="py-16" />
 
     <template v-else>
-      <form class="flex-1 min-h-0 overflow-y-auto px-4 py-5 flex flex-col gap-5" @submit.prevent="submit">
+      <form novalidate class="flex-1 min-h-0 overflow-y-auto px-4 py-5 flex flex-col gap-5" @submit.prevent="submit">
         <!-- A quién -->
         <div v-if="pro" class="flex items-center gap-3 bg-white rounded-2xl border border-azul-medio/10 p-3.5">
           <div class="w-11 h-11 rounded-full bg-azul-medio/10 flex items-center justify-center overflow-hidden shrink-0">
@@ -138,18 +148,21 @@ async function submit() {
         <!-- Rubro -->
         <div v-if="rubros.length > 1">
           <label class="text-sm font-medium text-azul-gris block mb-1">Rubro</label>
-          <CategoryPicker v-model="form.category_id" :categories="rubros" />
+          <CategoryPicker v-model="form.category_id" :categories="rubros" :invalid="!!errors.category_id" />
+          <p v-if="errors.category_id" class="text-xs text-red-500 mt-1" role="alert">{{ errors.category_id }}</p>
         </div>
 
         <!-- Descripción -->
         <div>
           <label class="text-sm font-medium text-azul-gris block mb-1">Descripción del problema</label>
-          <textarea
+          <AppTextarea
             v-model="form.description"
-            rows="5"
+            :rows="5"
             placeholder="Contale con el mayor detalle posible qué necesitás..."
+            :maxlength="LIMITS.jobDescription"
+            :error="errors.description"
             required
-            class="w-full rounded-md border border-azul-gris/25 bg-white px-3 py-2.5 text-sm text-dark placeholder:text-azul-gris/40 transition focus:outline-none focus:ring-2 focus:ring-azul-acero hover:border-azul-gris/40 resize-none"
+            @blur="touch('description')"
           />
         </div>
 
@@ -184,7 +197,7 @@ async function submit() {
       <div class="shrink-0 px-4 py-4 bg-crema border-t border-azul-medio/10">
         <button
           class="w-full bg-azul-acero hover:bg-azul-acero-dark disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold py-3.5 rounded-button transition-colors active:scale-[0.99] flex items-center justify-center gap-2"
-          :disabled="!form.category_id || !form.description.trim() || submitting"
+          :disabled="submitting"
           @click="submit"
         >
           <svg v-if="submitting" class="animate-spin h-4 w-4" viewBox="0 0 24 24" fill="none">

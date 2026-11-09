@@ -8,6 +8,8 @@ import { useToast } from '@/shared/composables/useToast'
 import AppSpinner from '@/shared/components/AppSpinner.vue'
 import StarRating from '@/shared/components/StarRating.vue'
 import AppSubHeader from '@/shared/components/AppSubHeader.vue'
+import AppTextarea from '@/shared/components/AppTextarea.vue'
+import { LIMITS } from '@/shared/utils/validation'
 
 const props = defineProps<{ id: string }>()
 const router = useRouter()
@@ -22,13 +24,30 @@ const comment = ref('')
 const tags = ref<string[]>([])
 const allTags = ['Pago puntual', 'Buena comunicación', 'Flexible']
 
+// Cada trabajo se califica una sola vez: si ya lo calificó (por ejemplo al finalizarlo),
+// se muestra lo que puso en vez del formulario.
+const existingReview = ref<{ rating: number; comment: string | null } | null>(null)
+
+async function loadExistingReview() {
+  if (!auth.user?.id) return
+  const { data } = await supabase
+    .from('reviews')
+    .select('rating, comment')
+    .eq('job_id', props.id)
+    .eq('reviewer_id', auth.user.id)
+    .limit(1)
+    .maybeSingle()
+  existingReview.value = data
+}
+
 onMounted(async () => {
-  await jobsStore.fetchJob(props.id)
+  await Promise.all([jobsStore.fetchJob(props.id), loadExistingReview()])
   loading.value = false
 })
 
 const job = computed(() => jobsStore.currentJob)
 const clientName = computed(() => (job.value?.client as any)?.full_name ?? 'Cliente')
+const clientFirstName = computed(() => clientName.value.split(' ')[0])
 
 function toggleTag(t: string) {
   tags.value = tags.value.includes(t) ? tags.value.filter(x => x !== t) : [...tags.value, t]
@@ -46,6 +65,12 @@ async function submit() {
       rating: rating.value,
       comment: (tagsPrefix + comment.value.trim()).trim() || null
     })
+    // 23505 = ya había una reseña suya de este trabajo (por ejemplo, desde otra pestaña)
+    if (error?.code === '23505') {
+      await loadExistingReview()
+      toast.info(`Ya habías calificado a ${clientFirstName.value} en este trabajo.`)
+      return
+    }
     if (error) throw new Error(error.message)
     router.replace('/professional/review-sent')
   } catch (err: unknown) {
@@ -71,6 +96,20 @@ async function submit() {
       <h2 class="text-lg font-bold text-dark">{{ clientName }}</h2>
       <p class="text-xs text-azul-medio mb-6">{{ job.category?.name }} · {{ job.city }}</p>
 
+      <!-- Ya lo calificó: se ve lo que puso -->
+      <template v-if="existingReview">
+        <h3 class="text-base font-bold text-azul-acero mb-3">Ya calificaste a {{ clientFirstName }}</h3>
+        <StarRating :model-value="existingReview.rating" readonly size="lg" class="mb-5" />
+        <p
+          v-if="existingReview.comment"
+          class="w-full rounded-md border border-azul-medio/15 bg-white px-4 py-3 text-sm text-azul-gris"
+        >
+          {{ existingReview.comment }}
+        </p>
+        <p class="mt-4 text-center text-xs text-azul-medio">Cada trabajo se califica una sola vez.</p>
+      </template>
+
+      <template v-else>
       <h3 class="text-base font-bold text-azul-acero mb-3">¿Cómo fue trabajar con el cliente?</h3>
       <StarRating v-model="rating" size="lg" class="mb-6" />
 
@@ -91,18 +130,27 @@ async function submit() {
       <!-- Comentario -->
       <div class="w-full">
         <label class="text-sm font-medium text-azul-gris block mb-1">Comentario <span class="text-azul-medio/60 font-normal">(opcional)</span></label>
-        <textarea
+        <AppTextarea
           v-model="comment"
-          rows="4"
+          :rows="4"
           placeholder="Contá cómo fue la experiencia..."
-          class="w-full rounded-md border border-azul-gris/25 bg-white px-3 py-2.5 text-sm text-dark placeholder:text-azul-gris/40 transition focus:outline-none focus:ring-2 focus:ring-azul-acero hover:border-azul-gris/40 resize-none"
+          :maxlength="LIMITS.reviewComment"
         />
       </div>
+      </template>
     </div>
 
     <!-- CTA -->
     <div v-if="!loading" class="shrink-0 px-5 py-4 bg-crema border-t border-azul-medio/10">
       <button
+        v-if="existingReview"
+        class="w-full bg-azul-acero hover:bg-azul-acero-dark text-white font-semibold py-3.5 rounded-button transition-colors active:scale-[0.99]"
+        @click="router.replace(`/professional/jobs/${props.id}`)"
+      >
+        Volver al trabajo
+      </button>
+      <button
+        v-else
         class="w-full bg-azul-acero hover:bg-azul-acero-dark disabled:opacity-50 text-white font-semibold py-3.5 rounded-button transition-colors active:scale-[0.99] flex items-center justify-center gap-2"
         :disabled="!rating || submitting"
         @click="submit"

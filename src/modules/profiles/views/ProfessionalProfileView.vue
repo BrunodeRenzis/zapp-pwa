@@ -11,6 +11,9 @@ import type { ServiceCategory, PortfolioItem, Certifications } from '@/types/dat
 import { usePremiumGate } from '@/shared/composables/usePremiumGate'
 import { useLiveRefresh } from '@/shared/composables/useLiveRefresh'
 import AppInput from '@/shared/components/AppInput.vue'
+import AppTextarea from '@/shared/components/AppTextarea.vue'
+import { useFormErrors } from '@/shared/composables/useFormErrors'
+import { LIMITS, onlyLetters, onlyPhone, fullNameError, phoneError, placeError, addressError, textError } from '@/shared/utils/validation'
 import AppButton from '@/shared/components/AppButton.vue'
 import AppCard from '@/shared/components/AppCard.vue'
 import AppSpinner from '@/shared/components/AppSpinner.vue'
@@ -116,6 +119,18 @@ function profileToForm() {
 
 const form = ref(profileToForm())
 
+// Mismas reglas que al registrarse. Cada campo muestra su error al salir de él o al guardar.
+const { errors, touch, validate, reset: resetErrors } = useFormErrors({
+  full_name: () => fullNameError(form.value.full_name),
+  phone: () => phoneError(form.value.phone),
+  city: () => placeError(form.value.city, 'ciudad'),
+  province: () => placeError(form.value.province, 'provincia'),
+  address: () => addressError(form.value.address),
+  professional_title: () => textError(form.value.professional_title, { max: LIMITS.professionalTitle }),
+  description: () => textError(form.value.description, { max: LIMITS.profileDescription })
+})
+const tidy = (v: string) => v.trim().replace(/\s+/g, ' ')
+
 // El perfil se recarga solo (tiempo real / al volver a la app): mientras el
 // usuario está editando no se le pisa lo que escribió
 watch(() => auth.profile, (p) => {
@@ -125,6 +140,7 @@ watch(() => auth.profile, (p) => {
 // Descarta lo que se editó y vuelve a plegar
 function cancelEdit() {
   form.value = profileToForm()
+  resetErrors()
   editOpen.value = false
 }
 
@@ -256,16 +272,17 @@ async function toggleCategory(catId: string) {
 }
 
 async function save() {
+  if (!(await validate())) return
   loading.value = true
   try {
     await updateProfile({
-      full_name: form.value.full_name,
-      phone: form.value.phone || null,
-      city: form.value.city || null,
-      province: form.value.province || null,
-      address: form.value.address || null,
-      professional_title: form.value.professional_title || null,
-      description: form.value.description || null
+      full_name: tidy(form.value.full_name),
+      phone: tidy(form.value.phone) || null,
+      city: tidy(form.value.city) || null,
+      province: tidy(form.value.province) || null,
+      address: tidy(form.value.address) || null,
+      professional_title: tidy(form.value.professional_title) || null,
+      description: form.value.description.trim() || null
     })
     editOpen.value = false
   } catch (e) {
@@ -353,7 +370,7 @@ function openReplaceModal(certification: Certifications) {
       <div class="flex-1 min-w-0">
         <div class="flex items-center gap-1.5 min-w-0">
           <h1 class="text-xl font-bold text-dark leading-tight line-clamp-2 break-words">{{ auth.profile?.full_name }}</h1>
-          <VerifiedIcon v-if="verificationState === 'verified'" class="w-4 h-4 shrink-0 text-azul-acero" />
+          <VerifiedIcon v-if="verificationState === 'verified'" class="w-4 h-4 shrink-0" />
         </div>
         <p class="text-sm text-azul-medio truncate">{{ headerSubtitle }}</p>
         <span
@@ -484,7 +501,7 @@ function openReplaceModal(certification: Certifications) {
             <h3 class="text-sm font-semibold text-dark">Acreditaciones</h3>
             <span
               v-if="verificationState === 'verified'"
-              class="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-green-500/10 text-green-700"
+              class="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-azul-acero/10 text-azul-acero"
             >
               <VerifiedIcon class="w-3.5 h-3.5" /> Perfil verificado
             </span>
@@ -492,7 +509,7 @@ function openReplaceModal(certification: Certifications) {
           <AppSpinner v-if="loadingCats" size="sm" />
           <template v-else>
             <p v-if="!professionalCertifications.length" class="text-xs text-azul-medio-dark leading-snug">
-              Subí tu matrícula o certificado: hasta que lo revisemos y aprobemos, tu perfil no aparece en las búsquedas de los clientes.
+              Subí tu matrícula o certificado: hasta que lo revisemos y aprobemos, no podés presupuestar y tu perfil no aparece en las búsquedas de los clientes.
             </p>
             <CertificationsCarousel
               v-else
@@ -620,24 +637,75 @@ function openReplaceModal(certification: Certifications) {
         <template #icon>
           <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="5" /><path d="M20 21a8 8 0 0 0-16 0" /></svg>
         </template>
-        <form @submit.prevent="save" class="flex flex-col gap-4">
-          <AppInput v-model="form.full_name" label="Nombre completo" required />
-          <AppInput v-model="form.professional_title" label="Título profesional" />
-          <AppInput v-model="form.phone" label="Teléfono" type="tel" />
+        <form novalidate @submit.prevent="save" class="flex flex-col gap-4">
+          <AppInput
+            :model-value="form.full_name"
+            label="Nombre completo"
+            :error="errors.full_name"
+            :maxlength="LIMITS.fullName"
+            autocomplete="name"
+            required
+            @update:model-value="form.full_name = onlyLetters($event)"
+            @blur="touch('full_name')"
+          />
+          <AppInput
+            v-model="form.professional_title"
+            label="Título profesional"
+            placeholder="Ej.: Electricista matriculado"
+            :error="errors.professional_title"
+            :maxlength="LIMITS.professionalTitle"
+            @blur="touch('professional_title')"
+          />
+          <AppInput
+            :model-value="form.phone"
+            label="Teléfono"
+            type="tel"
+            hint="Con código de área"
+            :error="errors.phone"
+            :maxlength="20"
+            autocomplete="tel"
+            @update:model-value="form.phone = onlyPhone($event)"
+            @blur="touch('phone')"
+          />
           <div class="grid grid-cols-2 gap-3">
-            <AppInput v-model="form.city" label="Ciudad" />
-            <AppInput v-model="form.province" label="Provincia" />
-          </div>
-          <AppInput v-model="form.address" label="Dirección" />
-          <div>
-            <label class="text-sm font-medium text-azul-medio block mb-1">Descripción</label>
-            <textarea
-              v-model="form.description"
-              rows="3"
-              placeholder="Contá tu experiencia..."
-              class="w-full rounded-md border border-azul-medio/25 bg-white px-3 py-2.5 text-sm text-dark placeholder:text-azul-medio/40 focus:outline-none focus:ring-2 focus:ring-azul-acero resize-none"
+            <AppInput
+              :model-value="form.city"
+              label="Ciudad"
+              :error="errors.city"
+              :maxlength="LIMITS.place"
+              autocomplete="address-level2"
+              required
+              @update:model-value="form.city = onlyLetters($event)"
+              @blur="touch('city')"
+            />
+            <AppInput
+              :model-value="form.province"
+              label="Provincia"
+              :error="errors.province"
+              :maxlength="LIMITS.place"
+              autocomplete="address-level1"
+              required
+              @update:model-value="form.province = onlyLetters($event)"
+              @blur="touch('province')"
             />
           </div>
+          <AppInput
+            v-model="form.address"
+            label="Dirección"
+            :error="errors.address"
+            :maxlength="LIMITS.address"
+            autocomplete="street-address"
+            required
+            @blur="touch('address')"
+          />
+          <AppTextarea
+            v-model="form.description"
+            label="Descripción"
+            placeholder="Contá tu experiencia..."
+            :maxlength="LIMITS.profileDescription"
+            :error="errors.description"
+            @blur="touch('description')"
+          />
           <div class="flex gap-3">
             <AppButton variant="ghost" class="shrink-0" @click="cancelEdit">Cancelar</AppButton>
             <AppButton type="submit" :loading="loading" class="flex-1">Guardar cambios</AppButton>

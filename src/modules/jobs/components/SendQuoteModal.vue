@@ -8,6 +8,9 @@ import { usePlatformFee } from '@/shared/composables/usePlatformFee'
 import { formatCurrency } from '@/shared/utils/formatters'
 import { getActiveBenefit, commissionWaivedFor } from '@/modules/referrals/services/referrals'
 import type { Job, UserBenefit } from '@/types/database'
+import AppTextarea from '@/shared/components/AppTextarea.vue'
+import { useFormErrors } from '@/shared/composables/useFormErrors'
+import { LIMITS, QUOTE_AMOUNT, quoteAmountError, textError, upcomingDateTimeError, nowForDateTimeInput } from '@/shared/utils/validation'
 
 const props = defineProps<{ job: Job }>()
 const emit = defineEmits<{ close: []; sent: [] }>()
@@ -32,6 +35,16 @@ onMounted(async () => {
 })
 
 const amountNum = computed(() => parseFloat(amount.value) || 0)
+
+// Monto entero entre el mínimo y el máximo; la fecha, si la pone, todavía no pasó
+const { errors, touch, validate } = useFormErrors({
+  amount: () => quoteAmountError(amount.value),
+  message: () => textError(message.value, { max: LIMITS.quoteMessage }),
+  startDate: () => upcomingDateTimeError(startDate.value)
+})
+// La comisión se muestra recién con un monto válido
+const amountOk = computed(() => !quoteAmountError(amount.value))
+const minDateTime = nowForDateTimeInput()
 const feeBreakdown = computed(() => amountNum.value > 0 ? breakdown(amountNum.value) : null)
 
 // Comisión que efectivamente se descuenta, con el beneficio aplicado si hay uno
@@ -52,13 +65,14 @@ const commissionPercentLabel = computed(() => {
 })
 
 async function submit() {
-  if (!auth.user?.id || !amountNum.value) return
+  if (!auth.user?.id) return
+  if (!(await validate())) return
   submitting.value = true
   try {
     const { error } = await supabase.from('job_quotes').insert({
       job_id: props.job.id,
       professional_id: auth.user.id,
-      amount: amountNum.value,
+      amount: Number(amount.value),
       message: message.value.trim() || null,
       estimated_start_date: startDate.value || null,
       estimated_duration: null
@@ -88,19 +102,28 @@ async function submit() {
 
         <!-- Monto -->
         <label class="text-sm font-medium text-azul-gris block mb-1">Monto</label>
-        <div class="relative mb-4">
-          <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-azul-medio font-semibold">$</span>
-          <input
-            v-model="amount"
-            type="number"
-            inputmode="numeric"
-            placeholder="18000"
-            class="w-full rounded-md border border-azul-gris/25 bg-white pl-7 pr-3 py-2.5 text-sm text-dark placeholder:text-azul-gris/40 transition focus:outline-none focus:ring-2 focus:ring-azul-acero hover:border-azul-gris/40"
-          />
+        <div class="mb-4">
+          <div class="relative">
+            <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-azul-medio font-semibold">$</span>
+            <input
+              v-model="amount"
+              type="number"
+              inputmode="numeric"
+              placeholder="18000"
+              :min="QUOTE_AMOUNT.min"
+              :max="QUOTE_AMOUNT.max"
+              step="1"
+              :aria-invalid="errors.amount ? true : undefined"
+              class="w-full rounded-md border bg-white pl-7 pr-3 py-2.5 text-sm text-dark placeholder:text-azul-gris/40 transition focus:outline-none focus:ring-2"
+              :class="errors.amount ? 'border-red-400 focus:ring-red-400' : 'border-azul-gris/25 hover:border-azul-gris/40 focus:ring-azul-acero'"
+              @blur="touch('amount')"
+            />
+          </div>
+          <p v-if="errors.amount" class="text-xs text-red-500 mt-1" role="alert">{{ errors.amount }}</p>
         </div>
 
         <!-- Comisión -->
-        <div v-if="commission" class="rounded-xl bg-azul-acero/8 border border-azul-acero/20 px-3.5 py-2.5 text-sm -mt-3 mb-4">
+        <div v-if="commission && amountOk" class="rounded-xl bg-azul-acero/8 border border-azul-acero/20 px-3.5 py-2.5 text-sm -mt-3 mb-4">
           <div class="flex justify-between text-azul-medio">
             <span>Comisión de la plataforma ({{ commissionPercentLabel }}%)</span>
             <span class="text-terracota font-medium">- {{ formatCurrency(commission.fee) }}</span>
@@ -120,24 +143,32 @@ async function submit() {
 
         <!-- Mensaje -->
         <label class="text-sm font-medium text-azul-gris block mb-1">Mensaje</label>
-        <textarea
+        <AppTextarea
           v-model="message"
-          rows="3"
           placeholder="Contale al cliente cómo y cuándo lo resolvés"
-          class="w-full rounded-md border border-azul-gris/25 bg-white px-3 py-2.5 text-sm text-dark placeholder:text-azul-gris/40 transition focus:outline-none focus:ring-2 focus:ring-azul-acero hover:border-azul-gris/40 resize-none mb-4"
+          :maxlength="LIMITS.quoteMessage"
+          :error="errors.message"
+          class="mb-4"
         />
 
         <!-- Fecha estimada -->
         <label class="text-sm font-medium text-azul-gris block mb-1">¿Cuándo podés ir?</label>
-        <input
-          v-model="startDate"
-          type="datetime-local"
-          class="w-full rounded-md border border-azul-gris/25 bg-white px-3 py-2.5 text-sm text-dark placeholder:text-azul-gris/40 transition focus:outline-none focus:ring-2 focus:ring-azul-acero hover:border-azul-gris/40 mb-6"
-        />
+        <div class="mb-6">
+          <input
+            v-model="startDate"
+            type="datetime-local"
+            :min="minDateTime"
+            :aria-invalid="errors.startDate ? true : undefined"
+            class="w-full rounded-md border bg-white px-3 py-2.5 text-sm text-dark placeholder:text-azul-gris/40 transition focus:outline-none focus:ring-2"
+            :class="errors.startDate ? 'border-red-400 focus:ring-red-400' : 'border-azul-gris/25 hover:border-azul-gris/40 focus:ring-azul-acero'"
+            @blur="touch('startDate')"
+          />
+          <p v-if="errors.startDate" class="text-xs text-red-500 mt-1" role="alert">{{ errors.startDate }}</p>
+        </div>
 
         <button
           class="w-full bg-azul-acero hover:bg-azul-acero-dark disabled:opacity-50 text-white font-semibold py-3.5 rounded-button transition-colors active:scale-[0.99] flex items-center justify-center gap-2"
-          :disabled="!amountNum || submitting"
+          :disabled="submitting"
           @click="submit"
         >
           <svg v-if="submitting" class="animate-spin h-4 w-4" viewBox="0 0 24 24" fill="none">

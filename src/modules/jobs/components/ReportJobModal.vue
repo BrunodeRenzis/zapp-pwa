@@ -6,6 +6,9 @@ import { useAuthStore } from '@/modules/auth/store/auth.store'
 import { useToast } from '@/shared/composables/useToast'
 import type { Job } from '@/types/database'
 import PhotoPicker from '@/shared/components/PhotoPicker.vue'
+import AppTextarea from '@/shared/components/AppTextarea.vue'
+import { useFormErrors } from '@/shared/composables/useFormErrors'
+import { LIMITS, textError } from '@/shared/utils/validation'
 
 const props = withDefaults(defineProps<{
   job: Job
@@ -45,6 +48,10 @@ const reportedId = computed(() =>
 
 const motivo = ref(motivos[0].label)
 const descripcion = ref('')
+// La descripción es obligatoria: es lo que el equipo lee para resolver
+const { errors, touch, validate } = useFormErrors({
+  descripcion: () => textError(descripcion.value, { required: 'Contanos qué pasó.', min: 10, max: LIMITS.reportDescription })
+})
 const submitting = ref(false)
 
 const photoFiles = ref<File[]>([])
@@ -68,10 +75,7 @@ async function submit() {
     toast.error('No se puede denunciar este trabajo.')
     return
   }
-  if (!descripcion.value.trim()) {
-    toast.error('Contanos qué pasó en la descripción.')
-    return
-  }
+  if (!(await validate())) return
   submitting.value = true
   try {
     const evidence = await uploadEvidence()
@@ -137,11 +141,13 @@ async function submit() {
 
         <!-- Descripción -->
         <p class="text-sm font-medium text-azul-gris mb-2">Descripción</p>
-        <textarea
+        <AppTextarea
           v-model="descripcion"
-          rows="3"
           :placeholder="response ? 'Contá cómo hiciste el trabajo y qué pasó con el cliente...' : 'Contanos qué pasó...'"
-          class="w-full rounded-md border border-azul-gris/25 bg-white px-3 py-2.5 text-sm text-dark placeholder:text-azul-gris/40 transition focus:outline-none focus:ring-2 focus:ring-azul-acero hover:border-azul-gris/40 resize-none mb-5"
+          :maxlength="LIMITS.reportDescription"
+          :error="errors.descripcion"
+          class="mb-5"
+          @blur="touch('descripcion')"
         />
 
         <!-- Pruebas -->

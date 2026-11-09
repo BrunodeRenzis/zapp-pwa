@@ -6,9 +6,17 @@ import type { CreateJobForm } from '@/modules/jobs/types'
 import { useGeolocation } from '@/shared/composables/useGeolocation'
 import AppButton from '@/shared/components/AppButton.vue'
 import AppInput from '@/shared/components/AppInput.vue'
+import { LIMITS, onlyLetters } from '@/shared/utils/validation'
 
-const props = defineProps<{ modelValue: CreateJobForm }>()
-const emit = defineEmits<{ 'update:modelValue': [v: CreateJobForm] }>()
+// errors: los de ciudad, provincia y dirección (los calcula la pantalla que lo usa)
+const props = defineProps<{
+  modelValue: CreateJobForm
+  errors?: { city?: string; province?: string; address?: string }
+}>()
+const emit = defineEmits<{
+  'update:modelValue': [v: CreateJobForm]
+  blur: [field: 'city' | 'province' | 'address']
+}>()
 
 const { getCurrentPosition, reverseGeocode, loading: geoLoading } = useGeolocation()
 const mapContainer = ref<HTMLDivElement | null>(null)
@@ -23,6 +31,12 @@ let marker: any = null
 function update(field: keyof CreateJobForm, value: string | number | null) {
   emit('update:modelValue', { ...props.modelValue, [field]: value })
 }
+
+// Si falta la ciudad o la provincia (o vinieron mal del GPS), se muestran los campos para corregirlas
+watch(
+  () => !!(props.errors?.city || props.errors?.province || props.errors?.address),
+  (hasError) => { if (hasError) revealed.value = true }
+)
 
 async function initMap(lat: number, lng: number) {
   if (!mapContainer.value) return
@@ -99,10 +113,36 @@ onUnmounted(() => { if (leafletMap) { leafletMap.remove(); leafletMap = null } }
 
     <template v-if="revealed">
       <div class="grid grid-cols-2 gap-3">
-        <AppInput :model-value="modelValue.city" label="Ciudad" placeholder="Buenos Aires" required @update:model-value="update('city', $event)" />
-        <AppInput :model-value="modelValue.province" label="Provincia" placeholder="Buenos Aires" required @update:model-value="update('province', $event)" />
+        <AppInput
+          :model-value="modelValue.city"
+          label="Ciudad"
+          placeholder="Buenos Aires"
+          :error="errors?.city"
+          :maxlength="LIMITS.place"
+          required
+          @update:model-value="update('city', onlyLetters($event))"
+          @blur="emit('blur', 'city')"
+        />
+        <AppInput
+          :model-value="modelValue.province"
+          label="Provincia"
+          placeholder="Buenos Aires"
+          :error="errors?.province"
+          :maxlength="LIMITS.place"
+          required
+          @update:model-value="update('province', onlyLetters($event))"
+          @blur="emit('blur', 'province')"
+        />
       </div>
-      <AppInput :model-value="modelValue.address" label="Dirección" placeholder="Av. Corrientes 1234" @update:model-value="update('address', $event)" />
+      <AppInput
+        :model-value="modelValue.address"
+        label="Dirección"
+        placeholder="Av. Corrientes 1234"
+        :error="errors?.address"
+        :maxlength="LIMITS.address"
+        @update:model-value="update('address', $event)"
+        @blur="emit('blur', 'address')"
+      />
     </template>
   </div>
 </template>

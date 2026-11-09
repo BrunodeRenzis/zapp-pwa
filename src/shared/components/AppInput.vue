@@ -11,6 +11,10 @@ const props = defineProps<{
   disabled?: boolean
   required?: boolean
   icon?: string
+  // Largo máximo, teclado del celular y autocompletado del navegador
+  maxlength?: number
+  inputmode?: 'text' | 'numeric' | 'tel' | 'email' | 'decimal' | 'search' | 'url'
+  autocomplete?: string
 }>()
 
 defineEmits<{ 'update:modelValue': [value: string]; blur: [] }>()
@@ -47,6 +51,9 @@ const resolvedType = computed(() => {
         :placeholder="placeholder"
         :disabled="disabled"
         :required="required"
+        :maxlength="maxlength"
+        :inputmode="inputmode"
+        :autocomplete="autocomplete"
         :aria-invalid="error ? true : undefined"
         :aria-describedby="describedBy"
         :class="[

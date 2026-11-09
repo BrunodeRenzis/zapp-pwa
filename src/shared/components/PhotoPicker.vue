@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
 import BrandCorners from './BrandCorners.vue'
+import { useToast } from '@/shared/composables/useToast'
+import { imageFileError, PHOTO_MAX_MB } from '@/shared/utils/validation'
 
 // Carga de fotos, igual en toda la app: las fotos elegidas a la izquierda, en el orden en que se cargaron,
 // y una sola casilla "Agregar foto" (con las esquinas de la marca) en el lugar siguiente. Al llegar al máximo, la casilla desaparece.
@@ -18,9 +20,21 @@ watch(files, (lista, _, onCleanup) => {
   onCleanup(() => urls.forEach(url => URL.revokeObjectURL(url)))
 }, { immediate: true })
 
+const toast = useToast()
+
+// Solo fotos y de hasta PHOTO_MAX_MB cada una: las que no cumplen no se agregan y se avisa
 function onPick(e: Event) {
   const el = e.target as HTMLInputElement
-  files.value = [...files.value, ...Array.from(el.files ?? [])].slice(0, props.max)
+  const picked = Array.from(el.files ?? [])
+  const ok = picked.filter(file => !imageFileError(file))
+  const rejected = picked.length - ok.length
+  if (rejected) {
+    const first = picked.find(file => imageFileError(file))!
+    toast.warning(rejected === 1
+      ? `${imageFileError(first)} Elegí otra (fotos de hasta ${PHOTO_MAX_MB} MB).`
+      : `${rejected} archivos no se agregaron: tienen que ser fotos de hasta ${PHOTO_MAX_MB} MB.`)
+  }
+  files.value = [...files.value, ...ok].slice(0, props.max)
   el.value = ''
 }
 

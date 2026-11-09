@@ -7,6 +7,7 @@ import type { ServiceCategory, Certifications } from '@/types/database'
 import AppInput from '@/shared/components/AppInput.vue'
 import AppButton from '@/shared/components/AppButton.vue'
 import AppIcon from '@/shared/components/AppIcon.vue'
+import { certificationFields, licenseFileError } from '@/modules/profiles/utils/certificationRules'
 
 const props = defineProps<{
   modelValue: boolean
@@ -54,28 +55,10 @@ const fieldVisibility = reactive({
 // ! REVISAR EL INGRESO DE LINKS QUE REDIRECCIONEN HACIA OTROS SITIOS Y EVALUAR SI ES REALMENTE BUENA IDEA IMPLEMENTARLO.
 // LE ESTAMOS DANDO AL PROFESIONAL LA LIBERTAD DE PODER INGRESAR LINKS QUE REDIRECCIONEN A SITIOS MALICIOSOS.
 
-// Validaciones con Yup
+// Validaciones con Yup (las de la acreditación se comparten con el registro: certificationRules.ts)
 const certificationSchema = yup.object({
   category_id: yup.string().required('Por favor, seleccione un rubro.'),
-  accreditation_type: yup.string().trim().required('Por favor, seleccione el tipo de acreditación.'),
-  accreditation_type_other: yup.string().optional().matches(/^[a-zA-Z0-9 áéíóúÁÉÍÓÚñÑ]*$/, "El tipo de acreditación no puede contener caracteres especiales."),
-  issuing_institution: yup.string().trim().required('Por favor, seleccione el organismo emisor.'),
-  issuing_institution_other: yup.string().optional().matches(/^[a-zA-Z0-9 áéíóúÁÉÍÓÚñÑ]*$/, "La institución emisora no puede contener caracteres especiales."),
-  professional_title: yup.string().required('Por favor, ingrese el título de la acreditación.').matches(/^[a-zA-Z0-9 áéíóúÁÉÍÓÚñÑ]*$/, "El título de la acreditación no puede contener caracteres especiales."),
-  registration_number: yup.string().trim().optional().matches(/^[^a-zA-ZáéíóúÁÉÍÓÚÑñ]*$/, "El número de la acreditación no puede contener letras."),
-  professional_category_number: yup.string().optional().matches(/^[a-zA-Z0-9 áéíóúÁÉÍÓÚñÑ]*$/, "La categoría profesional no puede contener caracteres especiales."),
-  issuing_date: yup.date()
-    .transform((value, originalValue) => originalValue === '' || originalValue === null ? null : value)
-    .typeError('Por favor, ingrese una fecha válida.')
-    .nullable()
-    .optional(),
-  expiration_date: yup.date()
-    .transform((value, originalValue) => originalValue === '' || originalValue === null ? null : value)
-    .typeError('Por favor, ingrese una fecha válida.')
-    .nullable()
-    .optional(),
-  verification_link: yup.string().optional(),
-  description: yup.string().optional().max(800, 'La descripción no puede superar los 800 caracteres.').matches(/^[a-zA-Z0-9áéíóúüÁÉÍÓÚÜñÑ\s.,;:¿?¡!()"'°%+/-]*$/, "La descripción no puede contener caracteres especiales."),
+  ...certificationFields,
 })
 
 const showErrors = ref(false)
@@ -204,6 +187,14 @@ function pickLicense() {
 
 function onLicense(e: Event) {
   const file = (e.target as HTMLInputElement).files?.[0] ?? null
+  // Foto o PDF de hasta 10 MB
+  const fileError = file ? licenseFileError(file) : undefined
+  if (fileError) {
+    errorMsg.value = fileError
+    ;(e.target as HTMLInputElement).value = ''
+    return
+  }
+  errorMsg.value = ''
 
   if (licensePreview.value) URL.revokeObjectURL(licensePreview.value)
 
@@ -388,7 +379,7 @@ async function submit() {
               <option value="Otro">Otro</option>
             </select>
             <p v-if="errors.accreditation_type" data-cert-error class="text-xs text-red-500 mt-1">{{ errors.accreditation_type }}</p>
-            <AppInput v-if="isAccreditationTypeOther" v-model="form.accreditation_type_other" label="¿Qué tipo de acreditación es?" name="accreditation_type_other" class="mt-2" />
+            <AppInput v-if="isAccreditationTypeOther" v-model="form.accreditation_type_other" label="¿Qué tipo de acreditación es?" name="accreditation_type_other" class="mt-2" :error="errors.accreditation_type_other" :data-cert-error="errors.accreditation_type_other ? '' : undefined" />
           </div>
 
           <div data-field>
@@ -423,7 +414,7 @@ async function submit() {
               <option value="Otro">Otro</option>
             </select>
             <p v-if="errors.issuing_institution" data-cert-error class="text-xs text-red-500 mt-1">{{ errors.issuing_institution }}</p>
-            <AppInput v-if="isIssuingInstitutionOther" v-model="form.issuing_institution_other" label="Nombre del organismo emisor" name="issuing_institution_other" class="mt-2" />
+            <AppInput v-if="isIssuingInstitutionOther" v-model="form.issuing_institution_other" label="Nombre del organismo emisor" name="issuing_institution_other" class="mt-2" :error="errors.issuing_institution_other" :data-cert-error="errors.issuing_institution_other ? '' : undefined" />
           </div>
 
           <div data-field>
@@ -453,7 +444,7 @@ async function submit() {
                 No
               </button>
             </div>
-            <AppInput v-if="fieldVisibility.professional_category_number" v-model="form.professional_category_number" label="Categoría profesional (opcional)" placeholder="Ej.: Categoría 2" name="professional_category" class="mt-2" />
+            <AppInput v-if="fieldVisibility.professional_category_number" v-model="form.professional_category_number" label="Categoría profesional (opcional)" placeholder="Ej.: Categoría 2" name="professional_category" class="mt-2" :error="errors.professional_category_number" :data-cert-error="errors.professional_category_number ? '' : undefined" />
           </div>
 
           <div data-field>
@@ -466,7 +457,7 @@ async function submit() {
                 No
               </button>
             </div>
-            <AppInput v-if="fieldVisibility.verification_link" v-model="form.verification_link" label="Link del listado oficial (opcional)" placeholder="https://www.metrogas.com.ar/…" name="verification_link" class="mt-2" />
+            <AppInput v-if="fieldVisibility.verification_link" v-model="form.verification_link" label="Link del listado oficial (opcional)" placeholder="https://www.metrogas.com.ar/…" name="verification_link" class="mt-2" :error="errors.verification_link" :data-cert-error="errors.verification_link ? '' : undefined" />
           </div>
 
           <div>

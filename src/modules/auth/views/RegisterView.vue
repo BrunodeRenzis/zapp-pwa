@@ -8,6 +8,7 @@ import { useAuth } from '@/modules/auth/composables/useAuth'
 import { useAuthStore } from '@/modules/auth/store/auth.store'
 import { useToast } from '@/shared/composables/useToast'
 import { supabase } from '@/lib/supabase'
+import { EMAIL_RE, dniError as dniFormatError } from '@/shared/utils/validation'
 import {
   checkReferralCode,
   applyReferralCode,
@@ -32,6 +33,9 @@ const toast = useToast()
 const loading = ref(false)
 // Cuenta de profesional ya creada: se muestra qué sigue en vez del formulario
 const created = ref(false)
+// Formularios de cada paso: al tocar "Continuar" marcan lo que falta o está mal
+const baseForm = ref<InstanceType<typeof RegisterBaseFormStep> | null>(null)
+const locationForm = ref<InstanceType<typeof RegisterLocationFormStep> | null>(null)
 // Formulario del paso profesional: valida la acreditación antes de crear la cuenta
 const proForm = ref<InstanceType<typeof RegisterProfessionalFormStep> | null>(null)
 
@@ -101,7 +105,6 @@ async function applyPendingReferral() {
 }
 
 // Validación de email duplicado
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const emailTaken = ref(false)
 const emailChecking = ref(false)
 const emailError = ref('')
@@ -110,7 +113,7 @@ async function checkEmail(): Promise<boolean> {
   const email = wizard.value.base.email.trim()
   emailError.value = ''
   emailTaken.value = false
-  if (!EMAIL_RE.test(email)) return true // el formato lo valida el required/canProceed
+  if (!EMAIL_RE.test(email)) return true // el formato lo marca el formulario (RegisterBaseForm)
   emailChecking.value = true
   try {
     const { data, error } = await supabase.rpc('email_exists', { p_email: email })
@@ -122,6 +125,30 @@ async function checkEmail(): Promise<boolean> {
     return true // fail-open: el signUp final igual detecta duplicados
   } finally {
     emailChecking.value = false
+  }
+}
+
+// DNI repetido: un DNI por cuenta (dni_exists y el trigger de supabase/sql/20_dni_unico.sql)
+const dniTaken = ref(false)
+const dniChecking = ref(false)
+const dniError = ref('')
+
+async function checkDni(): Promise<boolean> {
+  const dni = wizard.value.base.dni.trim()
+  dniError.value = ''
+  dniTaken.value = false
+  if (dniFormatError(dni)) return true // el formato lo marca el formulario (RegisterBaseForm)
+  dniChecking.value = true
+  try {
+    const { data, error } = await supabase.rpc('dni_exists', { p_dni: dni })
+    if (error) return true // fail-open: la base igual lo frena al crear la cuenta
+    dniTaken.value = data === true
+    if (dniTaken.value) dniError.value = 'Ya existe una cuenta con ese DNI. Si es tuya, iniciá sesión.'
+    return !dniTaken.value
+  } catch {
+    return true
+  } finally {
+    dniChecking.value = false
   }
 }
 
@@ -148,10 +175,14 @@ const wizard = ref<RegisterWizardState>({
 
 const totalSteps = ref(3)
 
-// Si el usuario corrige el email, limpiar el estado de "ya registrado"
+// Si el usuario corrige el email o el DNI, limpiar el estado de "ya registrado"
 watch(() => wizard.value.base.email, () => {
   emailTaken.value = false
   emailError.value = ''
+})
+watch(() => wizard.value.base.dni, () => {
+  dniTaken.value = false
+  dniError.value = ''
 })
 
 function setRole(role: UserRole) {
@@ -159,23 +190,12 @@ function setRole(role: UserRole) {
   totalSteps.value = role === 'professional' ? 4 : 3
 }
 
+// El botón queda habilitado y, al tocarlo, cada paso marca lo que falta o está
+// mal (ver next()): así se sabe por qué no avanza
 function canProceed(): boolean {
   const { step, base } = wizard.value
   if (step === 0) return !!base.role
-  if (step === 1) {
-    return !!(base.full_name && !/\d/.test(base.full_name) &&
-      base.dni && EMAIL_RE.test(base.email.trim()) &&
-      !/[a-zA-Z]/.test(base.phone) && base.password &&
-      base.password === base.password_confirm && base.password.length >= 8 &&
-      !emailTaken.value && !emailChecking.value)
-  }
-  if (step === 2) {
-    const l = wizard.value.location
-    return !!(l.city && !/\d/.test(l.city) && l.province && !/\d/.test(l.province) && l.address)
-  }
-  // Paso profesional: el botón queda habilitado y, al tocarlo, el formulario
-  // marca lo que falta o está mal (ver next())
-  if (step === 3) return true
+  if (step === 1) return !emailChecking.value && !dniChecking.value
   return true
 }
 
@@ -187,11 +207,14 @@ async function next() {
   const { step, base } = wizard.value
   const isLastStep = step === totalSteps.value - 1
 
+  if (step === 1 && !(await baseForm.value?.validate())) return
+  if (step === 2 && !(await locationForm.value?.validate())) return
+
   if (!isLastStep) {
-    // Antes de salir del paso de datos, chequear que el email no exista
+    // Antes de salir del paso de datos, chequear que el email y el DNI no estén en otra cuenta
     if (step === 1) {
-      const ok = await checkEmail()
-      if (!ok) return
+      const [emailOk, dniOk] = await Promise.all([checkEmail(), checkDni()])
+      if (!emailOk || !dniOk) return
     }
     wizard.value.step++
     return
@@ -199,12 +222,23 @@ async function next() {
 
   // Submit
   if (base.role === 'professional' && !(await proForm.value?.validate())) return
+  // Último control antes de crear la cuenta: si el DNI ya se usó mientras completaba los pasos,
+  // vuelve al paso de datos (si no, la cuenta de acceso se crearía sin perfil)
+  if (!(await checkDni())) {
+    wizard.value.step = 1
+    return
+  }
   loading.value = true
   try {
+    // Sin espacios de más al principio, al final ni repetidos
+    const tidy = (v: string) => v.trim().replace(/\s+/g, ' ')
+    const cleanBase = { ...base, full_name: tidy(base.full_name), email: base.email.trim(), dni: base.dni.trim(), phone: tidy(base.phone) }
+    const l = wizard.value.location
+    const cleanLocation = { ...l, city: tidy(l.city), province: tidy(l.province), address: tidy(l.address) }
     if (base.role === 'client') {
-      await registerClient(base, wizard.value.location)
+      await registerClient(cleanBase, cleanLocation)
     } else {
-      await registerProfessional(base, wizard.value.location, wizard.value.professional)
+      await registerProfessional(cleanBase, cleanLocation, wizard.value.professional)
     }
     await applyPendingReferral()
     // El profesional ve primero qué sigue (revisión de su acreditación, completar
@@ -249,14 +283,18 @@ async function next() {
       <!-- Step 1: Basic info -->
       <RegisterBaseFormStep
         v-else-if="wizard.step === 1"
+        ref="baseForm"
         v-model="wizard.base"
         :email-error="emailError"
+        :dni-error="dniError"
         @email-blur="checkEmail"
+        @dni-blur="checkDni"
       />
 
       <!-- Step 2: Location -->
       <RegisterLocationFormStep
         v-else-if="wizard.step === 2"
+        ref="locationForm"
         v-model="wizard.location"
         :role="wizard.base.role"
       />

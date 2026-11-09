@@ -25,7 +25,7 @@ const steps = computed<{ icon: IconName; title: string; text: string }[]>(() => 
   {
     icon: 'clock',
     title: 'Revisamos tu acreditación',
-    text: 'Cuando la aprobemos, vas a aparecer en las búsquedas de los clientes.'
+    text: 'Cuando la aprobemos, vas a poder mandar presupuestos y aparecer en las búsquedas de los clientes.'
   },
   ...(missing.value
     ? [{ icon: 'user' as const, title: 'Completá tu perfil', text: `Sumá ${missing.value}: los clientes eligen más a quien conocen.` }]
@@ -33,7 +33,7 @@ const steps = computed<{ icon: IconName; title: string; text: string }[]>(() => 
   {
     icon: 'search',
     title: 'Mirá los trabajos de tu zona',
-    text: 'Ya podés ver los pedidos de tu rubro cerca tuyo y mandar presupuestos.'
+    text: 'Ya podés ver los pedidos de tu rubro cerca tuyo, para presupuestarlos apenas te verifiquemos.'
   }
 ])
 </script>

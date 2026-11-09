@@ -3,6 +3,7 @@ import AppIcon from '@/shared/components/AppIcon.vue'
 import { ref } from 'vue'
 import StarRating from './StarRating.vue'
 import AppButton from './AppButton.vue'
+import { LIMITS } from '@/shared/utils/validation'
 
 defineProps<{
   professionalName: string
@@ -48,6 +49,7 @@ function handleSubmit() {
         v-model="comment"
         rows="3"
         placeholder="Contá cómo fue la experiencia (opcional)..."
+        :maxlength="LIMITS.reviewComment"
         class="w-full rounded-xl border border-azul-medio/25 bg-crema px-4 py-3 text-sm text-dark placeholder:text-azul-medio/50 focus:outline-none focus:ring-2 focus:ring-azul-acero resize-none mb-4"
       />
 

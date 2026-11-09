@@ -6,6 +6,8 @@ import { ref, computed, onMounted } from 'vue'
 import { useAuthStore } from '@/modules/auth/store/auth.store'
 import { useToast } from '@/shared/composables/useToast'
 import { formatCurrency, formatDate } from '@/shared/utils/formatters'
+import { useFormErrors } from '@/shared/composables/useFormErrors'
+import { withdrawalDestinationError } from '@/shared/utils/validation'
 import {
   fetchEarnings,
   summarizeEarnings,
@@ -66,17 +68,27 @@ useLiveRefresh(
   () => load(true)
 )
 
+// CVU/CBU de 22 números (con sus dígitos verificadores) o alias de 6 a 20 caracteres
+const { errors, touch, validate, reset: resetErrors } = useFormErrors({
+  destination: () => withdrawalDestinationError(destination.value)
+})
+
 function openForm() {
   // Precargamos el último CVU/alias usado
   destination.value = withdrawals.value[0]?.destination ?? ''
+  resetErrors()
   showForm.value = true
 }
 
 async function submitWithdrawal() {
   if (submitting.value) return
+  if (!(await validate())) return
+  // Un CVU/CBU se guarda solo con los números (sin espacios ni guiones)
+  const v = destination.value.trim()
+  const clean = /^[\d\s-]+$/.test(v) ? v.replace(/\D/g, '') : v
   submitting.value = true
   try {
-    await requestWithdrawal(destination.value)
+    await requestWithdrawal(clean)
     toast.success('Pedido de retiro enviado. Te avisamos cuando se transfiera.')
     showForm.value = false
     await load()
@@ -116,7 +128,7 @@ async function submitWithdrawal() {
         </p>
 
         <!-- Solicitar retiro -->
-        <form v-if="showForm" class="mt-4 flex flex-col gap-2" @submit.prevent="submitWithdrawal">
+        <form v-if="showForm" novalidate class="mt-4 flex flex-col gap-2" @submit.prevent="submitWithdrawal">
           <label for="destination" class="text-sm font-medium text-azul-gris">CVU o alias de destino</label>
           <input
             id="destination"
@@ -125,8 +137,15 @@ async function submitWithdrawal() {
             required
             autocomplete="off"
             placeholder="Ej.: mi.alias.mp"
-            class="w-full rounded-md border border-azul-gris/25 bg-white px-3 py-2.5 text-sm text-dark placeholder:text-azul-gris/40 transition focus:outline-none focus:ring-2 focus:ring-azul-acero hover:border-azul-gris/40"
+            maxlength="30"
+            :aria-invalid="errors.destination ? true : undefined"
+            aria-describedby="destination-help"
+            class="w-full rounded-md border bg-white px-3 py-2.5 text-sm text-dark placeholder:text-azul-gris/40 transition focus:outline-none focus:ring-2"
+            :class="errors.destination ? 'border-red-400 focus:ring-red-400' : 'border-azul-gris/25 hover:border-azul-gris/40 focus:ring-azul-acero'"
+            @blur="touch('destination')"
           >
+          <p v-if="errors.destination" id="destination-help" class="text-xs text-red-500" role="alert">{{ errors.destination }}</p>
+          <p v-else id="destination-help" class="text-xs text-azul-gris/60">CVU o CBU de 22 números, o alias de 6 a 20 caracteres</p>
           <div class="flex gap-2 mt-1">
             <button type="button" class="flex-1 bg-white border border-azul-medio/25 text-dark font-semibold py-3 rounded-button" @click="showForm = false">
               Cancelar
