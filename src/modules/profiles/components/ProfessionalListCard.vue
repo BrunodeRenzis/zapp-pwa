@@ -51,7 +51,7 @@ const location = computed(() => {
       <div class="flex-1 min-w-0">
         <div class="flex items-center gap-1.5 min-w-0">
           <h3 class="text-[15px] font-bold text-dark leading-snug truncate">{{ professional.full_name }}</h3>
-          <VerifiedIcon v-if="professional.is_verified === true" class="w-4 h-4 shrink-0" aria-label="Profesional verificado" />
+          <VerifiedIcon v-if="professional.is_verified === true" class="w-4 h-4 shrink-0 text-azul-acero" aria-label="Profesional verificado" />
           <PremiumBadge v-if="professional.is_premium" label="PRO" sr-text="Profesional Premium" />
         </div>
         <p v-if="professional.professional_title" class="text-xs text-azul-medio truncate">

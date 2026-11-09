@@ -225,7 +225,7 @@ function contactDirect() {
           <div class="flex-1 min-w-0">
             <div class="flex items-center gap-1.5 min-w-0">
               <h1 class="text-xl font-bold text-dark leading-tight line-clamp-2 break-words">{{ profile.full_name }}</h1>
-              <VerifiedIcon v-if="showVerified" class="w-4 h-4 shrink-0" aria-label="Profesional verificado" />
+              <VerifiedIcon v-if="showVerified" class="w-4 h-4 shrink-0 text-azul-acero" aria-label="Profesional verificado" />
             </div>
             <p class="text-sm text-azul-medio leading-snug line-clamp-2 break-words">{{ headerSubtitle }}</p>
             <PremiumBadge v-if="profile.is_premium" label="PRO" sr-text="Profesional Premium" class="mt-1" />
