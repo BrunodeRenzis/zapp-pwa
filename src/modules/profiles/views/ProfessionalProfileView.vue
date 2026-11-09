@@ -486,7 +486,7 @@ function openReplaceModal(certification: Certifications) {
               v-if="verificationState === 'verified'"
               class="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-green-500/10 text-green-700"
             >
-              <VerifiedIcon class="w-3.5 h-3.5" /> Perfil verificado
+              <VerifiedIcon class="w-4 h-4 shrink-0 text-azul-acero" /> Perfil verificado
             </span>
           </div>
           <AppSpinner v-if="loadingCats" size="sm" />
