@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { formatCurrency } from '@/shared/utils/formatters'
+import { formatCurrency, formatEstimatedDate } from '@/shared/utils/formatters'
 import AppIcon from '@/shared/components/AppIcon.vue'
 
 // Presupuesto de un profesional, para que el cliente compare: quién es, cuánto
@@ -61,7 +61,7 @@ const expanded = ref(false)
           </template>
           <template v-else>Sin reseñas todavía</template>
           <template v-if="distanceKm != null"> · a {{ distanceKm < 1 ? '<1' : distanceKm.toFixed(1).replace('.', ',') }} km</template>
-          <template v-if="quote.estimated_start_date"> · Llega {{ quote.estimated_start_date }}</template>
+          <template v-if="quote.estimated_start_date"> · Llega {{ formatEstimatedDate(quote.estimated_start_date) }}</template>
         </p>
       </div>
       <p class="text-lg font-bold text-azul-acero shrink-0">{{ formatCurrency(quote.amount) }}</p>

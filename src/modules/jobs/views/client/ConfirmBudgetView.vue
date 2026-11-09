@@ -4,7 +4,7 @@ import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useJobsStore } from '@/modules/jobs/store/jobs.store'
 import { useAuthStore } from '@/modules/auth/store/auth.store'
-import { formatCurrency } from '@/shared/utils/formatters'
+import { formatCurrency, formatEstimatedDate } from '@/shared/utils/formatters'
 import AppSpinner from '@/shared/components/AppSpinner.vue'
 import AppSubHeader from '@/shared/components/AppSubHeader.vue'
 
@@ -74,7 +74,7 @@ const distance = computed(() => {
         </div>
         <div v-if="quote.estimated_start_date" class="flex justify-between text-sm py-1">
           <span class="text-azul-medio">Fecha estimada</span>
-          <span class="font-medium text-dark text-right">{{ quote.estimated_start_date }}</span>
+          <span class="font-medium text-dark text-right">{{ formatEstimatedDate(quote.estimated_start_date) }}</span>
         </div>
         <div class="flex justify-between text-sm py-1">
           <span class="text-azul-medio">Ubicación</span>

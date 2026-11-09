@@ -1,4 +1,4 @@
-import { formatDistanceToNow, format, isToday, isYesterday, differenceInCalendarDays } from 'date-fns'
+import { formatDistanceToNow, format, isToday, isYesterday, isTomorrow, differenceInCalendarDays, parseISO } from 'date-fns'
 import { es } from 'date-fns/locale'
 
 export function timeAgo(date: string): string {
@@ -38,6 +38,13 @@ export function formatDayLabel(date: string): string {
 
 export function formatDate(date: string, pattern = 'dd/MM/yyyy'): string {
   return format(new Date(date), pattern, { locale: es })
+}
+
+export function formatEstimatedDate(date: string): string {
+  const parsedDate = parseISO(date)
+  const dateLabel = isTomorrow(parsedDate) ? 'Mañana' : format(parsedDate, 'dd-MM-yyyy', { locale: es })
+  const timeLabel = format(parsedDate, 'HH:mm', { locale: es })
+  return `${dateLabel} a las ${timeLabel}`
 }
 
 export function formatHour(date: string): string {
