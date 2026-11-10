@@ -212,6 +212,7 @@ const filtered = computed(() => {
 
 <template>
   <div class="px-4 py-4">
+    <h1 class="sr-only">Buscar profesionales</h1>
     <!-- Pestañas -->
     <div role="tablist" aria-label="Profesionales" class="grid grid-cols-2 gap-1 bg-white border border-azul-medio/15 rounded-full p-1 mb-4">
       <button
@@ -266,6 +267,7 @@ const filtered = computed(() => {
         v-model="search"
         type="text"
         placeholder="Buscar oficio o profesional..."
+        aria-label="Buscar oficio o profesional"
         :maxlength="LIMITS.search"
         class="w-full rounded-full border border-azul-medio/20 bg-white pl-10 pr-4 py-2.5 text-sm text-dark placeholder:text-azul-medio/40 focus:outline-none focus:ring-2 focus:ring-azul-acero"
       />
@@ -346,6 +348,7 @@ const filtered = computed(() => {
     <div v-else class="flex flex-col gap-3">
       <ProfessionalListCard
         v-for="p in filtered"
+        heading-tag="h2"
         :key="p.id"
         :professional="p"
         :distance-km="p._distance"

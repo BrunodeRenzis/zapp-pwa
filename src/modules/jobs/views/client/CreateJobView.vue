@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, useId } from 'vue'
 import { useRouter } from 'vue-router'
 import { useJobsStore } from '@/modules/jobs/store/jobs.store'
 import { useAuthStore } from '@/modules/auth/store/auth.store'
@@ -57,6 +57,9 @@ const form = ref<CreateJobForm>({
 
 // Al tocar "Publicar" se marca lo que falta o está mal. La ubicación viene del perfil
 // y se puede cambiar; sin ciudad los profesionales de la zona no lo encuentran.
+// Ids para unir cada título con su campo
+const fieldIds = { title: useId(), description: useId() }
+
 const { errors, touch, validate } = useFormErrors({
   category_id: () => (form.value.category_id ? undefined : 'Elegí el rubro.'),
   title: () => textError(form.value.title, { required: 'Escribí un título.', min: 5, max: LIMITS.jobTitle }),
@@ -144,7 +147,7 @@ async function submit() {
 
       <!-- Rubro -->
       <div>
-        <label class="text-sm font-medium text-azul-gris block mb-1">Rubro</label>
+        <p class="text-sm font-medium text-azul-gris block mb-1">Rubro</p>
         <CategoryPicker
           v-model="form.category_id"
           :categories="jobsStore.categories"
@@ -156,8 +159,9 @@ async function submit() {
 
       <!-- Título -->
       <div>
-        <label class="text-sm font-medium text-azul-gris block mb-1">Título</label>
+        <label :for="fieldIds.title" class="text-sm font-medium text-azul-gris block mb-1">Título</label>
         <AppInput
+          :id="fieldIds.title"
           v-model="form.title"
           placeholder="Ej: Pérdida de agua bajo la pileta"
           :error="errors.title"
@@ -169,8 +173,9 @@ async function submit() {
 
       <!-- Descripción -->
       <div>
-        <label class="text-sm font-medium text-azul-gris block mb-1">Descripción</label>
+        <label :for="fieldIds.description" class="text-sm font-medium text-azul-gris block mb-1">Descripción</label>
         <AppTextarea
+          :id="fieldIds.description"
           v-model="form.description"
           :rows="4"
           placeholder="Contanos qué pasó, hace cuánto, etc."
@@ -183,20 +188,21 @@ async function submit() {
 
       <!-- Fotos del inconveniente -->
       <div>
-        <label class="text-sm font-medium text-azul-gris block mb-1">
+        <p class="text-sm font-medium text-azul-gris block mb-1">
           Fotos del inconveniente <span class="text-azul-medio/50 normal-case font-normal">(opcional · {{ photoFiles.length }} de {{ MAX_PHOTOS }})</span>
-        </label>
+        </p>
         <PhotoPicker v-model="photoFiles" :max="MAX_PHOTOS" />
       </div>
 
       <!-- Urgencia -->
       <div>
-        <label class="text-sm font-medium text-azul-gris block mb-1">Urgencia</label>
-        <div class="flex flex-wrap gap-2">
+        <p class="text-sm font-medium text-azul-gris block mb-1">Urgencia</p>
+        <div class="flex flex-wrap gap-2" role="group" aria-label="Urgencia">
           <button
             v-for="opt in urgencyPills"
             :key="opt.value"
             type="button"
+            :aria-pressed="form.urgency === opt.value"
             class="inline-flex items-center gap-1.5 px-3 py-1 rounded-button text-xs font-semibold border transition-all whitespace-nowrap"
             :class="form.urgency === opt.value
               ? (opt.value === 'urgente'
@@ -213,7 +219,7 @@ async function submit() {
 
       <!-- Ubicación -->
       <div>
-        <label class="text-sm font-medium text-azul-gris block mb-1">Ubicación</label>
+        <p class="text-sm font-medium text-azul-gris block mb-1">Ubicación</p>
         <LocationPicker
           v-model="form"
           :errors="{ city: errors.city, province: errors.province, address: errors.address }"

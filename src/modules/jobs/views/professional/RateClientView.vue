@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, useId } from 'vue'
 import { useRouter } from 'vue-router'
 import { supabase } from '@/lib/supabase'
 import { useJobsStore } from '@/modules/jobs/store/jobs.store'
@@ -23,6 +23,7 @@ const rating = ref(5)
 const comment = ref('')
 const tags = ref<string[]>([])
 const allTags = ['Pago puntual', 'Buena comunicación', 'Flexible']
+const commentId = useId()
 
 // Cada trabajo se califica una sola vez: si ya lo calificó (por ejemplo al finalizarlo),
 // se muestra lo que puso en vez del formulario.
@@ -129,8 +130,9 @@ async function submit() {
 
       <!-- Comentario -->
       <div class="w-full">
-        <label class="text-sm font-medium text-azul-gris block mb-1">Comentario <span class="text-azul-medio/60 font-normal">(opcional)</span></label>
+        <label :for="commentId" class="text-sm font-medium text-azul-gris block mb-1">Comentario <span class="text-azul-medio/60 font-normal">(opcional)</span></label>
         <AppTextarea
+          :id="commentId"
           v-model="comment"
           :rows="4"
           placeholder="Contá cómo fue la experiencia..."

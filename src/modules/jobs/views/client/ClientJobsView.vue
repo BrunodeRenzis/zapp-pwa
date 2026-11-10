@@ -92,6 +92,7 @@ const filtroTab = computed({
 
 <template>
   <div class="relative min-h-full">
+    <h1 class="sr-only">Mis solicitudes</h1>
     <!-- Empty state global -->
     <div
       v-if="!jobs.loading && !jobs.jobs.length"
@@ -137,6 +138,7 @@ const filtroTab = computed({
       <div v-else class="flex flex-col gap-3">
         <JobCard
           v-for="job in visibleJobs"
+          heading-tag="h2"
           :key="job.id"
           :to="`/client/jobs/${job.id}`"
           :title="job.title"

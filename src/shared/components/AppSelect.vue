@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useId } from 'vue'
+
 export interface SelectOption {
   value: string | number
   label: string
@@ -15,16 +17,20 @@ defineProps<{
 }>()
 
 defineEmits<{ 'update:modelValue': [value: string] }>()
+
+const selectId = useId()
 </script>
 
 <template>
   <div class="flex flex-col gap-1">
-    <label v-if="label" class="text-sm font-medium text-azul-gris">
+    <label v-if="label" :for="selectId" class="text-sm font-medium text-azul-gris">
       {{ label }}
       <span v-if="required" class="text-terracota ml-0.5">*</span>
     </label>
     <select
+      :id="selectId"
       :value="modelValue"
+      :aria-invalid="error ? true : undefined"
       :disabled="disabled"
       :class="[
         'w-full rounded-md border bg-white px-3 py-2.5 text-sm text-dark transition focus:outline-none focus:ring-2 focus:ring-azul-acero disabled:bg-crema-dark disabled:cursor-not-allowed appearance-none',

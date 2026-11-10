@@ -198,7 +198,7 @@ function contactDirect() {
   <!-- Mismo orden que Mi perfil del profesional (es lo que ven los clientes):
        encabezado → Sobre … → Acreditaciones → Trabajos realizados → Reseñas -->
   <div class="h-full flex flex-col">
-    <AppSubHeader title="Perfil del profesional" :fallback="backFallback">
+    <AppSubHeader title-tag="p" title="Perfil del profesional" :fallback="backFallback">
       <template v-if="profile && auth.isClient" #action>
         <FavoriteButton :professional-id="profile.id" />
       </template>
@@ -290,14 +290,14 @@ function contactDirect() {
                   class="w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-crema/50 transition-colors"
                   @click="goToDetail(item)"
                 >
-                  <div class="w-14 h-14 overflow-hidden shrink-0 bg-crema text-azul-medio/40 flex items-center justify-center">
+                  <span class="w-14 h-14 overflow-hidden shrink-0 bg-crema text-azul-medio/40 flex items-center justify-center">
                     <img v-if="portfolioThumb(item)" :src="portfolioThumb(item)!" class="w-full h-full object-cover" :alt="portfolioTitle(item)" />
                     <AppIcon v-else name="camera" :size="20" />
-                  </div>
-                  <div class="flex-1 min-w-0">
-                    <p class="text-sm font-semibold text-dark leading-tight truncate">{{ portfolioTitle(item) }}</p>
-                    <p class="text-xs text-azul-medio mt-0.5">{{ portfolioMeta(item) }}</p>
-                  </div>
+                  </span>
+                  <span class="block flex-1 min-w-0">
+                    <span class="block text-sm font-semibold text-dark leading-tight truncate">{{ portfolioTitle(item) }}</span>
+                    <span class="block text-xs text-azul-medio mt-0.5">{{ portfolioMeta(item) }}</span>
+                  </span>
                   <AppIcon name="chevron-right" :size="18" class="text-azul-medio/50 shrink-0" />
                 </button>
               </li>

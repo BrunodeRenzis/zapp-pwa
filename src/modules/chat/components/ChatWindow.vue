@@ -98,7 +98,7 @@ function send() {
         <template v-else>{{ other?.full_name?.charAt(0)?.toUpperCase() ?? '?' }}</template>
       </div>
       <div class="min-w-0">
-        <p class="font-semibold text-dark text-[15px] leading-tight truncate">{{ other?.full_name }}</p>
+        <h1 class="font-semibold text-dark text-[15px] leading-tight truncate" style="font-family: var(--font-sans)">{{ other?.full_name }}</h1>
         <p class="text-xs text-azul-medio leading-tight truncate">
           {{ otherIsPro ? (other?.professional_title || 'Profesional') : 'Cliente' }}
         </p>
@@ -125,7 +125,7 @@ function send() {
     <!-- Mensajes, sobre la trama de la marca (queda quieta al scrollear) -->
     <div class="relative flex-1 min-h-0">
       <BrandPattern class="text-azul-acero opacity-[0.08]" />
-      <div ref="scroller" class="relative h-full overflow-y-auto px-4 py-3 flex flex-col gap-2">
+      <div ref="scroller" role="log" aria-label="Mensajes" class="relative h-full overflow-y-auto px-4 py-3 flex flex-col gap-2">
         <AppSpinner v-if="loading" class="py-8" />
         <AppEmptyState
           v-else-if="!messages.length"

@@ -253,7 +253,7 @@ async function requestCancel() {
 
 <template>
   <div class="h-full flex flex-col">
-    <AppSubHeader title="Detalle del trabajo" fallback="/professional/feed" />
+    <AppSubHeader title-tag="p" title="Detalle del trabajo" fallback="/professional/feed" />
 
     <div class="flex-1 min-h-0 overflow-y-auto px-4 py-5">
 

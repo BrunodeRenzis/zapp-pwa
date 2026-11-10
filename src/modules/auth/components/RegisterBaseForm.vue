@@ -44,7 +44,7 @@ function onDniBlur() {
 
 <template>
   <div class="flex flex-col gap-4">
-    <h2 class="text-xl font-bold text-dark text-center">Ingresá tus datos</h2>
+    <h1 class="text-xl font-bold text-dark text-center">Ingresá tus datos</h1>
 
     <AppInput
       :model-value="modelValue.full_name"

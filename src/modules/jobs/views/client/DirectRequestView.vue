@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import AppIcon from '@/shared/components/AppIcon.vue'
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, useId } from 'vue'
 import { useRouter } from 'vue-router'
 import { supabase } from '@/lib/supabase'
 import { useJobsStore } from '@/modules/jobs/store/jobs.store'
@@ -82,6 +82,8 @@ async function uploadPhotos(): Promise<string[]> {
   return urls
 }
 
+const descriptionId = useId()
+
 // Al tocar "Enviar solicitud" se marca lo que falta o está mal
 const { errors, touch, validate } = useFormErrors({
   category_id: () => (form.value.category_id ? undefined : 'Elegí el rubro.'),
@@ -147,15 +149,16 @@ async function submit() {
 
         <!-- Rubro -->
         <div v-if="rubros.length > 1">
-          <label class="text-sm font-medium text-azul-gris block mb-1">Rubro</label>
+          <p class="text-sm font-medium text-azul-gris block mb-1">Rubro</p>
           <CategoryPicker v-model="form.category_id" :categories="rubros" :invalid="!!errors.category_id" />
           <p v-if="errors.category_id" class="text-xs text-red-500 mt-1" role="alert">{{ errors.category_id }}</p>
         </div>
 
         <!-- Descripción -->
         <div>
-          <label class="text-sm font-medium text-azul-gris block mb-1">Descripción del problema</label>
+          <label :for="descriptionId" class="text-sm font-medium text-azul-gris block mb-1">Descripción del problema</label>
           <AppTextarea
+            :id="descriptionId"
             v-model="form.description"
             :rows="5"
             placeholder="Contale con el mayor detalle posible qué necesitás..."
@@ -168,20 +171,21 @@ async function submit() {
 
         <!-- Fotos -->
         <div>
-          <label class="text-sm font-medium text-azul-gris block mb-1">
+          <p class="text-sm font-medium text-azul-gris block mb-1">
             Fotos <span class="text-azul-medio/50 normal-case font-normal">(opcional · {{ photoFiles.length }} de {{ MAX_PHOTOS }})</span>
-          </label>
+          </p>
           <PhotoPicker v-model="photoFiles" :max="MAX_PHOTOS" />
         </div>
 
         <!-- Urgencia -->
         <div>
-          <label class="text-sm font-medium text-azul-gris block mb-1">Urgencia</label>
-          <div class="flex gap-2">
+          <p class="text-sm font-medium text-azul-gris block mb-1">Urgencia</p>
+          <div class="flex gap-2" role="group" aria-label="Urgencia">
             <button
               v-for="opt in urgencyPills"
               :key="opt.value"
               type="button"
+              :aria-pressed="form.urgency === opt.value"
               class="px-4 py-2 rounded-button text-sm font-semibold border transition-all"
               :class="form.urgency === opt.value
                 ? (opt.value === 'urgente' ? 'bg-terracota border-terracota text-white' : 'bg-azul-acero border-azul-acero text-white')

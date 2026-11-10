@@ -13,16 +13,20 @@ const props = withDefaults(defineProps<{
   hint?: string
   required?: boolean
   disabled?: boolean
+  // Para unir una etiqueta propia de la pantalla: <label :for="id"> o un título con aria-labelledby
+  id?: string
+  labelledby?: string
 }>(), { rows: 3 })
 
 defineEmits<{ 'update:modelValue': [value: string]; blur: [] }>()
 
-const id = useId()
+const autoId = useId()
+const id = computed(() => props.id ?? autoId)
 const length = computed(() => props.modelValue?.length ?? 0)
 const showCount = computed(() => !!props.maxlength && length.value >= props.maxlength * 0.8)
 const describedBy = computed(() => {
-  if (props.error) return `${id}-error`
-  if (props.hint) return `${id}-hint`
+  if (props.error) return `${id.value}-error`
+  if (props.hint) return `${id.value}-hint`
   return undefined
 })
 </script>
@@ -43,6 +47,7 @@ const describedBy = computed(() => {
       :required="required"
       :aria-invalid="error ? true : undefined"
       :aria-describedby="describedBy"
+      :aria-labelledby="labelledby"
       :class="[
         'w-full rounded-md border bg-white px-3 py-2.5 text-sm text-dark placeholder:text-azul-gris/40 transition focus:outline-none focus:ring-2 resize-none disabled:bg-crema-dark disabled:cursor-not-allowed',
         error ? 'border-red-400 focus:ring-red-400' : 'border-azul-gris/25 hover:border-azul-gris/40 focus:ring-azul-acero'

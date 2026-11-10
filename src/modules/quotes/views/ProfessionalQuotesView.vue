@@ -202,6 +202,7 @@ function chatOf(q: any) {
 
 <template>
   <div class="px-4 py-4">
+    <h1 class="sr-only">Mis presupuestos</h1>
     <AppSpinner v-if="loading" class="py-12" />
 
     <AppEmptyState
@@ -226,6 +227,7 @@ function chatOf(q: any) {
       <div v-else class="flex flex-col gap-3">
         <JobCard
           v-for="quote in visibleQuotes"
+          heading-tag="h2"
           :key="quote.id"
           :to="`/professional/jobs/${quote.job_id}`"
           :title="quote.job?.title"

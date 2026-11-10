@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import AppIcon from '@/shared/components/AppIcon.vue'
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, useId } from 'vue'
 import { supabase } from '@/lib/supabase'
 import { useAuthStore } from '@/modules/auth/store/auth.store'
 import { useToast } from '@/shared/composables/useToast'
@@ -23,6 +23,10 @@ const amount = ref('')
 const message = ref('')
 const startDate = ref('')
 const submitting = ref(false)
+// Título de la ventana, para que se anuncie como diálogo
+const titleId = useId()
+// Ids para unir cada título con su campo
+const fieldIds = { amount: useId(), message: useId(), startDate: useId() }
 
 // Beneficio "trabajo sin comisión" (referidos) disponible para este profesional
 const waiver = ref<UserBenefit | null>(null)
@@ -91,21 +95,22 @@ async function submit() {
 <template>
   <Teleport to="body">
     <div class="fixed inset-0 z-50 flex items-end justify-center bg-black/40 backdrop-blur-sm" @click.self="emit('close')">
-      <div class="w-full max-w-md bg-white rounded-t-2xl max-h-[92vh] overflow-y-auto px-5 pt-5 pb-8">
+      <div role="dialog" aria-modal="true" :aria-labelledby="titleId" class="w-full max-w-md bg-white rounded-t-2xl max-h-[92vh] overflow-y-auto px-5 pt-5 pb-8">
         <div class="w-10 h-1 bg-azul-medio/25 rounded-full mx-auto mb-4" aria-hidden="true" />
         <div class="flex items-center justify-between mb-4">
-          <h2 class="text-lg font-bold text-dark">Enviar presupuesto</h2>
+          <h2 :id="titleId" class="text-lg font-bold text-dark">Enviar presupuesto</h2>
           <button type="button" class="text-terracota" aria-label="Cerrar" @click="emit('close')">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12" /></svg>
           </button>
         </div>
 
         <!-- Monto -->
-        <label class="text-sm font-medium text-azul-gris block mb-1">Monto</label>
+        <label :for="fieldIds.amount" class="text-sm font-medium text-azul-gris block mb-1">Monto</label>
         <div class="mb-4">
           <div class="relative">
             <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-azul-medio font-semibold">$</span>
             <input
+              :id="fieldIds.amount"
               v-model="amount"
               type="number"
               inputmode="numeric"
@@ -142,8 +147,9 @@ async function submit() {
         </div>
 
         <!-- Mensaje -->
-        <label class="text-sm font-medium text-azul-gris block mb-1">Mensaje</label>
+        <label :for="fieldIds.message" class="text-sm font-medium text-azul-gris block mb-1">Mensaje</label>
         <AppTextarea
+          :id="fieldIds.message"
           v-model="message"
           placeholder="Contale al cliente cómo y cuándo lo resolvés"
           :maxlength="LIMITS.quoteMessage"
@@ -152,9 +158,10 @@ async function submit() {
         />
 
         <!-- Fecha estimada -->
-        <label class="text-sm font-medium text-azul-gris block mb-1">¿Cuándo podés ir?</label>
+        <label :for="fieldIds.startDate" class="text-sm font-medium text-azul-gris block mb-1">¿Cuándo podés ir?</label>
         <div class="mb-6">
           <input
+            :id="fieldIds.startDate"
             v-model="startDate"
             type="datetime-local"
             :min="minDateTime"

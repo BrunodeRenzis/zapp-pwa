@@ -558,34 +558,34 @@ function openReplaceModal(certification: Certifications) {
                 @click="goToDetail(item)"
               >
                 <!-- Miniatura -->
-                <div class="w-14 h-14 overflow-hidden shrink-0 bg-crema">
+                <span class="block w-14 h-14 overflow-hidden shrink-0 bg-crema">
                   <img
                     v-if="portfolioThumb(item)"
                     :src="portfolioThumb(item)!"
                     class="w-full h-full object-cover"
                     :alt="portfolioTitle(item)"
                   />
-                  <div v-else class="w-full h-full flex items-center justify-center text-azul-medio/40 text-xl">
+                  <span v-else class="w-full h-full flex items-center justify-center text-azul-medio/40 text-xl">
                     <AppIcon name="image" :size="22" />
-                  </div>
-                </div>
+                  </span>
+                </span>
 
                 <!-- Info -->
-                <div class="flex-1 min-w-0">
-                  <p :class="['font-semibold text-sm leading-tight truncate', item.is_visible ? 'text-dark' : 'text-azul-medio/60 line-through']">
+                <span class="block flex-1 min-w-0">
+                  <span class="block" :class="['font-semibold text-sm leading-tight truncate', item.is_visible ? 'text-dark' : 'text-azul-medio/60 line-through']">
                     {{ portfolioTitle(item) }}
-                  </p>
-                  <p class="text-xs text-azul-medio mt-0.5">
+                  </span>
+                  <span class="block text-xs text-azul-medio mt-0.5">
                     {{ item.before_photos.length + item.after_photos.length }}
                     foto{{ item.before_photos.length + item.after_photos.length !== 1 ? 's' : '' }}
-                  </p>
+                  </span>
                   <span
                     v-if="!item.is_visible"
                     class="inline-block text-[10px] font-semibold text-azul-medio/70 bg-azul-medio/10 px-2 py-0.5 rounded-full mt-0.5"
                   >
                     Oculto
                   </span>
-                </div>
+                </span>
               </button>
 
               <!-- Mostrar / ocultar (Premium) -->

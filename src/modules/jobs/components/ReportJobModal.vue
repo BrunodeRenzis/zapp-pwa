@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import AppIcon from '@/shared/components/AppIcon.vue'
-import { ref, computed } from 'vue'
+import { ref, computed, useId } from 'vue'
 import { supabase } from '@/lib/supabase'
 import { useAuthStore } from '@/modules/auth/store/auth.store'
 import { useToast } from '@/shared/composables/useToast'
@@ -53,6 +53,8 @@ const { errors, touch, validate } = useFormErrors({
   descripcion: () => textError(descripcion.value, { required: 'Contanos qué pasó.', min: 10, max: LIMITS.reportDescription })
 })
 const submitting = ref(false)
+// Título de la ventana, para que se anuncie como diálogo
+const titleId = useId()
 
 const photoFiles = ref<File[]>([])
 
@@ -104,10 +106,10 @@ async function submit() {
 <template>
   <Teleport to="body">
     <div class="fixed inset-0 z-50 flex items-end justify-center bg-black/40 backdrop-blur-sm" @click.self="emit('close')">
-      <div class="w-full max-w-md bg-white rounded-t-2xl max-h-[92vh] overflow-y-auto px-5 pt-5 pb-8">
+      <div role="dialog" aria-modal="true" :aria-labelledby="titleId" class="w-full max-w-md bg-white rounded-t-2xl max-h-[92vh] overflow-y-auto px-5 pt-5 pb-8">
         <div class="w-10 h-1 bg-azul-medio/25 rounded-full mx-auto mb-4" aria-hidden="true" />
         <div class="flex items-center justify-between mb-3">
-          <h2 class="text-lg font-bold text-dark">{{ response ? 'Contar tu versión' : 'Denunciar trabajo' }}</h2>
+          <h2 :id="titleId" class="text-lg font-bold text-dark">{{ response ? 'Contar tu versión' : 'Denunciar trabajo' }}</h2>
           <button type="button" class="text-terracota" aria-label="Cerrar" @click="emit('close')">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12" /></svg>
           </button>
@@ -122,12 +124,14 @@ async function submit() {
         </div>
 
         <!-- Motivo -->
-        <p v-if="!response" class="text-sm font-medium text-azul-gris mb-2">Motivo de la denuncia</p>
-        <div v-if="!response" class="flex flex-col gap-2 mb-5">
+        <p v-if="!response" :id="`${titleId}-motivo`" class="text-sm font-medium text-azul-gris mb-2">Motivo de la denuncia</p>
+        <div v-if="!response" class="flex flex-col gap-2 mb-5" role="radiogroup" :aria-labelledby="`${titleId}-motivo`">
           <button
             v-for="m in motivos"
             :key="m.label"
             type="button"
+            role="radio"
+            :aria-checked="motivo === m.label"
             class="flex items-center justify-between px-3.5 py-2.5 rounded-xl border text-sm text-left transition-colors"
             :class="motivo === m.label ? 'border-terracota bg-terracota/5 text-dark font-medium' : 'border-azul-medio/20 text-azul-medio'"
             @click="motivo = m.label"
@@ -140,8 +144,9 @@ async function submit() {
         </div>
 
         <!-- Descripción -->
-        <p class="text-sm font-medium text-azul-gris mb-2">Descripción</p>
+        <label :for="`${titleId}-descripcion`" class="block text-sm font-medium text-azul-gris mb-2">Descripción</label>
         <AppTextarea
+          :id="`${titleId}-descripcion`"
           v-model="descripcion"
           :placeholder="response ? 'Contá cómo hiciste el trabajo y qué pasó con el cliente...' : 'Contanos qué pasó...'"
           :maxlength="LIMITS.reportDescription"

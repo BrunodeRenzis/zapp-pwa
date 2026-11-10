@@ -58,7 +58,7 @@ async function useGPS() {
 
 <template>
   <div class="flex flex-col gap-4">
-    <h2 class="text-xl font-bold text-dark text-center">Tu ubicación</h2>
+    <h1 class="text-xl font-bold text-dark text-center">Tu ubicación</h1>
     <p class="text-sm text-azul-medio text-center -mt-2">
       Usamos tu ubicación para mostrarte {{ role === 'professional' ? 'clientes' : 'profesionales' }} cercanos
     </p>

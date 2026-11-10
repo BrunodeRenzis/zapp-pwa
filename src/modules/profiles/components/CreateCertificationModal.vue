@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, reactive, computed, watch, nextTick } from 'vue'
+import { ref, reactive, computed, watch, nextTick, useId } from 'vue'
 import * as yup from 'yup'
 import { supabase } from '@/lib/supabase'
 import { useAuthStore } from '@/modules/auth/store/auth.store'
@@ -25,6 +25,8 @@ const auth = useAuthStore()
 const saving = ref(false)
 const errorMsg = ref('')
 const isReplacing = computed(() => !!props.replacing)
+// Título de la ventana, para que se anuncie como diálogo
+const titleId = useId()
 
 const form = ref({
   category_id: '',
@@ -340,11 +342,11 @@ async function submit() {
       class="fixed inset-0 z-50 flex items-end sm:items-end justify-center bg-black/40 backdrop-blur-sm"
       @click.self="close"
     >
-      <div class="bg-white w-full max-w-md rounded-t-2xl max-h-[90vh] overflow-y-auto px-5 pt-5 pb-8">
+      <div role="dialog" aria-modal="true" :aria-labelledby="titleId" class="bg-white w-full max-w-md rounded-t-2xl max-h-[90vh] overflow-y-auto px-5 pt-5 pb-8">
         <div class="w-10 h-1 bg-azul-medio/25 rounded-full mx-auto mb-4" aria-hidden="true" />
 
         <div class="flex items-center justify-between mb-4">
-          <h3 class="text-lg font-bold text-dark">{{ isReplacing ? 'Volver a subir acreditación' : 'Agregar acreditación' }}</h3>
+          <h2 :id="titleId" class="text-lg font-bold text-dark">{{ isReplacing ? 'Volver a subir acreditación' : 'Agregar acreditación' }}</h2>
           <button type="button" class="w-8 h-8 -mr-1.5 rounded-button flex items-center justify-center text-terracota hover:bg-terracota/10" aria-label="Cerrar" @click="close">
             <AppIcon name="x" :size="20" />
           </button>

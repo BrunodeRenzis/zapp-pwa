@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import AppIcon from '@/shared/components/AppIcon.vue'
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, useId } from 'vue'
 import { useRouter } from 'vue-router'
 import { supabase } from '@/lib/supabase'
 import { useJobsStore } from '@/modules/jobs/store/jobs.store'
@@ -26,6 +26,7 @@ const MAX_PHOTOS = 3
 const loading = ref(true)
 const submitting = ref(false)
 const message = ref('')
+const messageTitleId = useId()
 const photoFiles = ref<File[]>([])
 
 onMounted(async () => {
@@ -138,8 +139,9 @@ async function markDone() {
         <PhotoPicker v-model="photoFiles" :max="MAX_PHOTOS" class="mb-5" />
 
         <!-- Mensaje -->
-        <h3 class="text-sm font-semibold text-azul-acero mb-2">Mensaje</h3>
+        <h3 :id="messageTitleId" class="text-sm font-semibold text-azul-acero mb-2">Mensaje</h3>
         <AppTextarea
+          :labelledby="messageTitleId"
           v-model="message"
           :rows="4"
           placeholder="Contale al cliente cómo y cuándo lo resolviste"

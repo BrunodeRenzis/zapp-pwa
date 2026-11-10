@@ -15,7 +15,9 @@ const props = withDefaults(defineProps<{
   professional: ProfessionalSummary
   distanceKm?: number | null
   showFavorite?: boolean
-}>(), { distanceKm: null, showFavorite: true })
+  // h2 en los resultados de Buscar (van directo bajo el h1); h3 en Favoritos (dentro de secciones)
+  headingTag?: 'h2' | 'h3'
+}>(), { distanceKm: null, showFavorite: true, headingTag: 'h3' })
 
 const MAX_RUBROS = 3
 
@@ -50,7 +52,7 @@ const location = computed(() => {
       </div>
       <div class="flex-1 min-w-0">
         <div class="flex items-center gap-1.5 min-w-0">
-          <h3 class="text-[15px] font-bold text-dark leading-snug truncate">{{ professional.full_name }}</h3>
+          <component :is="headingTag" class="text-[15px] font-bold text-dark leading-snug truncate">{{ professional.full_name }}</component>
           <VerifiedIcon v-if="professional.is_verified === true" class="w-4 h-4 shrink-0 text-azul-acero" aria-label="Profesional verificado" />
           <PremiumBadge v-if="professional.is_premium" label="PRO" sr-text="Profesional Premium" />
         </div>

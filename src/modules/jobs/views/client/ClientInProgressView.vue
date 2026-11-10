@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import AppEmptyState from '@/shared/components/AppEmptyState.vue'
 import AppIcon from '@/shared/components/AppIcon.vue'
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, useId } from 'vue'
 import { useRouter } from 'vue-router'
 import { useJobsStore } from '@/modules/jobs/store/jobs.store'
 import { useAuthStore } from '@/modules/auth/store/auth.store'
@@ -29,6 +29,8 @@ const subTab = ref<SubTab>('en_proceso')
 
 // Cancelación
 const cancelTarget = ref<Job | null>(null)
+// Título de la ventana, para que se anuncie como diálogo
+const titleId = useId()
 const cancelReason = ref('Ya no necesito el trabajo')
 const cancelling = ref(false)
 const reasons = [
@@ -180,6 +182,7 @@ function onReportSent() {
 
 <template>
   <div class="px-4 py-4 min-h-full">
+    <h1 class="sr-only">Trabajos en curso</h1>
     <!-- En proceso / Finalizados / Cancelados (las vacías no aparecen) -->
     <AppSegmented v-model="subTabModel" :options="subTabOptions" label="Estado de los trabajos" class="mb-5" />
 
@@ -191,6 +194,7 @@ function onReportSent() {
     <div v-else class="flex flex-col gap-3">
       <JobCard
         v-for="job in visibleJobs"
+        heading-tag="h2"
         :key="job.id"
         :to="`/client/jobs/${job.id}`"
         :title="job.title"
@@ -220,10 +224,10 @@ function onReportSent() {
       <Transition name="fade">
         <div v-if="cancelTarget" class="fixed inset-0 z-50 flex items-end justify-center bg-black/40 backdrop-blur-sm" @click.self="cancelTarget = null">
           <Transition name="slide-up" appear>
-            <div class="w-full max-w-md bg-white rounded-t-2xl px-5 pt-5 pb-8">
+            <div role="dialog" aria-modal="true" :aria-labelledby="titleId" class="w-full max-w-md bg-white rounded-t-2xl px-5 pt-5 pb-8">
               <div class="w-10 h-1 bg-azul-medio/25 rounded-full mx-auto mb-4" aria-hidden="true" />
               <div class="flex items-center justify-between mb-3">
-                <h2 class="text-lg font-bold text-dark">Cancelar trabajo</h2>
+                <h2 :id="titleId" class="text-lg font-bold text-dark">Cancelar trabajo</h2>
                 <button type="button" class="text-terracota" aria-label="Cerrar" @click="cancelTarget = null">
                   <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12" /></svg>
                 </button>
@@ -236,12 +240,14 @@ function onReportSent() {
                 </p>
               </div>
 
-              <p class="text-sm font-medium text-azul-gris mb-2">Motivo de la cancelación</p>
-              <div class="flex flex-col gap-2 mb-5">
+              <p :id="`${titleId}-motivo`" class="text-sm font-medium text-azul-gris mb-2">Motivo de la cancelación</p>
+              <div class="flex flex-col gap-2 mb-5" role="radiogroup" :aria-labelledby="`${titleId}-motivo`">
                 <button
                   v-for="r in reasons"
                   :key="r"
                   type="button"
+                  role="radio"
+                  :aria-checked="cancelReason === r"
                   class="flex items-center justify-between px-3.5 py-2.5 rounded-xl border text-sm text-left transition-colors"
                   :class="cancelReason === r ? 'border-terracota bg-terracota/5 text-dark font-medium' : 'border-azul-medio/20 text-azul-medio'"
                   @click="cancelReason = r"

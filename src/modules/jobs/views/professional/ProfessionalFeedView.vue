@@ -142,6 +142,7 @@ const cercaDeMi = computed({
 
 <template>
   <div class="px-4 py-4">
+    <h1 class="sr-only">Trabajos disponibles</h1>
     <!-- Perfil incompleto: qué falta y acceso a completarlo -->
     <ProfileCompletionCard />
 
@@ -185,6 +186,7 @@ const cercaDeMi = computed({
 
     <!-- Cards -->
     <div v-else class="flex flex-col gap-3">
+      <h2 class="sr-only">Trabajos de tus rubros</h2>
       <JobCard
         v-for="job in visibleJobs"
         :key="job.id"

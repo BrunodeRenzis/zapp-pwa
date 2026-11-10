@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { ref, computed, useId } from 'vue'
 import CategoryIcon from '@/shared/components/CategoryIcon.vue'
 
 export interface JobFilters {
@@ -19,6 +19,8 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{ close: []; apply: [filters: JobFilters] }>()
+// Título de la ventana, para que se anuncie como diálogo
+const titleId = useId()
 
 const estado = ref(props.initial.estado)
 const urgencias = ref<string[]>([...props.initial.urgencias])
@@ -87,10 +89,10 @@ function sel(active: boolean) {
 <template>
   <Teleport to="body">
     <div class="fixed inset-0 z-50 flex items-end justify-center bg-black/40 backdrop-blur-sm" @click.self="emit('close')">
-      <div class="w-full max-w-md bg-white rounded-t-2xl max-h-[88vh] overflow-y-auto px-5 pt-5 pb-8">
+      <div role="dialog" aria-modal="true" :aria-labelledby="titleId" class="w-full max-w-md bg-white rounded-t-2xl max-h-[88vh] overflow-y-auto px-5 pt-5 pb-8">
         <div class="w-10 h-1 bg-azul-medio/25 rounded-full mx-auto mb-4" aria-hidden="true" />
         <div class="flex items-center justify-between mb-5">
-          <h2 class="text-lg font-bold text-dark">Filtros</h2>
+          <h2 :id="titleId" class="text-lg font-bold text-dark">Filtros</h2>
           <button type="button" class="text-terracota" aria-label="Cerrar" @click="emit('close')">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12" /></svg>
           </button>
@@ -99,11 +101,12 @@ function sel(active: boolean) {
         <!-- Estado (solo Presupuestos) -->
         <template v-if="showEstado">
           <p class="text-sm font-semibold text-dark mb-2">Estado del trabajo</p>
-          <div class="flex flex-wrap gap-2 mb-5">
+          <div class="flex flex-wrap gap-2 mb-5" role="group" aria-label="Estado del trabajo">
             <button
               v-for="o in estadoOpts"
               :key="o.value"
               type="button"
+              :aria-pressed="estado === o.value"
               :class="[pillBase, sel(estado === o.value)]"
               @click="estado = o.value"
             >
@@ -114,12 +117,13 @@ function sel(active: boolean) {
 
         <!-- Urgencia -->
         <p class="text-sm font-semibold text-dark mb-2">Urgencia del trabajo</p>
-        <div class="flex flex-wrap gap-2 mb-5">
+        <div class="flex flex-wrap gap-2 mb-5" role="group" aria-label="Urgencia del trabajo">
           <button
             v-for="o in urgenciaOpts"
             :key="o.value"
             type="button"
-            :class="[pillBase, sel(urgencias.includes(o.value))]"
+            :aria-pressed="urgencias.includes(o.value)"
+              :class="[pillBase, sel(urgencias.includes(o.value))]"
             @click="toggleUrgencia(o.value)"
           >
             {{ o.label }}
@@ -129,11 +133,12 @@ function sel(active: boolean) {
         <!-- Rubro (con uno solo no hay nada que elegir) -->
         <template v-if="categories.length > 1">
           <p class="text-sm font-semibold text-dark mb-2">Rubro</p>
-          <div class="flex flex-wrap gap-2 mb-5">
+          <div class="flex flex-wrap gap-2 mb-5" role="group" aria-label="Rubro">
             <button
               v-for="c in categories"
               :key="c.id"
               type="button"
+              :aria-pressed="rubros.includes(c.id)"
               :class="[pillBase, sel(rubros.includes(c.id)), 'inline-flex items-center gap-1.5']"
               @click="toggleRubro(c.id)"
             >
@@ -145,12 +150,13 @@ function sel(active: boolean) {
 
         <!-- Distancia -->
         <p class="text-sm font-semibold text-dark mb-2">Distancia</p>
-        <div class="flex flex-wrap gap-2 mb-6">
+        <div class="flex flex-wrap gap-2 mb-6" role="group" aria-label="Distancia">
           <button
             v-for="o in distOpts"
             :key="String(o.value)"
             type="button"
-            :class="[pillBase, sel(maxDistance === o.value)]"
+            :aria-pressed="maxDistance === o.value"
+              :class="[pillBase, sel(maxDistance === o.value)]"
             @click="maxDistance = o.value"
           >
             {{ o.label }}

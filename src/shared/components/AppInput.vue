@@ -15,14 +15,17 @@ const props = defineProps<{
   maxlength?: number
   inputmode?: 'text' | 'numeric' | 'tel' | 'email' | 'decimal' | 'search' | 'url'
   autocomplete?: string
+  // Para unir una etiqueta propia de la pantalla (<label :for>) con el campo
+  id?: string
 }>()
 
 defineEmits<{ 'update:modelValue': [value: string]; blur: [] }>()
 
-const inputId = useId()
+const autoId = useId()
+const inputId = computed(() => props.id ?? autoId)
 const describedBy = computed(() => {
-  if (props.error) return `${inputId}-error`
-  if (props.hint) return `${inputId}-hint`
+  if (props.error) return `${inputId.value}-error`
+  if (props.hint) return `${inputId.value}-hint`
   return undefined
 })
 

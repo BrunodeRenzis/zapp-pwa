@@ -12,7 +12,8 @@ import JobNextStep from './JobNextStep.vue'
 // presupuestos). Responde tres preguntas: qué es, con quién y qué hay que hacer
 // ahora. Toda la tarjeta lleva al detalle; adentro solo son tocables la acción
 // del próximo paso, el chat y "Más opciones".
-defineProps<{
+// headingTag: h2 si la lista va directo bajo el h1 de la pantalla, h3 si va dentro de una sección con h2
+withDefaults(defineProps<{
   to: RouteLocationRaw
   title: string
   categoryName?: string | null
@@ -25,7 +26,8 @@ defineProps<{
   amountNoteIcon?: IconName
   chat?: { to: RouteLocationRaw; label: string } | null
   showMore?: boolean
-}>()
+  headingTag?: 'h2' | 'h3'
+}>(), { headingTag: 'h3' })
 
 defineEmits<{ more: [] }>()
 </script>
@@ -36,6 +38,7 @@ defineEmits<{ more: [] }>()
     <RouterLink :to="to" class="absolute inset-0 rounded-xl" :aria-label="`Ver ${title}`" />
 
     <JobCardHeader
+      :heading-tag="headingTag"
       :title="title"
       :category-name="categoryName"
       :meta="meta"

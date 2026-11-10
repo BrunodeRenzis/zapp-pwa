@@ -291,7 +291,7 @@ async function submitReview(payload: { rating: number; comment: string }) {
 
 <template>
   <div class="h-full flex flex-col">
-    <AppSubHeader title="Detalle del trabajo" fallback="/client/jobs" />
+    <AppSubHeader title-tag="p" title="Detalle del trabajo" fallback="/client/jobs" />
 
     <div class="flex-1 min-h-0 overflow-y-auto px-4 py-5">
 

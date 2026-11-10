@@ -182,14 +182,14 @@ const TOGGLE_OFF =
 
 <template>
   <div class="flex flex-col gap-4">
-    <h2 class="text-xl font-bold text-dark text-center">
+    <h1 class="text-xl font-bold text-dark text-center">
       Tu perfil profesional
-    </h2>
+    </h1>
 
     <div data-field>
-      <label class="text-sm font-medium text-azul-gris block mb-1">
+      <p class="text-sm font-medium text-azul-gris block mb-1">
         Rubro principal <span class="text-terracota ml-0.5">*</span>
-      </label>
+      </p>
       <p class="text-xs text-azul-medio mb-2">
         Elegí tu rubro principal. Con Premium vas a poder sumar hasta 10 rubros.
       </p>

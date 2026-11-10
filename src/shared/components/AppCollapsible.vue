@@ -25,10 +25,10 @@ const contentId = useId()
       <span v-if="$slots.icon" class="w-9 h-9 rounded-lg flex items-center justify-center shrink-0 bg-azul-acero/10 text-azul-acero">
         <slot name="icon" />
       </span>
-      <div class="flex-1 min-w-0">
-        <p class="text-sm font-semibold text-dark">{{ title }}</p>
-        <p v-if="subtitle" class="text-xs text-azul-medio mt-0.5">{{ subtitle }}</p>
-      </div>
+      <span class="block flex-1 min-w-0">
+        <span class="block text-sm font-semibold text-dark">{{ title }}</span>
+        <span v-if="subtitle" class="block text-xs text-azul-medio mt-0.5">{{ subtitle }}</span>
+      </span>
       <svg
         aria-hidden="true"
         width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
