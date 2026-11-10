@@ -1,5 +1,5 @@
 -- =============================================================================
--- ZAPP — REVERTIR 20_dni_unico.sql
+-- ZAPP — REVERTIR 21_dni_unico.sql
 -- Ejecutar en: Dashboard → SQL Editor → New query → Run
 --
 -- Se vuelven a poder crear cuentas con un DNI repetido. La app deja de avisarlo

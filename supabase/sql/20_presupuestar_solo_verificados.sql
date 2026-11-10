@@ -2,7 +2,7 @@
 -- ZAPP — Solo presupuesta el profesional verificado
 -- Ejecutar completo en: Dashboard → SQL Editor → New query → Run
 -- Se puede volver a ejecutar sin errores. Para revertir:
--- supabase/sql/19_presupuestar_solo_verificados_rollback.sql
+-- supabase/sql/20_presupuestar_solo_verificados_rollback.sql
 --
 -- Por qué:
 --   · Al crear la cuenta el profesional ya podía mandar presupuestos (también a

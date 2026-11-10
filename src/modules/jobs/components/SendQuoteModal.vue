@@ -74,7 +74,7 @@ async function submit() {
       professional_id: auth.user.id,
       amount: Number(amount.value),
       message: message.value.trim() || null,
-      estimated_start_date: startDate.value || null,
+      estimated_start_date: startDate.value ? new Date(startDate.value).toISOString() : null,
       estimated_duration: null
     })
     if (error) throw new Error(error.message)

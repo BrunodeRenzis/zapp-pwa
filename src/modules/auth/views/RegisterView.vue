@@ -128,7 +128,7 @@ async function checkEmail(): Promise<boolean> {
   }
 }
 
-// DNI repetido: un DNI por cuenta (dni_exists y el trigger de supabase/sql/20_dni_unico.sql)
+// DNI repetido: un DNI por cuenta (dni_exists y el trigger de supabase/sql/21_dni_unico.sql)
 const dniTaken = ref(false)
 const dniChecking = ref(false)
 const dniError = ref('')

@@ -1,5 +1,5 @@
 -- =============================================================================
--- ZAPP — REVERTIR 19_presupuestar_solo_verificados.sql
+-- ZAPP — REVERTIR 20_presupuestar_solo_verificados.sql
 -- Ejecutar en: Dashboard → SQL Editor → New query → Run
 --
 -- Cualquier profesional vuelve a poder presupuestar desde la API, esté

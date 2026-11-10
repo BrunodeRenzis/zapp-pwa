@@ -84,7 +84,7 @@ useLiveRefresh(
 const job = computed(() => jobsStore.currentJob)
 const myQuote = computed(() => job.value?.quotes?.find(q => q.professional_id === auth.user?.id))
 const canQuote = computed(() => job.value?.status === 'open' || job.value?.status === 'quoted')
-// Solo presupuesta quien ya verificó el backoffice (la base también lo controla: SQL 19).
+// Solo presupuesta quien ya verificó el backoffice (la base también lo controla: SQL 20).
 // false = rechazado; null = todavía sin revisar, o se le vencieron las acreditaciones.
 const isVerified = computed(() => auth.profile?.is_verified === true)
 const verificationRejected = computed(() => auth.profile?.is_verified === false)

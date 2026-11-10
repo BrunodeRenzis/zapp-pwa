@@ -2,7 +2,7 @@
 -- ZAPP — Un DNI por cuenta
 -- Ejecutar completo en: Dashboard → SQL Editor → New query → Run
 -- Se puede volver a ejecutar sin errores. Para revertir:
--- supabase/sql/20_dni_unico_rollback.sql
+-- supabase/sql/21_dni_unico_rollback.sql
 --
 -- Por qué:
 --   · Se podían crear varias cuentas con el mismo DNI.
