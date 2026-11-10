@@ -9,9 +9,12 @@
 --     PostgreSQL descarta la hora y al leerla aparece 00:00.
 --
 -- Qué hace:
---   · Convierte job_quotes.estimated_start_date a timestamp without time zone,
---     para conservar el horario local elegido en el formulario.
---   · Las fechas ya guardadas no tienen una hora recuperable y quedan a 00:00.
+--   · Deja job_quotes.estimated_start_date como timestamp with time zone (así
+--     está en la base). La app manda la hora elegida en UTC (toISOString) y,
+--     al leerla, la muestra en la hora del teléfono.
+--   · Si la columna todavía es `date`, las fechas guardadas quedan a las 00:00
+--     de Argentina (su hora no se guardó nunca).
+--   · Si ya es timestamp with time zone, no hace nada.
 -- =============================================================================
 
 do $$
@@ -27,13 +30,14 @@ begin
 
   if tipo_actual is null then
     raise exception 'No se encontró public.job_quotes.estimated_start_date.';
-  elsif tipo_actual = 'date' then
+  elsif tipo_actual in ('date', 'timestamp without time zone') then
+    -- Lo guardado hasta ahora es fecha (u hora) de Argentina
     alter table public.job_quotes
       alter column estimated_start_date
-      type timestamp without time zone
-      using estimated_start_date::timestamp without time zone;
-  elsif tipo_actual <> 'timestamp without time zone' then
-    raise exception 'Tipo inesperado para estimated_start_date: %. Se esperaba date o timestamp without time zone.', tipo_actual;
+      type timestamp with time zone
+      using estimated_start_date::timestamp at time zone 'America/Argentina/Buenos_Aires';
+  elsif tipo_actual <> 'timestamp with time zone' then
+    raise exception 'Tipo inesperado para estimated_start_date: %. Se esperaba date o timestamp with time zone.', tipo_actual;
   end if;
 end;
 $$;
