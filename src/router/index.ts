@@ -1,5 +1,8 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import type { RouteLocationNormalized } from 'vue-router'
+// Import normal (no dinámico): el store ya lo cargan los layouts y otras pantallas, así que
+// importarlo "a demanda" no lo separaba y Vite avisaba INEFFECTIVE_DYNAMIC_IMPORT al compilar
+import { useAuthStore } from '@/modules/auth/store/auth.store'
 import authRoutes from '@/modules/auth/routes'
 import jobRoutes from '@/modules/jobs/routes'
 import chatRoutes from '@/modules/chat/routes'
@@ -43,7 +46,6 @@ const router = createRouter({
 })
 
 router.beforeEach(async (to: RouteLocationNormalized) => {
-  const { useAuthStore } = await import('@/modules/auth/store/auth.store')
   const auth = useAuthStore()
 
   if (!auth.initialized) {
