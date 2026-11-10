@@ -22,7 +22,7 @@ export async function fetchMyRubros(userId: string, isPremium: boolean): Promise
     .select('category_id, created_at, category:service_categories(name)')
     .eq('professional_id', userId)
   if (error) {
-    console.error('Error cargando mis rubros:', error)
+    console.error('No se pudieron cargar tus rubros:', error)
     return []
   }
   return usableServices(data as unknown as ServiceRow[], isPremium)

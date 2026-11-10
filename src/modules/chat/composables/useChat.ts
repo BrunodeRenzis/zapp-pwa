@@ -50,7 +50,7 @@ export function useChat(userId: string) {
         .map(c => ({ ...c, last_message: lastByConv.get(c.id), unread_count: unreadByConv.get(c.id) ?? 0 }))
         .sort((a, b) => activity(b) - activity(a))
     } catch (err) {
-      console.error('Error cargando conversaciones:', err)
+      console.error('No se pudieron cargar las conversaciones:', err)
       if (!silent) conversations.value = []
     } finally {
       if (!silent) loadingConvs.value = false
@@ -64,7 +64,7 @@ export function useChat(userId: string) {
       .eq('conversation_id', conversationId)
       .neq('sender_id', userId)
       .eq('is_read', false)
-    if (error) console.error('Error marcando mensajes como leídos:', error)
+    if (error) console.error('No se pudieron marcar los mensajes como leídos:', error)
   }
 
   async function fetchMessages(conversationId: string) {
@@ -78,7 +78,7 @@ export function useChat(userId: string) {
       if (error) throw error
       messages.value = (data as Message[]) ?? []
     } catch (err) {
-      console.error('Error cargando mensajes:', err)
+      console.error('No se pudieron cargar los mensajes:', err)
       messages.value = []
     } finally {
       loadingMsgs.value = false
@@ -104,7 +104,7 @@ export function useChat(userId: string) {
         // Lo estoy viendo: queda leído
         if (msg.sender_id !== userId) {
           supabase.from('messages').update({ is_read: true }).eq('id', msg.id).then(({ error }) => {
-            if (error) console.error('Error marcando como leído:', error)
+            if (error) console.error('No se pudo marcar el mensaje como leído:', error)
           })
         }
       })

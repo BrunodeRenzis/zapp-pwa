@@ -37,7 +37,7 @@ async function refresh(userId: string | undefined) {
   const { data, error } = await supabase.rpc('my_notifications', { p_limit: 30 })
   if (error) {
     if (isMissingFunction(error.code)) unavailable = true
-    else console.error('Error cargando avisos:', error)
+    else console.error('No se pudieron cargar los avisos:', error)
     return
   }
   // Pudo cambiar de cuenta mientras cargaba
@@ -50,7 +50,7 @@ async function markRead(ids: string[]) {
   const now = new Date().toISOString()
   notices.value = notices.value.map(n => (ids.includes(n.id) && !n.read_at ? { ...n, read_at: now } : n))
   const { error } = await supabase.rpc('mark_my_notifications_read', { p_ids: ids })
-  if (error) console.error('Error marcando avisos como vistos:', error)
+  if (error) console.error('No se pudieron marcar los avisos como vistos:', error)
 }
 
 // La X: lo saca de la campana al instante. Si la base no lo acepta, vuelve a aparecer.
@@ -58,7 +58,7 @@ async function dismiss(id: string) {
   notices.value = notices.value.filter(n => n.id !== id)
   const { error } = await supabase.rpc('dismiss_my_notifications', { p_ids: [id] })
   if (error) {
-    console.error('Error borrando el aviso:', error)
+    console.error('No se pudo borrar el aviso:', error)
     await refresh(currentUser ?? undefined)
   }
 }

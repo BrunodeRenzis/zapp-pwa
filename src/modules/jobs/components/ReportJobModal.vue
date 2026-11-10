@@ -66,7 +66,7 @@ async function uploadEvidence(): Promise<string[]> {
     const ext = file.name.split('.').pop() ?? 'jpg'
     const path = `${auth.user.id}/${Date.now()}-${i}.${ext}`
     const { error } = await supabase.storage.from('reports').upload(path, file, { upsert: true })
-    if (error) { console.error('Evidence upload error:', error); continue }
+    if (error) { console.error('No se pudo subir una foto de la denuncia (se envía sin ella):', error); continue }
     urls.push(supabase.storage.from('reports').getPublicUrl(path).data.publicUrl)
   }
   return urls

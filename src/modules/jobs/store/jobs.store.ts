@@ -42,7 +42,7 @@ export const useJobsStore = defineStore('jobs', () => {
       if (error) throw error
       jobs.value = ((data as Job[]) ?? []).map(withoutBlockedQuotes)
     } catch (err) {
-      console.error('Error cargando trabajos del cliente:', err)
+      console.error('No se pudieron cargar los trabajos del cliente:', err)
       if (!silent) jobs.value = []
     } finally {
       if (!silent) loading.value = false
@@ -65,7 +65,7 @@ export const useJobsStore = defineStore('jobs', () => {
       if (error) throw error
       jobs.value = (data as Job[]) ?? []
     } catch (err) {
-      console.error('Error cargando el feed de profesionales:', err)
+      console.error('No se pudieron cargar los trabajos disponibles para el profesional:', err)
       if (!silent) jobs.value = []
     } finally {
       if (!silent) loading.value = false
@@ -136,7 +136,7 @@ export const useJobsStore = defineStore('jobs', () => {
       if (error) throw error
       currentJob.value = withoutBlockedQuotes(data as Job)
     } catch (err) {
-      console.error('Error cargando el trabajo:', err)
+      console.error('No se pudo cargar el trabajo:', err)
       // En una recarga silenciosa (ej. sin conexión) se conserva lo que ya se ve
       if (!silent) currentJob.value = null
     } finally {
@@ -172,7 +172,7 @@ export const useJobsStore = defineStore('jobs', () => {
       if (payment?.status !== 'approved') return { refunded: false }
       return { refunded: await refundJobPayment(id) }
     } catch (e) {
-      console.error('[cancelJob] no se pudo reembolsar el pago:', e)
+      console.error('El trabajo se canceló, pero no se pudo reembolsar el pago:', e)
       return { refunded: false }
     }
   }
@@ -201,7 +201,7 @@ export const useJobsStore = defineStore('jobs', () => {
     if (!jobIds.length) return {}
     const { data, error } = await supabase.rpc('job_quote_counts', { p_job_ids: jobIds })
     if (error) {
-      console.error('Error contando presupuestos:', error)
+      console.error('No se pudieron contar los presupuestos:', error)
       return {}
     }
     const counts: Record<string, number> = {}

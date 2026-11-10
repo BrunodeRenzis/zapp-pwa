@@ -146,7 +146,7 @@ onMounted(async () => {
 
     categories.value = (catsRes.data as ServiceCategory[]) ?? []
   } catch (error) {
-    console.error('Error al cargar profesionales:', error)
+    console.error('No se pudieron cargar los profesionales:', error)
     pros.value = []
     categories.value = []
   } finally {

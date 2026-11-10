@@ -70,7 +70,7 @@ Deno.serve(async (req) => {
     // confiar en la notificación. Hoy nos apoyamos en que consultamos el pago
     // real a MP, así que solo actuamos sobre pagos aprobados que existen.
   } catch (e) {
-    console.error('[mp-webhook] error:', e)
+    console.error('[mp-webhook] No se pudo procesar la notificación de MercadoPago (la va a reintentar):', e)
     // 500 → MP reintenta (nuestras escrituras son idempotentes, así que es seguro).
     return new Response('error', { status: 500 })
   }
@@ -102,8 +102,8 @@ async function handleSubscriptionPayment(admin, payment, ref: string) {
   if (error) throw error
 
   console.log(applied
-    ? `[mp-webhook] premium activado/renovado para user ${userId} (pago ${payment.id})`
-    : `[mp-webhook] pago ${payment.id} ya estaba aplicado`)
+    ? `[mp-webhook] Premium activado o renovado para el usuario ${userId} (pago ${payment.id})`
+    : `[mp-webhook] El pago ${payment.id} ya estaba aplicado`)
 }
 
 // -----------------------------------------------------------------------------
@@ -118,7 +118,7 @@ async function handleJobPayment(admin, payment, jobPaymentId: string, accessToke
     .maybeSingle()
   if (error) throw error
   if (!row) {
-    console.warn(`[mp-webhook] job_payment ${jobPaymentId} no existe`)
+    console.warn(`[mp-webhook] No existe el pago de trabajo ${jobPaymentId} (job_payments)`)
     return
   }
 
@@ -126,7 +126,7 @@ async function handleJobPayment(admin, payment, jobPaymentId: string, accessToke
   // pendiente que se acreditó después de que el cliente volvió a pagar).
   if (row.mp_payment_id && row.mp_payment_id !== String(payment.id)) {
     await refundMpPayment(payment.id, accessToken, `refund-dup-${payment.id}`)
-    console.log(`[mp-webhook] pago duplicado ${payment.id} para job_payment ${row.id}: reembolsado`)
+    console.log(`[mp-webhook] Pago duplicado ${payment.id} del pago de trabajo ${row.id}: se reembolsó`)
     return
   }
 
@@ -135,7 +135,7 @@ async function handleJobPayment(admin, payment, jobPaymentId: string, accessToke
 
   // El monto cobrado tiene que coincidir con el que calculamos al crear la preferencia
   if (Math.abs(Number(payment.transaction_amount) - Number(row.amount_paid)) > 0.01) {
-    console.error(`[mp-webhook] el monto no coincide para job_payment ${row.id}`)
+    console.error(`[mp-webhook] El monto pagado no coincide con el del pago de trabajo ${row.id}`)
     return
   }
 
@@ -168,7 +168,7 @@ async function handleJobPayment(admin, payment, jobPaymentId: string, accessToke
       .from('job_payments')
       .update({ status: 'refunded', refunded_at: new Date().toISOString() })
       .eq('id', row.id)
-    console.log(`[mp-webhook] trabajo ${row.job_id} cancelado: pago ${payment.id} reembolsado`)
+    console.log(`[mp-webhook] Trabajo ${row.job_id} cancelado: el pago ${payment.id} se reembolsó`)
     return
   }
 
@@ -204,7 +204,7 @@ async function handleJobPayment(admin, payment, jobPaymentId: string, accessToke
     if (convErr) throw convErr
   }
 
-  console.log(`[mp-webhook] trabajo ${row.job_id} pagado (pago ${payment.id}): en garantía`)
+  console.log(`[mp-webhook] Trabajo ${row.job_id} pagado (pago ${payment.id}): la plata queda en garantía`)
 }
 
 // Reembolso total de un pago en MercadoPago. La idempotency key evita

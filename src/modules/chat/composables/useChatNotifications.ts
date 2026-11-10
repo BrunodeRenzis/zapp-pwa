@@ -57,7 +57,7 @@ async function refresh(userId: string | undefined) {
     .neq('sender_id', userId)
     .order('created_at', { ascending: false })
     .limit(500)
-  if (error) { console.error('Error cargando notificaciones:', error); return }
+  if (error) { console.error('No se pudieron cargar los mensajes sin leer:', error); return }
 
   const byConv = new Map<string, { unread: number; lastBody: string; lastAt: string }>()
   for (const m of msgs ?? []) {
@@ -77,7 +77,7 @@ async function refresh(userId: string | undefined) {
         professional:profiles!conversations_professional_id_fkey(full_name, avatar_url)
       `)
       .in('id', [...byConv.keys()])
-    if (convError) { console.error('Error cargando notificaciones:', convError); return }
+    if (convError) { console.error('No se pudieron cargar las conversaciones de los mensajes sin leer:', convError); return }
     convs = (data ?? []) as unknown as ConversationRow[]
   }
 

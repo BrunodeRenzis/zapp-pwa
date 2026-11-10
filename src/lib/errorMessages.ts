@@ -49,7 +49,7 @@ export function toSpanishError(message: string): string {
     if (m) return typeof text === 'string' ? text : text(m)
   }
   if (ENGLISH.test(message)) {
-    console.error('[error sin traducir]', message)
+    console.error('Mensaje de error sin traducción (al usuario se le muestra uno genérico):', message)
     return 'Ocurrió un error inesperado. Probá de nuevo en unos minutos.'
   }
   return message

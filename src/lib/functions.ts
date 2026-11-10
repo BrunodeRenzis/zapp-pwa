@@ -27,10 +27,10 @@ export async function functionErrorMessage(error: unknown): Promise<string | nul
   try {
     const ctx = (error as { context?: Response }).context
     const body = ctx && typeof ctx.json === 'function' ? await ctx.json() : null
-    console.error('[edge-function] fallo:', body ?? error)
+    console.error('La función del servidor respondió con un error:', body ?? error)
     return body?.error ?? null
   } catch {
-    console.error('[edge-function] fallo (sin cuerpo):', error)
+    console.error('La función del servidor falló sin dar detalle:', error)
     return null
   }
 }

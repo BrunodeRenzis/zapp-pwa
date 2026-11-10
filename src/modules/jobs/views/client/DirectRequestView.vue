@@ -75,7 +75,7 @@ async function uploadPhotos(): Promise<string[]> {
     const ext = file.name.split('.').pop() ?? 'jpg'
     const path = `${auth.user.id}/${Date.now()}-${i}.${ext}`
     const { error } = await supabase.storage.from('job-photos').upload(path, file, { upsert: true })
-    if (error) { console.error(error); continue }
+    if (error) { console.error('No se pudo subir una foto de la solicitud (se envía sin ella):', error); continue }
     const { data } = supabase.storage.from('job-photos').getPublicUrl(path)
     urls.push(data.publicUrl)
   }

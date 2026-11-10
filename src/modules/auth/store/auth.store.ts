@@ -130,7 +130,7 @@ export const useAuthStore = defineStore('auth', () => {
       .maybeSingle()
     // Se recarga solo (tiempo real / al volver a la app): si falla, por ejemplo
     // sin conexión, se conserva el perfil que ya estaba en vez de vaciarlo
-    if (error) { console.error('Error recargando el perfil:', error); return }
+    if (error) { console.error('No se pudo recargar el perfil:', error); return }
     profile.value = data as Profile
   }
 
@@ -144,7 +144,7 @@ export const useAuthStore = defineStore('auth', () => {
       .order('created_at', { ascending: false })
       .limit(1)
       .maybeSingle()
-    if (error) { console.error('Error recargando la suscripción:', error); return }
+    if (error) { console.error('No se pudo recargar la suscripción:', error); return }
     subscription.value = (data as SubscriptionWithPlan | null) ?? null
     currentPlan.value = isSubscriptionValid(subscription.value) ? subscription.value!.plan : null
   }

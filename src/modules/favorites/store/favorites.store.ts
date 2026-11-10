@@ -29,7 +29,7 @@ export const useFavoritesStore = defineStore('favorites', () => {
         .select('professional_id')
         .eq('client_id', uid)
       if (error) {
-        console.error('Error cargando favoritos:', error)
+        console.error('No se pudieron cargar los favoritos:', error)
         return
       }
       ids.value = new Set((data ?? []).map((r: { professional_id: string }) => r.professional_id))

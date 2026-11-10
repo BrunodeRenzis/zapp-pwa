@@ -40,7 +40,7 @@ Deno.serve(async (req) => {
     const token = authHeader.replace(/^Bearer\s+/i, '')
     const { data: { user }, error: userErr } = await supabaseAuth.auth.getUser(token)
     if (userErr || !user) {
-      console.error('[refund-job-payment] sesión inválida:', userErr?.message)
+      console.error('[refund-job-payment] Sesión inválida o vencida:', userErr?.message)
       return json({ error: 'No autenticado' }, 401)
     }
 

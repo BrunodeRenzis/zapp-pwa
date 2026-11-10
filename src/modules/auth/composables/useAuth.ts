@@ -80,7 +80,7 @@ export function useAuth() {
       if (!upErr) {
         licenseUrl = supabase.storage.from('licenses').getPublicUrl(path).data.publicUrl
       } else {
-        console.error('License upload error:', upErr)
+        console.error('No se pudo subir la foto de la matrícula (la cuenta se crea igual):', upErr)
       }
     }
 

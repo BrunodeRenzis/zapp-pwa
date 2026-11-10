@@ -54,7 +54,7 @@ export function useLiveRefresh(
     try {
       await refresh()
     } catch (e) {
-      console.error('[live-refresh] no se pudo actualizar:', e)
+      console.error('No se pudo actualizar la pantalla con los cambios en tiempo real:', e)
     } finally {
       running = false
       if (pending) { pending = false; schedule() }
