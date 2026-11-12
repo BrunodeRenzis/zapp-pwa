@@ -1,4 +1,4 @@
-import { formatDistanceToNow, format, isToday, isYesterday, isTomorrow, differenceInCalendarDays, parseISO } from 'date-fns'
+import { formatDistanceToNow, format, isToday, isYesterday, isTomorrow, isSameYear, differenceInCalendarDays, parseISO } from 'date-fns'
 import { es } from 'date-fns/locale'
 
 export function timeAgo(date: string): string {
@@ -40,11 +40,18 @@ export function formatDate(date: string, pattern = 'dd/MM/yyyy'): string {
   return format(new Date(date), pattern, { locale: es })
 }
 
+// Fecha estimada de un presupuesto, para leer dentro de una frase ("Llega …"):
+// "hoy a las 18:00", "mañana a las 14:30", "20/11 a las 09:00" (con el año solo si no es el actual).
 export function formatEstimatedDate(date: string): string {
   const parsedDate = parseISO(date)
-  const dateLabel = isTomorrow(parsedDate) ? 'Mañana' : format(parsedDate, 'dd-MM-yyyy', { locale: es })
-  const timeLabel = format(parsedDate, 'HH:mm', { locale: es })
-  return `${dateLabel} a las ${timeLabel}`
+  const dateLabel = isToday(parsedDate)
+    ? 'hoy'
+    : isTomorrow(parsedDate)
+      ? 'mañana'
+      : format(parsedDate, isSameYear(parsedDate, new Date()) ? 'dd/MM' : 'dd/MM/yyyy', { locale: es })
+  // "a la 01:30" (la una), "a las 14:30"
+  const preposition = parsedDate.getHours() === 1 ? 'a la' : 'a las'
+  return `${dateLabel} ${preposition} ${format(parsedDate, 'HH:mm', { locale: es })}`
 }
 
 export function formatHour(date: string): string {
