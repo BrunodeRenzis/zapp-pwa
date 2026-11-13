@@ -3,6 +3,7 @@ import type { RouteLocationNormalized } from 'vue-router'
 // Import normal (no dinámico): el store ya lo cargan los layouts y otras pantallas, así que
 // importarlo "a demanda" no lo separaba y Vite avisaba INEFFECTIVE_DYNAMIC_IMPORT al compilar
 import { useAuthStore } from '@/modules/auth/store/auth.store'
+import { safeRedirect } from '@/shared/utils/navigation'
 import authRoutes from '@/modules/auth/routes'
 import jobRoutes from '@/modules/jobs/routes'
 import chatRoutes from '@/modules/chat/routes'
@@ -52,8 +53,9 @@ router.beforeEach(async (to: RouteLocationNormalized) => {
     await auth.init()
   }
 
+  // Con sesión iniciada, el ingreso y el registro llevan a donde iba (?redirect=) o al inicio
   if (to.meta.guestOnly && auth.isAuthenticated) {
-    return auth.dashboardRoute
+    return safeRedirect(to.query.redirect) ?? auth.dashboardRoute
   }
 
   if (to.meta.requiresAuth && !auth.isAuthenticated) {

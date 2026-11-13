@@ -2,7 +2,8 @@ import { supabase } from '@/lib/supabase'
 import { appOrigin } from '@/lib/platform'
 import { useAuthStore } from '@/modules/auth/store/auth.store'
 import { useToast } from '@/shared/composables/useToast'
-import { useRouter } from 'vue-router'
+import { useRouter, useRoute } from 'vue-router'
+import { safeRedirect } from '@/shared/utils/navigation'
 import type { RegisterBaseForm, RegisterLocationForm, RegisterProfessionalForm } from '@/modules/auth/types'
 
 // Convierte string vacío/whitespace a null, para no mandar '' a columnas opcionales
@@ -16,11 +17,13 @@ export function useAuth() {
   const auth = useAuthStore()
   const toast = useToast()
   const router = useRouter()
+  const route = useRoute()
 
   async function login(email: string, password: string) {
     try {
       await auth.login(email, password)
-      router.push(auth.dashboardRoute)
+      // Si la mandaron a ingresar desde otra pantalla (o desde la landing), vuelve ahí
+      router.push(safeRedirect(route.query.redirect) ?? auth.dashboardRoute)
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Error al iniciar sesión'
       toast.error(msg)

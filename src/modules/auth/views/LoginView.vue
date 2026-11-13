@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import AppIcon from '@/shared/components/AppIcon.vue'
 import { ref, watch, onMounted } from 'vue'
+import { useRoute } from 'vue-router'
 import { useAuth } from '@/modules/auth/composables/useAuth'
 import { useAuthStore } from '@/modules/auth/store/auth.store'
 import { useToast } from '@/shared/composables/useToast'
@@ -11,6 +12,8 @@ import { LIMITS, emailError } from '@/shared/utils/validation'
 const { login, requestPasswordReset } = useAuth()
 const auth = useAuthStore()
 const toast = useToast()
+// Para pasarle al registro los datos con los que llegó (a dónde iba, tipo de cuenta, invitación)
+const route = useRoute()
 
 onMounted(() => {
   if (auth.blockedMessage) {
@@ -108,7 +111,7 @@ async function handlePasswordReset() {
       <div class="mt-5 text-sm text-azul-medio text-center space-y-1.5">
         <p>
           ¿Todavía no tenés cuenta?
-          <RouterLink to="/auth/register" class="text-terracota font-semibold hover:underline">Registrate</RouterLink>.
+          <RouterLink :to="{ name: 'register', query: route.query }" class="text-terracota font-semibold hover:underline">Registrate</RouterLink>.
         </p>
         <p>
           ¿Olvidaste la contraseña?

@@ -9,6 +9,7 @@ import { useAuthStore } from '@/modules/auth/store/auth.store'
 import { useToast } from '@/shared/composables/useToast'
 import { supabase } from '@/lib/supabase'
 import { EMAIL_RE, dniError as dniFormatError } from '@/shared/utils/validation'
+import { safeRedirect } from '@/shared/utils/navigation'
 import {
   checkReferralCode,
   applyReferralCode,
@@ -190,6 +191,12 @@ function setRole(role: UserRole) {
   totalSteps.value = role === 'professional' ? 4 : 3
 }
 
+// Desde la landing llega con el tipo de cuenta ya elegido (?role=client o ?role=professional):
+// queda marcado en el primer paso, donde igual se puede cambiar
+watch(() => route.query.role, role => {
+  if (role === 'client' || role === 'professional') setRole(role)
+}, { immediate: true })
+
 // El botón queda habilitado y, al tocarlo, cada paso marca lo que falta o está
 // mal (ver next()): así se sabe por qué no avanza
 function canProceed(): boolean {
@@ -244,7 +251,8 @@ async function next() {
     // El profesional ve primero qué sigue (revisión de su acreditación, completar
     // el perfil); el cliente entra directo a la app
     if (base.role === 'professional') created.value = true
-    else router.replace(auth.dashboardRoute)
+    // "Publicar un trabajo" de la landing llega con ?redirect=/client/jobs/create
+    else router.replace(safeRedirect(route.query.redirect) ?? auth.dashboardRoute)
   } catch (err: unknown) {
     toast.error(err instanceof Error ? err.message : 'Error al registrarse')
   } finally {
@@ -370,7 +378,7 @@ async function next() {
 
     <p class="text-center text-sm text-azul-medio mt-5">
       ¿Ya tenés cuenta?
-      <RouterLink to="/auth/login" class="text-terracota font-semibold hover:underline ml-1">
+      <RouterLink :to="{ name: 'login', query: route.query }" class="text-terracota font-semibold hover:underline ml-1">
         Iniciá sesión
       </RouterLink>
     </p>
