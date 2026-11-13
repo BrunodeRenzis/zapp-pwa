@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import AppToast from '@/shared/components/AppToast.vue'
+import InstallAppBanner from '@/shared/components/InstallAppBanner.vue'
 </script>
 
 <template>
@@ -15,13 +15,13 @@ import AppToast from '@/shared/components/AppToast.vue'
       </div>
     </header>
 
+    <InstallAppBanner />
+
     <!-- Content -->
     <main class="relative flex-1 min-h-0 overflow-y-auto flex items-start justify-center px-5 py-7">
       <div class="w-full max-w-sm">
         <RouterView />
       </div>
     </main>
-
-    <AppToast />
   </div>
 </template>

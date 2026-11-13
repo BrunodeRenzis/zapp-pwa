@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { useAuthStore } from '@/modules/auth/store/auth.store'
 import PremiumBadge from '@/shared/components/PremiumBadge.vue'
 import AppBottomNav from '@/shared/components/AppBottomNav.vue'
+import InstallAppBanner from '@/shared/components/InstallAppBanner.vue'
 import { useChatNotifications } from '@/modules/chat/composables/useChatNotifications'
 import ChatNotificationsBell from '@/modules/chat/components/ChatNotificationsBell.vue'
 import { useLiveRefresh } from '@/shared/composables/useLiveRefresh'
@@ -106,6 +107,8 @@ const activeNav = useActiveSection(
         </RouterLink>
       </div>
     </header>
+
+    <InstallAppBanner />
 
     <!-- Scrollable content -->
     <main class="relative flex-1 min-h-0 overflow-y-auto">
