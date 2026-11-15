@@ -1,23 +1,3 @@
--- =============================================================================
--- ZAPP — Rubros nuevos: de 6 a 12
--- Ejecutar completo en: Dashboard → SQL Editor → New query → Run
--- Se puede volver a ejecutar sin errores. Para revertir:
--- supabase/sql/12_rubros_nuevos_rollback.sql
---
--- Por qué:
---   · Con 6 rubros quedaban afuera oficios muy pedidos. Se suman 6 para llegar
---     a 12: Cerrajero, Fumigador, Herrero, Jardinero, Techista y Técnico de
---     aire acondicionado.
---
--- Qué NO cambia:
---   · Los 6 rubros que ya existen, ni los profesionales y trabajos que los usan.
---   · La app no necesita otro cambio para mostrarlos: lee los rubros activos de
---     esta tabla y cada uno tiene su ícono en CategoryIcon.vue.
--- =============================================================================
-
-
--- Si un rubro ya existe con ese nombre (aunque esté desactivado), lo reactiva
--- en vez de duplicarlo.
 update service_categories c
    set is_active = true
   from (values

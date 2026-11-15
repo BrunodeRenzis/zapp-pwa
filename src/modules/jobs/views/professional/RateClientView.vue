@@ -25,8 +25,6 @@ const tags = ref<string[]>([])
 const allTags = ['Pago puntual', 'Buena comunicación', 'Flexible']
 const commentId = useId()
 
-// Cada trabajo se califica una sola vez: si ya lo calificó (por ejemplo al finalizarlo),
-// se muestra lo que puso en vez del formulario.
 const existingReview = ref<{ rating: number; comment: string | null } | null>(null)
 
 async function loadExistingReview() {
@@ -66,7 +64,6 @@ async function submit() {
       rating: rating.value,
       comment: (tagsPrefix + comment.value.trim()).trim() || null
     })
-    // 23505 = ya había una reseña suya de este trabajo (por ejemplo, desde otra pestaña)
     if (error?.code === '23505') {
       await loadExistingReview()
       toast.info(`Ya habías calificado a ${clientFirstName.value} en este trabajo.`)
@@ -90,14 +87,12 @@ async function submit() {
     <AppSpinner v-if="loading" class="py-16" />
 
     <div v-else-if="job" class="min-h-0 flex-1 overflow-y-auto px-5 py-6 flex flex-col items-center">
-      <!-- Cliente -->
       <div class="w-16 h-16 rounded-full bg-terracota flex items-center justify-center text-2xl font-bold text-white mb-3">
         {{ clientName.charAt(0)?.toUpperCase() }}
       </div>
       <h2 class="text-lg font-bold text-dark">{{ clientName }}</h2>
       <p class="text-xs text-azul-medio mb-6">{{ job.category?.name }} · {{ job.city }}</p>
 
-      <!-- Ya lo calificó: se ve lo que puso -->
       <template v-if="existingReview">
         <h3 class="text-base font-bold text-azul-acero mb-3">Ya calificaste a {{ clientFirstName }}</h3>
         <StarRating :model-value="existingReview.rating" readonly size="lg" class="mb-5" />
@@ -114,7 +109,6 @@ async function submit() {
       <h3 class="text-base font-bold text-azul-acero mb-3">¿Cómo fue trabajar con el cliente?</h3>
       <StarRating v-model="rating" size="lg" class="mb-6" />
 
-      <!-- Tags -->
       <div class="flex flex-wrap justify-center gap-2 mb-6">
         <button
           v-for="t in allTags"
@@ -128,7 +122,6 @@ async function submit() {
         </button>
       </div>
 
-      <!-- Comentario -->
       <div class="w-full">
         <label :for="commentId" class="text-sm font-medium text-azul-gris block mb-1">Comentario <span class="text-azul-medio/60 font-normal">(opcional)</span></label>
         <AppTextarea
@@ -142,7 +135,6 @@ async function submit() {
       </template>
     </div>
 
-    <!-- CTA -->
     <div v-if="!loading" class="shrink-0 px-5 py-4 bg-crema border-t border-azul-medio/10">
       <button
         v-if="existingReview"

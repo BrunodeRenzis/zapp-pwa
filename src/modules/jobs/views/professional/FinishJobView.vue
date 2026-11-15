@@ -37,7 +37,6 @@ onMounted(async () => {
 const job = computed(() => jobsStore.currentJob)
 const myAmount = computed(() => job.value?.quotes?.find(q => q.id === job.value?.accepted_quote_id)?.amount ?? 0)
 
-// Cabecera igual a la de las tarjetas: estado y cliente con lo que cobro
 const progress = computed(() => proJobProgress(job.value!, { meId: auth.user?.id, myQuoteStatus: 'accepted' }))
 const clientPerson = computed<JobPersonInfo | null>(() => {
   const c = job.value?.client as any
@@ -61,7 +60,6 @@ async function uploadPhotos(): Promise<string[]> {
 
 async function markDone() {
   if (!job.value || !auth.user?.id) return
-  // Obligatorio: fotos del trabajo terminado (el "después" de la galería)
   if (photoFiles.value.length === 0) {
     toast.error('Subí al menos una foto del trabajo terminado para publicarlo en tu galería.')
     return
@@ -71,8 +69,6 @@ async function markDone() {
     const photos = await uploadPhotos()
     if (!photos.length) throw new Error('No se pudieron subir las fotos. Reintentá.')
 
-    // Publicar en la galería ANTES de marcar completado (idempotente:
-    // si ya existe la publicación de este trabajo, no la duplica).
     const { data: existing } = await supabase
       .from('portfolio_items')
       .select('id')
@@ -89,8 +85,6 @@ async function markDone() {
       if (portErr) throw new Error('No se pudo publicar el trabajo en tu galería. Reintentá.')
     }
 
-    // El profesional finaliza (fotos + galería) pero el trabajo queda EN PROCESO
-    // hasta que el CLIENTE confirme la finalización.
     const { error } = await supabase.from('jobs').update({
       completion_photos: photos,
       completion_message: message.value.trim() || null
@@ -133,12 +127,10 @@ async function markDone() {
           class="mt-4 pt-4 border-t border-azul-gris/10"
         />
 
-        <!-- Evidencia -->
         <h3 class="text-sm font-semibold text-azul-acero mt-5 mb-1">Fotos del trabajo terminado <span class="text-terracota">*</span> <span class="font-normal text-azul-medio/60">({{ photoFiles.length }} de {{ MAX_PHOTOS }})</span></h3>
         <p class="text-xs text-azul-medio mb-2">Obligatorio: se publican en tu galería junto con las fotos iniciales (antes y después).</p>
         <PhotoPicker v-model="photoFiles" :max="MAX_PHOTOS" class="mb-5" />
 
-        <!-- Mensaje -->
         <h3 :id="messageTitleId" class="text-sm font-semibold text-azul-acero mb-2">Mensaje</h3>
         <AppTextarea
           :labelledby="messageTitleId"

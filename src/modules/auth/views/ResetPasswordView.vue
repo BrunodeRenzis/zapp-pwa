@@ -10,7 +10,6 @@ import AppInput from '@/shared/components/AppInput.vue'
 import { useFormErrors } from '@/shared/composables/useFormErrors'
 import { LIMITS, newPasswordError, passwordConfirmError } from '@/shared/utils/validation'
 
-// Mismo texto del diseño, para el link que no sirve (vencido o ya usado)
 const LINK_INVALIDO = 'El link de recuperación es inválido o expiró. Pedí uno nuevo.'
 
 const route = useRoute()
@@ -23,8 +22,6 @@ const loading = ref(false)
 const error = ref('')
 const isValidLink = ref(false)
 
-// El link de recuperación llega de dos formas, según cómo esté configurado Supabase: con ?code= (PKCE)
-// o con la sesión ya iniciada (supabase-js la toma sola de la dirección). Vencido o usado, no hay sesión.
 onMounted(async () => {
   const code = route.query.code as string | undefined
 
@@ -48,7 +45,6 @@ onMounted(async () => {
   }
 })
 
-// La misma regla que al registrarse: al menos 8 caracteres, con letras y números
 const { errors, touch, validate } = useFormErrors({
   password: () => newPasswordError(password.value),
   confirm: () => passwordConfirmError(password.value, confirmPassword.value)
@@ -63,7 +59,6 @@ async function handleResetPassword() {
     if (err) throw new Error(err.message)
 
     toast.success('¡Contraseña actualizada!')
-    // Cierra la sesión del link: se entra de nuevo con la contraseña nueva
     await supabase.auth.signOut()
     setTimeout(() => router.push('/auth/login'), 1500)
   } catch (err: unknown) {

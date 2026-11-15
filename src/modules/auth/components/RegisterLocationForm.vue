@@ -12,8 +12,6 @@ import { LIMITS, onlyLetters, placeError, addressError } from '@/shared/utils/va
 const props = defineProps<{ modelValue: RegisterLocationForm; role: UserRole }>()
 const emit = defineEmits<{ 'update:modelValue': [v: RegisterLocationForm] }>()
 
-// Cada campo muestra su error al salir de él o al tocar "Continuar" (validate, desde RegisterView).
-// También atrapa lo que completa el GPS si viene con números.
 const { errors, touch, validate } = useFormErrors({
   city: () => placeError(props.modelValue.city, 'ciudad'),
   province: () => placeError(props.modelValue.province, 'provincia'),

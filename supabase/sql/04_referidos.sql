@@ -1,33 +1,9 @@
--- =============================================================================
--- ZAPP — Sistema de referidos
--- Ejecutar completo en: Dashboard → SQL Editor → New query → Run
--- Requiere 01_job_payments.sql. Se puede volver a ejecutar sin errores.
--- Para revertir: supabase/sql/04_referidos_rollback.sql
---
--- Reglas:
---   · Cada uno recibe el beneficio de SU rol:
---       cliente     → 10% de descuento en un trabajo (tope $10.000)
---       profesional → un trabajo sin comisión (tope $10.000 de comisión)
---   · El invitado lo recibe al registrarse con un código.
---   · Quien invita lo recibe cuando el invitado completa su primer trabajo
---     pagado (pago liberado). Máximo 10 referidos premiados por persona.
---   · Los beneficios vencen a los 90 días. Se aplica uno solo por trabajo.
---
--- No modifica tablas existentes salvo job_payments (creada en 01), a la que se
--- le agregan las columnas del beneficio aplicado.
--- =============================================================================
-
-
--- ─── 1. TABLAS ───────────────────────────────────────────────────────────────
-
--- Código de invitación de cada usuario (se crea la primera vez que lo pide)
 create table if not exists referral_codes (
   user_id     uuid primary key references profiles(id) on delete cascade,
   code        text not null unique,
   created_at  timestamptz not null default now()
 );
 
--- Quién invitó a quién. Cada usuario puede ser invitado una sola vez.
 create table if not exists referrals (
   id                 uuid primary key default gen_random_uuid(),
   referrer_id        uuid not null references profiles(id) on delete cascade,
@@ -42,15 +18,14 @@ create table if not exists referrals (
 
 create index if not exists referrals_referrer_idx on referrals (referrer_id);
 
--- Beneficios ganados. "Vencido" no se guarda: es available con expires_at pasado.
 create table if not exists user_benefits (
   id              uuid primary key default gen_random_uuid(),
   user_id         uuid not null references profiles(id) on delete cascade,
   referral_id     uuid references referrals(id) on delete set null,
   type            text not null check (type in ('client_discount', 'commission_waiver')),
   reason          text not null check (reason in ('welcome', 'referral_reward')),
-  percent         numeric(5,2) not null,   -- % de descuento (cliente) o de comisión bonificada (profesional)
-  max_amount      numeric(12,2) not null,  -- tope en pesos
+  percent         numeric(5,2) not null,
+  max_amount      numeric(12,2) not null,
   status          text not null default 'available' check (status in ('available', 'used')),
   expires_at      timestamptz not null,
   used_on_job_id  uuid references jobs(id) on delete set null,
@@ -60,13 +35,10 @@ create table if not exists user_benefits (
 
 create index if not exists user_benefits_user_idx on user_benefits (user_id, status);
 
--- Beneficio aplicado en cada pago (lo completa create-job-preference)
 alter table job_payments
   add column if not exists client_benefit_id uuid references user_benefits(id) on delete set null,
   add column if not exists pro_benefit_id    uuid references user_benefits(id) on delete set null;
 
-
--- ─── 2. RLS: solo lectura de lo propio. Nadie escribe desde el frontend. ─────
 
 alter table referral_codes enable row level security;
 alter table referrals      enable row level security;
@@ -88,9 +60,6 @@ create policy "user_benefits: leer propios"
   using (auth.uid() = user_id);
 
 
--- ─── 3. FUNCIONES INTERNAS (no se pueden llamar desde la app) ────────────────
-
--- Otorga el beneficio que corresponde al rol del usuario
 create or replace function grant_referral_benefit(p_user_id uuid, p_reason text, p_referral_id uuid)
 returns void
 language plpgsql
@@ -108,14 +77,13 @@ begin
     p_referral_id,
     case when v_role = 'professional' then 'commission_waiver' else 'client_discount' end,
     p_reason,
-    case when v_role = 'professional' then 100 else 10 end,  -- 100% de la comisión / 10% del trabajo
+    case when v_role = 'professional' then 100 else 10 end,
     10000,
     now() + interval '90 days'
   );
 end;
 $$;
 
--- Código legible a partir del nombre: "Axel Cuz" → "AXEL4F2"
 create or replace function generate_referral_code(p_user_id uuid)
 returns text
 language plpgsql
@@ -152,9 +120,6 @@ revoke all on function grant_referral_benefit(uuid, text, uuid) from public, ano
 revoke all on function generate_referral_code(uuid) from public, anon, authenticated;
 
 
--- ─── 4. FUNCIONES PARA LA APP ────────────────────────────────────────────────
-
--- Devuelve (y si no existe, crea) el código del usuario logueado
 create or replace function get_my_referral_code()
 returns text
 language plpgsql
@@ -181,8 +146,6 @@ begin
 end;
 $$;
 
--- Primer nombre de quien invita, o null si el código no existe.
--- La usa el registro (todavía sin sesión) para mostrar "Te invitó ...".
 create or replace function check_referral_code(p_code text)
 returns text
 language sql
@@ -196,7 +159,6 @@ as $$
    where rc.code = upper(trim(p_code));
 $$;
 
--- Aplica un código al usuario recién registrado y le da su beneficio de bienvenida
 create or replace function apply_referral_code(p_code text)
 returns user_benefits
 language plpgsql
@@ -228,7 +190,6 @@ begin
     raise exception 'No podés usar tu propio código';
   end if;
 
-  -- Solo cuentas nuevas: el código se aplica al registrarse
   if v_me.created_at < now() - interval '7 days' then
     raise exception 'El código solo se puede usar al crear la cuenta';
   end if;
@@ -236,7 +197,6 @@ begin
     raise exception 'Ya usaste un código de invitación';
   end if;
 
-  -- Anti-fraude: el DNI no puede ser el de quien invita ni estar en otra cuenta
   select dni into v_referrer_dni from profiles where id = v_referrer_id;
   if v_me.dni is not null and (
        v_me.dni = v_referrer_dni
@@ -268,12 +228,6 @@ grant execute on function check_referral_code(text) to anon, authenticated;
 revoke all on function apply_referral_code(text) from public, anon;
 grant execute on function apply_referral_code(text) to authenticated;
 
-
--- ─── 5. BENEFICIOS SEGÚN EL CICLO DEL PAGO ───────────────────────────────────
---   approved → los beneficios aplicados quedan usados
---   refunded → vuelven a estar disponibles (el trabajo no se hizo)
---   released → si cliente o profesional fueron invitados, se completa el
---              referido y se premia a quien invitó (máx. 10 premiados)
 
 create or replace function handle_job_payment_benefits()
 returns trigger

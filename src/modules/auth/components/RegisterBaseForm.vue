@@ -7,11 +7,9 @@ import {
   fullNameError, dniError as dniFormatError, phoneError, emailError as emailFormatError, newPasswordError, passwordConfirmError
 } from '@/shared/utils/validation'
 
-// emailError / dniError: "ya está registrado" (lo chequea RegisterView contra la base)
 const props = defineProps<{ modelValue: RegisterBaseForm; emailError?: string; dniError?: string }>()
 const emit = defineEmits<{ 'update:modelValue': [v: RegisterBaseForm]; emailBlur: []; dniBlur: [] }>()
 
-// Cada campo muestra su error al salir de él o al tocar "Continuar" (validate, desde RegisterView)
 const { errors, touch, validate } = useFormErrors({
   full_name: () => fullNameError(props.modelValue.full_name),
   dni: () => dniFormatError(props.modelValue.dni),
@@ -22,7 +20,6 @@ const { errors, touch, validate } = useFormErrors({
 })
 defineExpose({ validate })
 
-// Al escribir se saca lo que nunca puede ir: números en el nombre, letras en el DNI o el teléfono
 function update(field: keyof RegisterBaseForm, value: string) {
   let clean = value
   if (field === 'full_name') clean = onlyLetters(value)

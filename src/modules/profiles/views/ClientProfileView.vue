@@ -36,7 +36,6 @@ function profileToForm() {
 
 const form = ref(profileToForm())
 
-// Mismas reglas que al registrarse. Cada campo muestra su error al salir de él o al guardar.
 const { errors, touch, validate, reset: resetErrors } = useFormErrors({
   full_name: () => fullNameError(form.value.full_name),
   phone: () => phoneError(form.value.phone),

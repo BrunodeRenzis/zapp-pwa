@@ -8,7 +8,6 @@ import AppButton from '@/shared/components/AppButton.vue'
 import AppInput from '@/shared/components/AppInput.vue'
 import { LIMITS, onlyLetters } from '@/shared/utils/validation'
 
-// errors: los de ciudad, provincia y dirección (los calcula la pantalla que lo usa)
 const props = defineProps<{
   modelValue: CreateJobForm
   errors?: { city?: string; province?: string; address?: string }
@@ -21,18 +20,14 @@ const emit = defineEmits<{
 const { getCurrentPosition, reverseGeocode, loading: geoLoading } = useGeolocation()
 const mapContainer = ref<HTMLDivElement | null>(null)
 const mapError = ref('')
-// Los campos de dirección aparecen recién al tocar "Usar mi ubicación actual"
 const revealed = ref(false)
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 let leafletMap: any = null
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 let marker: any = null
 
 function update(field: keyof CreateJobForm, value: string | number | null) {
   emit('update:modelValue', { ...props.modelValue, [field]: value })
 }
 
-// Si falta la ciudad o la provincia (o vinieron mal del GPS), se muestran los campos para corregirlas
 watch(
   () => !!(props.errors?.city || props.errors?.province || props.errors?.address),
   (hasError) => { if (hasError) revealed.value = true }

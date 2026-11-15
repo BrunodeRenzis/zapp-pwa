@@ -1,21 +1,3 @@
--- =============================================================================
--- ZAPP — Premium como pase de 30 días + comisión menor para Premium
--- Ejecutar completo en: Dashboard → SQL Editor → New query → Run
--- Se puede volver a ejecutar sin errores. Para revertir:
--- supabase/sql/05_suscripciones_rollback.sql
---
--- Modelo:
---   · Cada pago de Premium suma 30 días. Si se renueva antes de vencer, se
---     suman al vencimiento vigente (no se pierden días).
---   · Cancelar no corta el Premium: sigue hasta el vencimiento ya pagado.
---   · Al vencer, la suscripción pasa a 'expired' y se apaga profiles.is_premium.
--- =============================================================================
-
-
--- ─── 1. HISTORIAL DE PAGOS DE PREMIUM ────────────────────────────────────────
--- Un registro por pago. Además de historial, garantiza que una notificación
--- repetida de MercadoPago no sume el período dos veces.
-
 create table if not exists subscription_payments (
   mp_payment_id  text primary key,
   user_id        uuid not null references profiles(id) on delete cascade,
@@ -34,17 +16,13 @@ create policy "subscription_payments: leer propios"
   using (auth.uid() = user_id);
 
 
--- ─── 2. APLICAR UN PAGO DE PREMIUM (lo llama mp-webhook) ─────────────────────
--- Todo en una transacción: si algo falla, no queda el pago registrado a medias
--- y el reintento de MercadoPago lo vuelve a procesar.
-
 create or replace function apply_subscription_payment(
   p_mp_payment_id text,
   p_user_id       uuid,
   p_plan_id       uuid,
   p_amount        numeric
 )
-returns boolean  -- false si ese pago ya se había aplicado
+returns boolean
 language plpgsql
 security definer
 set search_path = public
@@ -56,7 +34,7 @@ begin
   values (p_mp_payment_id, p_user_id, p_plan_id, p_amount)
   on conflict (mp_payment_id) do nothing;
   if not found then
-    return false;  -- notificación repetida: este período ya se sumó
+    return false;
   end if;
 
   select * into v_sub
@@ -67,14 +45,12 @@ begin
      for update;
 
   if found and v_sub.ends_at > now() and v_sub.status <> 'expired' then
-    -- Renovación a tiempo: +30 días sobre el vencimiento, se conserva el "desde"
     update user_subscriptions
        set plan_id = p_plan_id,
            status  = 'active',
            ends_at = v_sub.ends_at + interval '30 days'
      where id = v_sub.id;
   elsif found then
-    -- Ya había vencido: arranca un período nuevo desde hoy
     update user_subscriptions
        set plan_id   = p_plan_id,
            status    = 'active',
@@ -94,10 +70,6 @@ $$;
 revoke all on function apply_subscription_payment(text, uuid, uuid, numeric) from public, anon, authenticated;
 grant execute on function apply_subscription_payment(text, uuid, uuid, numeric) to service_role;
 
-
--- ─── 3. CANCELAR LA SUSCRIPCIÓN (desde la app) ───────────────────────────────
--- No corta el Premium: se mantiene hasta el vencimiento y después vence solo.
--- Renovar (pagar de nuevo) la vuelve a dejar activa.
 
 create or replace function cancel_my_subscription()
 returns user_subscriptions
@@ -131,10 +103,6 @@ revoke all on function cancel_my_subscription() from public, anon;
 grant execute on function cancel_my_subscription() to authenticated;
 
 
--- ─── 4. VENCIMIENTO AUTOMÁTICO (cada hora) ───────────────────────────────────
--- Marca como vencidas las suscripciones cuyo período terminó y apaga el flag
--- is_premium (lo usan búsqueda, badges y funciones Premium de toda la app).
-
 create or replace function expire_subscriptions()
 returns integer
 language plpgsql
@@ -163,23 +131,16 @@ $$;
 
 revoke all on function expire_subscriptions() from public, anon, authenticated;
 
--- pg_cron viene incluido en Supabase. Si esta línea falla, activá "pg_cron" en
--- Database → Extensions y volvé a correr el script.
 create extension if not exists pg_cron;
 
--- Con el mismo nombre, volver a correr el script actualiza la tarea (no la duplica)
 select cron.schedule(
   'zapp-expire-subscriptions',
   '0 * * * *',
   $$ select public.expire_subscriptions(); $$
 );
 
--- Vencer ya lo que esté vencido
 select expire_subscriptions();
 
-
--- ─── 5. COMISIÓN MENOR PARA PROFESIONALES PREMIUM ────────────────────────────
--- Se cambia el valor en platform_settings sin tocar código.
 
 alter table platform_settings
   add column if not exists premium_fee_percent numeric(5,2) not null default 5;

@@ -5,8 +5,6 @@ import { usePwaInstall } from '@/shared/composables/usePwaInstall'
 import { useRoute } from 'vue-router'
 import { useToast } from '@/shared/composables/useToast'
 
-// Aviso para instalar Zapp cuando se usa desde el navegador (ver usePwaInstall).
-// Va debajo de la barra de arriba en todas las pantallas, menos en la de instalar.
 const { mode, install, hide } = usePwaInstall()
 const toast = useToast()
 const route = useRoute()

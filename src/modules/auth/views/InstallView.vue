@@ -6,15 +6,9 @@ import AppSpinner from '@/shared/components/AppSpinner.vue'
 import { usePwaInstall } from '@/shared/composables/usePwaInstall'
 import { useToast } from '@/shared/composables/useToast'
 
-// Pantalla "Instalá la aplicación": a esta lleva el botón de iPhone de la landing.
-//  - Android y computadora: botón grande que abre la ventana de instalación del navegador.
-//  - iPhone: los pasos para agregarla a la pantalla de inicio desde Safari.
-//  - Otros navegadores: cómo buscar la opción en el menú.
 const { isInstalled, canPrompt, isIos, install } = usePwaInstall()
 const toast = useToast()
 
-// El navegador avisa que se puede instalar un momento después de abrir la página:
-// hasta entonces no se muestra el texto para navegadores sin botón
 const checked = ref(false)
 let timer: ReturnType<typeof setTimeout> | undefined
 onMounted(() => { timer = setTimeout(() => { checked.value = true }, 1500) })
@@ -40,19 +34,16 @@ async function onInstall() {
       </p>
     </div>
 
-    <!-- Ya instalada (o recién instalada) -->
     <p v-if="isInstalled" class="w-full rounded-xl bg-green-50 border border-green-200 px-4 py-3 text-sm text-dark">
       <AppIcon name="check-circle" :size="16" class="inline-block align-[-3px] mr-1 text-green-700" />
       Zapp ya está instalada. Abrila desde su ícono, entre tus apps.
     </p>
 
-    <!-- Android y computadora (Chrome, Edge) -->
     <AppButton v-else-if="canPrompt" variant="secondary" size="lg" full :loading="installing" @click="onInstall">
       <AppIcon name="download" :size="18" />
       Instalar Zapp
     </AppButton>
 
-    <!-- iPhone y iPad -->
     <ol v-else-if="isIos" class="w-full flex flex-col gap-3 text-left text-sm text-dark">
       <li class="flex items-start gap-3 rounded-xl bg-white border border-azul-medio/15 px-4 py-3">
         <span class="w-6 h-6 rounded-full bg-azul-acero text-white text-xs font-bold flex items-center justify-center shrink-0">1</span>
@@ -74,7 +65,6 @@ async function onInstall() {
       </li>
     </ol>
 
-    <!-- Navegadores sin botón de instalar (Firefox, por ejemplo) -->
     <p v-else-if="checked" class="w-full rounded-xl bg-white border border-azul-medio/15 px-4 py-3 text-sm text-dark">
       Abrí el menú del navegador
       <AppIcon name="more" :size="15" class="inline-block align-[-3px] rotate-90 text-azul-acero" />

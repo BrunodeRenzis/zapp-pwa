@@ -33,7 +33,6 @@ const readOnly = computed(() => isReadOnly(props.conversation))
 const AMOUNT_NOTES: Record<string, string> = { accepted: 'a pagar', in_progress: 'en garantía', completed: 'pagado' }
 const amountNote = computed(() => AMOUNT_NOTES[job.value?.status ?? ''] ?? '')
 
-// Mensajes con un separador cada vez que cambia el día ("Hoy", "Ayer", "12 de octubre")
 type Item = { type: 'day'; key: string; label: string } | { type: 'msg'; key: string; msg: Message }
 const items = computed<Item[]>(() => {
   const out: Item[] = []
@@ -49,7 +48,6 @@ const items = computed<Item[]>(() => {
   return out
 })
 
-// Siempre se ve el último mensaje: al abrir (de golpe) y al llegar uno (suave)
 async function scrollToBottom(smooth: boolean) {
   await nextTick()
   const el = scroller.value
@@ -58,9 +56,6 @@ async function scrollToBottom(smooth: boolean) {
 watch(() => props.loading, (l) => { if (!l) scrollToBottom(false) })
 watch(() => props.messages.length, () => scrollToBottom(true))
 
-// El campo crece con el texto (hasta ~5 líneas). El alto suma el borde: con
-// box-sizing border-box, usar solo scrollHeight deja 2px de menos y aparece
-// una barra de desplazamiento. La barra solo se muestra pasado el máximo.
 const MAX_INPUT_HEIGHT = 120
 function autoGrow() {
   const el = textarea.value
@@ -83,7 +78,6 @@ function send() {
 
 <template>
   <div class="flex flex-col h-full bg-crema">
-    <!-- Cabecera: con quién hablo -->
     <div class="flex items-center gap-3 px-3 py-2.5 bg-white border-b border-azul-medio/15 shrink-0">
       <button
         type="button"
@@ -105,7 +99,6 @@ function send() {
       </div>
     </div>
 
-    <!-- Franja del trabajo: de qué se habla, cuánto se acordó y acceso al detalle -->
     <button
       v-if="job"
       type="button"
@@ -122,7 +115,6 @@ function send() {
       <span class="shrink-0 inline-flex items-center gap-0.5 font-semibold whitespace-nowrap">Ver trabajo <AppIcon name="chevron-right" :size="14" /></span>
     </button>
 
-    <!-- Mensajes, sobre la trama de la marca (queda quieta al scrollear) -->
     <div class="relative flex-1 min-h-0">
       <BrandPattern class="text-azul-acero opacity-[0.08]" />
       <div ref="scroller" role="log" aria-label="Mensajes" class="relative h-full overflow-y-auto px-4 py-3 flex flex-col gap-2">
@@ -149,7 +141,6 @@ function send() {
       </div>
     </div>
 
-    <!-- Trabajo cancelado: solo lectura -->
     <div
       v-if="readOnly"
       class="flex items-center justify-center gap-2 px-4 py-3 bg-white border-t border-azul-medio/15 text-sm text-azul-medio-dark shrink-0"
@@ -158,7 +149,6 @@ function send() {
       Este trabajo fue cancelado. El chat queda solo para leer.
     </div>
 
-    <!-- Escribir -->
     <div v-else class="px-3 py-2.5 bg-white border-t border-azul-medio/15 shrink-0">
       <div class="flex items-end gap-2">
         <textarea

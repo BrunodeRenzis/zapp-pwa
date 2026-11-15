@@ -5,8 +5,6 @@ export function timeAgo(date: string): string {
   return formatDistanceToNow(new Date(date), { addSuffix: true, locale: es })
 }
 
-// Versión corta para las tarjetas: "recién", "hace 5 min", "hace 3 h", "hace 2 d";
-// después de una semana, la fecha (12/10)
 export function timeAgoShort(date: string): string {
   const mins = Math.max(0, Math.round((Date.now() - new Date(date).getTime()) / 60000))
   if (mins < 1) return 'recién'
@@ -18,8 +16,6 @@ export function timeAgoShort(date: string): string {
   return format(new Date(date), 'dd/MM', { locale: es })
 }
 
-// Hora de una conversación en la lista: hoy "10:42", ayer "Ayer", en la semana
-// el día ("lun"), y si no la fecha ("12/10")
 export function formatChatTime(date: string): string {
   const d = new Date(date)
   if (isToday(d)) return format(d, 'HH:mm')
@@ -28,7 +24,6 @@ export function formatChatTime(date: string): string {
   return format(d, 'dd/MM')
 }
 
-// Separador de día dentro de una conversación: "Hoy", "Ayer" o "12 de octubre"
 export function formatDayLabel(date: string): string {
   const d = new Date(date)
   if (isToday(d)) return 'Hoy'
@@ -40,8 +35,6 @@ export function formatDate(date: string, pattern = 'dd/MM/yyyy'): string {
   return format(new Date(date), pattern, { locale: es })
 }
 
-// Fecha estimada de un presupuesto, para leer dentro de una frase ("Llega …"):
-// "hoy a las 18:00", "mañana a las 14:30", "20/11 a las 09:00" (con el año solo si no es el actual).
 export function formatEstimatedDate(date: string): string {
   const parsedDate = parseISO(date)
   const dateLabel = isToday(parsedDate)
@@ -49,7 +42,6 @@ export function formatEstimatedDate(date: string): string {
     : isTomorrow(parsedDate)
       ? 'mañana'
       : format(parsedDate, isSameYear(parsedDate, new Date()) ? 'dd/MM' : 'dd/MM/yyyy', { locale: es })
-  // "a la 01:30" (la una), "a las 14:30"
   const preposition = parsedDate.getHours() === 1 ? 'a la' : 'a las'
   return `${dateLabel} ${preposition} ${format(parsedDate, 'HH:mm', { locale: es })}`
 }
@@ -104,7 +96,6 @@ export function jobStatusColor(status: string): string {
   return map[status] ?? ''
 }
 
-// Color del texto de la urgencia (en la línea de datos de las tarjetas)
 export function urgencyTextColor(urgency: string): string {
   const map: Record<string, string> = {
     urgente: 'text-terracota',

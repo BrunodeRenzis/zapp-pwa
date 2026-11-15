@@ -1,16 +1,3 @@
--- =============================================================================
--- ZAPP — Estado "quoted" y conteo de presupuestos (server-side)
--- Ejecutar completo en: Dashboard → SQL Editor → New query → Run
--- Se puede volver a ejecutar sin errores. Para revertir:
--- supabase/sql/03_estados_presupuestos_rollback.sql
--- =============================================================================
-
-
--- ─── 1. PASAR EL TRABAJO A "quoted" AL RECIBIR UN PRESUPUESTO ────────────────
--- Antes lo intentaba el profesional desde el frontend, pero la RLS de jobs no
--- lo deja actualizar un trabajo público que no tiene asignado, y el update
--- fallaba en silencio: el trabajo quedaba en "open" aunque tuviera presupuestos.
-
 create or replace function mark_job_quoted()
 returns trigger
 language plpgsql
@@ -31,7 +18,6 @@ create trigger trg_mark_job_quoted
   after insert on job_quotes
   for each row execute function mark_job_quoted();
 
--- Corrige los trabajos que ya tienen presupuestos pendientes y quedaron en "open"
 update jobs
    set status = 'quoted'
  where status = 'open'
@@ -40,11 +26,6 @@ update jobs
       where q.job_id = jobs.id and q.status = 'pending'
    );
 
-
--- ─── 2. CONTEO REAL DE PRESUPUESTOS PARA LOS PROFESIONALES ───────────────────
--- Por RLS, un profesional solo puede leer SUS presupuestos, así que no puede
--- contar los de la competencia. Esta función devuelve solo la cantidad de
--- presupuestos pendientes por trabajo (sin montos ni quién los envió).
 
 create or replace function job_quote_counts(p_job_ids uuid[])
 returns table (job_id uuid, quotes_count integer)

@@ -32,17 +32,11 @@ const { registerClient, registerProfessional } = useAuth()
 const toast = useToast()
 
 const loading = ref(false)
-// Cuenta de profesional ya creada: se muestra qué sigue en vez del formulario
 const created = ref(false)
-// Formularios de cada paso: al tocar "Continuar" marcan lo que falta o está mal
 const baseForm = ref<InstanceType<typeof RegisterBaseFormStep> | null>(null)
 const locationForm = ref<InstanceType<typeof RegisterLocationFormStep> | null>(null)
-// Formulario del paso profesional: valida la acreditación antes de crear la cuenta
 const proForm = ref<InstanceType<typeof RegisterProfessionalFormStep> | null>(null)
 
-// ── Código de invitación (referidos) ─────────────────────────────────────────
-// Llega por link (?ref=CODIGO) o se escribe en el primer paso. Se guarda hasta
-// terminar el registro y se aplica recién cuando la cuenta ya existe.
 const referralCode = ref('')
 const referrerName = ref<string | null>(null)
 const showCodeInput = ref(false)
@@ -85,14 +79,12 @@ onMounted(async () => {
   const code = fromLink || getPendingReferralCode() || ''
   if (!code) return
   if (!(await validateReferralCode(code))) {
-    // Código inválido: lo dejamos a la vista para que lo corrija o lo quite
     clearPendingReferralCode()
     codeInput.value = code
     showCodeInput.value = true
   }
 })
 
-// Se llama con la cuenta ya creada. Si falla, el registro igual queda hecho.
 async function applyPendingReferral() {
   if (!referralCode.value) return
   try {
@@ -105,7 +97,6 @@ async function applyPendingReferral() {
   }
 }
 
-// Validación de email duplicado
 const emailTaken = ref(false)
 const emailChecking = ref(false)
 const emailError = ref('')
@@ -114,22 +105,21 @@ async function checkEmail(): Promise<boolean> {
   const email = wizard.value.base.email.trim()
   emailError.value = ''
   emailTaken.value = false
-  if (!EMAIL_RE.test(email)) return true // el formato lo marca el formulario (RegisterBaseForm)
+  if (!EMAIL_RE.test(email)) return true
   emailChecking.value = true
   try {
     const { data, error } = await supabase.rpc('email_exists', { p_email: email })
-    if (error) return true // fail-open: el signUp final igual detecta duplicados
+    if (error) return true
     emailTaken.value = data === true
     if (emailTaken.value) emailError.value = 'Este email ya está registrado. Iniciá sesión.'
     return !emailTaken.value
   } catch {
-    return true // fail-open: el signUp final igual detecta duplicados
+    return true
   } finally {
     emailChecking.value = false
   }
 }
 
-// DNI repetido: un DNI por cuenta (dni_exists y el trigger de supabase/sql/21_dni_unico.sql)
 const dniTaken = ref(false)
 const dniChecking = ref(false)
 const dniError = ref('')
@@ -138,11 +128,11 @@ async function checkDni(): Promise<boolean> {
   const dni = wizard.value.base.dni.trim()
   dniError.value = ''
   dniTaken.value = false
-  if (dniFormatError(dni)) return true // el formato lo marca el formulario (RegisterBaseForm)
+  if (dniFormatError(dni)) return true
   dniChecking.value = true
   try {
     const { data, error } = await supabase.rpc('dni_exists', { p_dni: dni })
-    if (error) return true // fail-open: la base igual lo frena al crear la cuenta
+    if (error) return true
     dniTaken.value = data === true
     if (dniTaken.value) dniError.value = 'Ya existe una cuenta con ese DNI. Si es tuya, iniciá sesión.'
     return !dniTaken.value
@@ -176,7 +166,6 @@ const wizard = ref<RegisterWizardState>({
 
 const totalSteps = ref(3)
 
-// Si el usuario corrige el email o el DNI, limpiar el estado de "ya registrado"
 watch(() => wizard.value.base.email, () => {
   emailTaken.value = false
   emailError.value = ''
@@ -191,14 +180,10 @@ function setRole(role: UserRole) {
   totalSteps.value = role === 'professional' ? 4 : 3
 }
 
-// Desde la landing llega con el tipo de cuenta ya elegido (?role=client o ?role=professional):
-// queda marcado en el primer paso, donde igual se puede cambiar
 watch(() => route.query.role, role => {
   if (role === 'client' || role === 'professional') setRole(role)
 }, { immediate: true })
 
-// El botón queda habilitado y, al tocarlo, cada paso marca lo que falta o está
-// mal (ver next()): así se sabe por qué no avanza
 function canProceed(): boolean {
   const { step, base } = wizard.value
   if (step === 0) return !!base.role
@@ -218,7 +203,6 @@ async function next() {
   if (step === 2 && !(await locationForm.value?.validate())) return
 
   if (!isLastStep) {
-    // Antes de salir del paso de datos, chequear que el email y el DNI no estén en otra cuenta
     if (step === 1) {
       const [emailOk, dniOk] = await Promise.all([checkEmail(), checkDni()])
       if (!emailOk || !dniOk) return
@@ -227,17 +211,13 @@ async function next() {
     return
   }
 
-  // Submit
   if (base.role === 'professional' && !(await proForm.value?.validate())) return
-  // Último control antes de crear la cuenta: si el DNI ya se usó mientras completaba los pasos,
-  // vuelve al paso de datos (si no, la cuenta de acceso se crearía sin perfil)
   if (!(await checkDni())) {
     wizard.value.step = 1
     return
   }
   loading.value = true
   try {
-    // Sin espacios de más al principio, al final ni repetidos
     const tidy = (v: string) => v.trim().replace(/\s+/g, ' ')
     const cleanBase = { ...base, full_name: tidy(base.full_name), email: base.email.trim(), dni: base.dni.trim(), phone: tidy(base.phone) }
     const l = wizard.value.location
@@ -248,10 +228,7 @@ async function next() {
       await registerProfessional(cleanBase, cleanLocation, wizard.value.professional)
     }
     await applyPendingReferral()
-    // El profesional ve primero qué sigue (revisión de su acreditación, completar
-    // el perfil); el cliente entra directo a la app
     if (base.role === 'professional') created.value = true
-    // "Publicar un trabajo" de la landing llega con ?redirect=/client/jobs/create
     else router.replace(safeRedirect(route.query.redirect) ?? auth.dashboardRoute)
   } catch (err: unknown) {
     toast.error(err instanceof Error ? err.message : 'Error al registrarse')
@@ -265,7 +242,6 @@ async function next() {
   <RegisterProfessionalSuccess v-if="created" />
 
   <div v-else class="pt-1">
-    <!-- Stepper de línea conectada -->
     <div class="flex items-center mb-7 px-1">
       <template v-for="i in totalSteps" :key="i">
         <span
@@ -281,14 +257,12 @@ async function next() {
     </div>
 
     <form novalidate class="flex flex-col gap-6" @submit.prevent="next">
-      <!-- Step 0: Role selector -->
       <RegisterRoleSelector
         v-if="wizard.step === 0"
         :model-value="wizard.base.role"
         @update:model-value="setRole"
       />
 
-      <!-- Step 1: Basic info -->
       <RegisterBaseFormStep
         v-else-if="wizard.step === 1"
         ref="baseForm"
@@ -299,7 +273,6 @@ async function next() {
         @dni-blur="checkDni"
       />
 
-      <!-- Step 2: Location -->
       <RegisterLocationFormStep
         v-else-if="wizard.step === 2"
         ref="locationForm"
@@ -307,14 +280,12 @@ async function next() {
         :role="wizard.base.role"
       />
 
-      <!-- Step 3: Professional-only -->
       <RegisterProfessionalFormStep
         v-else-if="wizard.step === 3"
         ref="proForm"
         v-model="wizard.professional"
       />
 
-      <!-- Código de invitación (solo en el primer paso) -->
       <div v-if="wizard.step === 0">
         <div v-if="referrerName" class="rounded-xl bg-green-50 border border-green-200 px-4 py-3 text-sm text-dark">
           <AppIcon name="gift" :size="16" class="inline-block align-[-3px] mr-1 text-green-700" />Te invitó <strong>{{ referrerName }}</strong> (código {{ referralCode }}).
@@ -356,7 +327,6 @@ async function next() {
         </template>
       </div>
 
-      <!-- Nav buttons -->
       <div class="flex gap-3">
         <AppButton v-if="wizard.step > 0" variant="terracota" type="button" class="shrink-0 whitespace-nowrap" @click="prev">
           <AppIcon name="arrow-left" :size="16" />

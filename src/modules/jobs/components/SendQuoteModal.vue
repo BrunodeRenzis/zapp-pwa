@@ -23,12 +23,9 @@ const amount = ref('')
 const message = ref('')
 const startDate = ref('')
 const submitting = ref(false)
-// Título de la ventana, para que se anuncie como diálogo
 const titleId = useId()
-// Ids para unir cada título con su campo
 const fieldIds = { amount: useId(), message: useId(), startDate: useId() }
 
-// Beneficio "trabajo sin comisión" (referidos) disponible para este profesional
 const waiver = ref<UserBenefit | null>(null)
 
 onMounted(async () => {
@@ -40,18 +37,15 @@ onMounted(async () => {
 
 const amountNum = computed(() => parseFloat(amount.value) || 0)
 
-// Monto entero entre el mínimo y el máximo; la fecha, si la pone, todavía no pasó
 const { errors, touch, validate } = useFormErrors({
   amount: () => quoteAmountError(amount.value),
   message: () => textError(message.value, { max: LIMITS.quoteMessage }),
   startDate: () => upcomingDateTimeError(startDate.value)
 })
-// La comisión se muestra recién con un monto válido
 const amountOk = computed(() => !quoteAmountError(amount.value))
 const minDateTime = nowForDateTimeInput()
 const feeBreakdown = computed(() => amountNum.value > 0 ? breakdown(amountNum.value) : null)
 
-// Comisión que efectivamente se descuenta, con el beneficio aplicado si hay uno
 const commission = computed(() => {
   const b = feeBreakdown.value
   if (!b) return null
@@ -60,7 +54,6 @@ const commission = computed(() => {
   return { fee, waived, net: amountNum.value - fee }
 })
 
-// % efectivo: 0 si se bonifica toda, parcial si la comisión supera el tope del beneficio
 const commissionPercentLabel = computed(() => {
   const c = commission.value
   if (!c || !c.waived) return String(feePercent.value)
@@ -82,7 +75,6 @@ async function submit() {
       estimated_duration: null
     })
     if (error) throw new Error(error.message)
-    // El paso del trabajo a "quoted" lo hace el trigger trg_mark_job_quoted en la base
     emit('sent')
   } catch (err: unknown) {
     toast.error(err instanceof Error ? err.message : 'Error al enviar presupuesto')
@@ -104,7 +96,6 @@ async function submit() {
           </button>
         </div>
 
-        <!-- Monto -->
         <label :for="fieldIds.amount" class="text-sm font-medium text-azul-gris block mb-1">Monto</label>
         <div class="mb-4">
           <div class="relative">
@@ -127,7 +118,6 @@ async function submit() {
           <p v-if="errors.amount" class="text-xs text-red-500 mt-1" role="alert">{{ errors.amount }}</p>
         </div>
 
-        <!-- Comisión -->
         <div v-if="commission && amountOk" class="rounded-xl bg-azul-acero/8 border border-azul-acero/20 px-3.5 py-2.5 text-sm -mt-3 mb-4">
           <div class="flex justify-between text-azul-medio">
             <span>Comisión de la plataforma ({{ commissionPercentLabel }}%)</span>
@@ -146,7 +136,6 @@ async function submit() {
           </p>
         </div>
 
-        <!-- Mensaje -->
         <label :for="fieldIds.message" class="text-sm font-medium text-azul-gris block mb-1">Mensaje</label>
         <AppTextarea
           :id="fieldIds.message"
@@ -157,7 +146,6 @@ async function submit() {
           class="mb-4"
         />
 
-        <!-- Fecha estimada -->
         <label :for="fieldIds.startDate" class="text-sm font-medium text-azul-gris block mb-1">¿Cuándo podés ir?</label>
         <div class="mb-6">
           <input

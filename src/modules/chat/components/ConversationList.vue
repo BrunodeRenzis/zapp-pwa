@@ -6,10 +6,6 @@ import { TONE_SOFT } from '@/shared/utils/tones'
 import { CHAT_JOB_STATUS, otherParty } from '@/modules/chat/utils'
 import AppIcon from '@/shared/components/AppIcon.vue'
 
-// Lista de conversaciones. Cada fila:
-//   quién ··············· estado del trabajo · hora
-//   qué se dijo (en negrita si hay sin leer) ··· contador
-//   de qué trabajo (título en azul)
 defineProps<{
   conversations: Conversation[]
   selectedId?: string
@@ -41,7 +37,6 @@ defineEmits<{ select: [conv: Conversation] }>()
         </span>
 
         <span class="block flex-1 min-w-0">
-          <!-- Quién · a la derecha, estado del trabajo y hora -->
           <span class="flex items-center gap-2">
             <span class="block flex-1 min-w-0 text-sm text-dark truncate" :class="conv.unread_count ? 'font-bold' : 'font-semibold'">
               {{ otherParty(conv, userId)?.full_name }}
@@ -58,7 +53,6 @@ defineEmits<{ select: [conv: Conversation] }>()
             </span>
           </span>
 
-          <!-- Qué se dijo · a la derecha, mensajes sin leer -->
           <span class="flex items-center gap-2 mt-0.5">
             <span class="block flex-1 min-w-0 text-[13px] truncate" :class="conv.unread_count ? 'text-dark font-semibold' : 'text-azul-medio'">
               <template v-if="conv.last_message">
@@ -84,7 +78,6 @@ defineEmits<{ select: [conv: Conversation] }>()
             </span>
           </span>
 
-          <!-- De qué trabajo -->
           <span v-if="conv.job" class="block text-xs font-semibold text-azul-acero truncate mt-0.5">{{ conv.job.title }}</span>
         </span>
       </button>

@@ -1,18 +1,13 @@
-// Reglas de validación de los formularios de la app, en un solo lugar: los mismos límites y los
-// mismos mensajes en todas las pantallas. Cada regla devuelve el mensaje de error, o undefined si
-// el valor está bien. Para mostrarlos en un formulario: useFormErrors (shared/composables).
-
 import { formatCurrency } from '@/shared/utils/formatters'
 
 export type FieldError = string | undefined
 
-// Largo máximo de cada tipo de campo (el input también lo corta con maxlength)
 export const LIMITS = {
   fullName: 80,
   email: 254,
   passwordMin: 8,
   passwordMax: 72,
-  place: 60, // ciudad y provincia
+  place: 60,
   address: 150,
   professionalTitle: 60,
   profileDescription: 800,
@@ -26,12 +21,9 @@ export const LIMITS = {
   search: 60
 } as const
 
-// Monto de un presupuesto (pesos, sin centavos)
 export const QUOTE_AMOUNT = { min: 1000, max: 100_000_000 } as const
-// Peso máximo de cada foto que se sube (trabajos, finalización, denuncias, acreditaciones)
 export const PHOTO_MAX_MB = 10
 
-// ── Saneadores: se aplican al escribir y sacan lo que nunca puede ir en el campo ──
 export const onlyLetters = (v: string) => v.replace(/[^\p{L}\s'.-]/gu, '')
 export const onlyDigits = (v: string) => v.replace(/\D/g, '')
 export const onlyPhone = (v: string) => v.replace(/[^\d+\-\s()]/g, '')
@@ -41,7 +33,6 @@ export const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
 
 const tooLong = (max: number) => `Puede tener hasta ${max} caracteres.`
 
-// ── Personas ──────────────────────────────────────────────────────────────────
 export function fullNameError(value: string): FieldError {
   const v = value.trim()
   if (!v) return 'Ingresá tu nombre y apellido.'
@@ -51,7 +42,6 @@ export function fullNameError(value: string): FieldError {
   if (v.length > LIMITS.fullName) return tooLong(LIMITS.fullName)
 }
 
-// DNI argentino: 7 u 8 números, sin puntos
 export function dniError(value: string): FieldError {
   const v = value.trim()
   if (!v) return 'Ingresá tu DNI.'
@@ -59,7 +49,6 @@ export function dniError(value: string): FieldError {
   if (!/^[1-9]\d{6,7}$/.test(v)) return 'El DNI tiene 7 u 8 números.'
 }
 
-// Teléfono con código de área: 10 números (11 1234-5678), hasta 13 con +54 9 o 0 y 15
 export function phoneError(value: string, required = false): FieldError {
   const v = value.trim()
   if (!v) return required ? 'Ingresá tu teléfono.' : undefined
@@ -74,7 +63,6 @@ export function emailError(value: string): FieldError {
   if (v.length > LIMITS.email || !EMAIL_RE.test(v)) return 'El email no es válido. Revisalo, ej.: tu@email.com.'
 }
 
-// Contraseña nueva (registro y cambio de contraseña). Para iniciar sesión no se valida el formato.
 export function newPasswordError(value: string): FieldError {
   if (!value) return 'Ingresá una contraseña.'
   if (value.length < LIMITS.passwordMin) return `La contraseña tiene que tener al menos ${LIMITS.passwordMin} caracteres.`
@@ -87,7 +75,6 @@ export function passwordConfirmError(password: string, confirm: string): FieldEr
   if (password !== confirm) return 'Las contraseñas no coinciden.'
 }
 
-// ── Lugares ───────────────────────────────────────────────────────────────────
 export function placeError(value: string, what: 'ciudad' | 'provincia', required = true): FieldError {
   const v = value.trim()
   if (!v) return required ? `Ingresá la ${what}.` : undefined
@@ -104,8 +91,6 @@ export function addressError(value: string, required = true): FieldError {
   if (v.length > LIMITS.address) return tooLong(LIMITS.address)
 }
 
-// ── Textos libres ─────────────────────────────────────────────────────────────
-// required: el mensaje si está vacío (sin él, el campo es opcional)
 export function textError(value: string, opts: { max: number; min?: number; required?: string }): FieldError {
   const v = value.trim()
   if (!v) return opts.required
@@ -113,18 +98,16 @@ export function textError(value: string, opts: { max: number; min?: number; requ
   if (v.length > opts.max) return tooLong(opts.max)
 }
 
-// Link (de verificación de una acreditación, por ejemplo)
 export function urlError(value: string): FieldError {
   const v = value.trim()
   if (!v) return
   try {
     const url = new URL(v)
     if ((url.protocol === 'http:' || url.protocol === 'https:') && url.hostname.includes('.')) return
-  } catch { /* no es un link */ }
+  } catch {  }
   return 'Ingresá un link completo, que empiece con https://'
 }
 
-// ── Plata ─────────────────────────────────────────────────────────────────────
 export function quoteAmountError(raw: string | number): FieldError {
   const v = String(raw ?? '').trim()
   if (!v) return 'Ingresá el monto.'
@@ -135,7 +118,6 @@ export function quoteAmountError(raw: string | number): FieldError {
   if (n > QUOTE_AMOUNT.max) return `El monto máximo es ${formatCurrency(QUOTE_AMOUNT.max)}.`
 }
 
-// Dígitos verificadores de CBU y CVU (los dos usan el mismo cálculo del BCRA)
 export function cbuChecksumOk(digits: string): boolean {
   if (!/^\d{22}$/.test(digits)) return false
   const d = [...digits].map(Number)
@@ -145,7 +127,6 @@ export function cbuChecksumOk(digits: string): boolean {
     check(8, [3, 9, 7, 1, 3, 9, 7, 1, 3, 9, 7, 1, 3]) === d[21]
 }
 
-// Destino de un retiro: CVU/CBU (22 números) o alias (6 a 20 letras, números, puntos o guiones)
 export function withdrawalDestinationError(value: string): FieldError {
   const v = value.trim()
   if (!v) return 'Ingresá tu CVU, CBU o alias.'
@@ -159,8 +140,6 @@ export function withdrawalDestinationError(value: string): FieldError {
   if (v.length < 6 || v.length > 20) return 'El alias tiene entre 6 y 20 caracteres.'
 }
 
-// ── Fechas ────────────────────────────────────────────────────────────────────
-// Fecha y hora estimada (datetime-local): opcional, desde ahora y hasta dentro de un año
 export function upcomingDateTimeError(value: string): FieldError {
   if (!value) return
   const time = new Date(value).getTime()
@@ -169,19 +148,16 @@ export function upcomingDateTimeError(value: string): FieldError {
   if (time > Date.now() + 365 * 86_400_000) return 'Elegí una fecha dentro del próximo año.'
 }
 
-// "2026-11-09T14:30" de ahora, para el min de un input datetime-local
 export function nowForDateTimeInput(): string {
   const d = new Date()
   d.setMinutes(d.getMinutes() - d.getTimezoneOffset())
   return d.toISOString().slice(0, 16)
 }
 
-// "2026-11-09" de hoy (hora local), para comparar con inputs de tipo date
 export function todayForDateInput(): string {
   return nowForDateTimeInput().slice(0, 10)
 }
 
-// ── Archivos ──────────────────────────────────────────────────────────────────
 export function imageFileError(file: File, maxMb = PHOTO_MAX_MB): FieldError {
   if (!file.type.startsWith('image/')) return `"${file.name}" no es una foto.`
   if (file.size > maxMb * 1024 * 1024) return `"${file.name}" pesa más de ${maxMb} MB.`

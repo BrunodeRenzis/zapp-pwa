@@ -20,7 +20,6 @@ const jobs = useJobsStore()
 const auth = useAuthStore()
 const { gate } = usePremiumGate()
 
-// Límite de trabajos activos según el plan
 const activeCount = computed(() =>
   jobs.jobs.filter(j => ['open', 'quoted', 'accepted', 'in_progress'].includes(j.status)).length
 )
@@ -35,8 +34,6 @@ function goToCreate() {
   router.push('/client/jobs/create')
 }
 
-// "Solicitudes" muestra solo lo que todavía busca profesional. Cuando el cliente
-// acepta un presupuesto, el trabajo pasa a "En curso" (ClientInProgressView).
 type Filtro = 'todos' | 'con_presupuestos'
 const filtro = ref<Filtro>('todos')
 
@@ -44,7 +41,6 @@ onMounted(() => {
   if (auth.user?.id) jobs.fetchClientJobs(auth.user.id)
 })
 
-// Presupuestos nuevos o cambios de estado se ven sin recargar
 useLiveRefresh(
   () => [
     { table: 'jobs', filter: `client_id=eq.${auth.user?.id}` },
@@ -57,9 +53,7 @@ function pendingCount(job: any): number {
   return (job.quotes ?? []).filter((q: any) => q.status === 'pending').length
 }
 
-// Solicitudes activas: todavía sin profesional elegido
 const requests = computed(() => jobs.jobs.filter(j => ['open', 'quoted'].includes(j.status)))
-// Trabajos que ya pasaron a "En curso" (en proceso, finalizados o cancelados)
 const hasJobsInProgressSection = computed(() => jobs.jobs.length > requests.value.length)
 
 function matchesFiltro(job: any): boolean {
@@ -68,7 +62,6 @@ function matchesFiltro(job: any): boolean {
 
 const visibleJobs = computed(() => requests.value.filter(matchesFiltro))
 
-// Etiqueta, avance y próximo paso de cada solicitud ("3 presupuestos, desde $X")
 function progressOf(job: Job) {
   const pending = (job.quotes ?? []).filter(q => q.status === 'pending')
   const amounts = pending.map(q => q.amount).filter((a): a is number => a != null)
@@ -78,7 +71,6 @@ function progressOf(job: Job) {
   })
 }
 
-// Todas / Con presupuestos (las que tienen algo para revisar), con su cantidad
 const filtroTabs = computed(() => [
   { value: 'todos', label: 'Todas', count: requests.value.length },
   { value: 'con_presupuestos', label: 'Con presupuestos', count: requests.value.filter(j => pendingCount(j) > 0).length }
@@ -93,7 +85,6 @@ const filtroTab = computed({
 <template>
   <div class="relative min-h-full">
     <h1 class="sr-only">Mis solicitudes</h1>
-    <!-- Empty state global -->
     <div
       v-if="!jobs.loading && !jobs.jobs.length"
       class="pt-8"
@@ -113,14 +104,11 @@ const filtroTab = computed({
       </AppEmptyState>
     </div>
 
-    <!-- Lista -->
     <div v-else class="px-4 py-4">
-      <!-- Filtro rápido (con una sola solicitud no hace falta) -->
       <AppSegmented v-if="requests.length > 1" v-model="filtroTab" :options="filtroTabs" label="Filtrar solicitudes" class="mb-4" />
 
       <AppSpinner v-if="jobs.loading" class="py-12" />
 
-      <!-- Sin solicitudes activas (los demás trabajos están en "En curso") -->
       <AppEmptyState v-else-if="!requests.length" icon="clock" title="No tenés solicitudes esperando presupuestos">
         <button
           v-if="hasJobsInProgressSection"
@@ -134,7 +122,6 @@ const filtroTab = computed({
 
       <AppEmptyState v-else-if="!visibleJobs.length" icon="sliders" title="No hay solicitudes con este filtro" />
 
-      <!-- Cards -->
       <div v-else class="flex flex-col gap-3">
         <JobCard
           v-for="job in visibleJobs"
@@ -150,7 +137,6 @@ const filtroTab = computed({
       </div>
     </div>
 
-    <!-- FAB Publicar -->
     <div class="fixed inset-0 mx-auto w-full max-w-md pointer-events-none z-20">
       <button
         class="pointer-events-auto absolute bottom-20 right-4 w-14 h-14 rounded-button bg-amarillo hover:bg-amarillo-dark flex items-center justify-center shadow-lg active:scale-95 transition-all"

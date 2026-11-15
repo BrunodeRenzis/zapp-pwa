@@ -5,7 +5,6 @@ import type { Profile, Plan, UserSubscription } from '@/types/database'
 
 export type SubscriptionWithPlan = UserSubscription & { plan: Plan | null }
 
-// Vigente = activa o cancelada (cancelar no corta el Premium) y sin vencer
 function isSubscriptionValid(sub: SubscriptionWithPlan | null): boolean {
   return !!sub &&
     (sub.status === 'active' || sub.status === 'cancelled') &&
@@ -14,7 +13,6 @@ function isSubscriptionValid(sub: SubscriptionWithPlan | null): boolean {
 
 type PlanLimits = Pick<Plan, 'max_active_jobs' | 'max_professional_categories' | 'removes_ads' | 'includes_boost' | 'allows_urgency' | 'max_client_conversations'>
 
-// Límites del plan gratuito (también los muestra el cuadro de planes)
 export const FREE_PLAN: PlanLimits = {
   max_active_jobs: 2,
   max_professional_categories: 1,
@@ -24,8 +22,6 @@ export const FREE_PLAN: PlanLimits = {
   max_client_conversations: 5
 }
 
-// Límites Premium usados cuando el usuario es premium por flag (is_premium) sin
-// una suscripción en user_subscriptions (Premium otorgado a mano).
 const PREMIUM_PLAN: PlanLimits = {
   max_active_jobs: 9999,
   max_professional_categories: 10,
@@ -36,12 +32,9 @@ const PREMIUM_PLAN: PlanLimits = {
 }
 
 export const useAuthStore = defineStore('auth', () => {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const user = ref<any>(null)
   const profile = ref<Profile | null>(null)
-  // Última suscripción del usuario (vigente, cancelada o vencida)
   const subscription = ref<SubscriptionWithPlan | null>(null)
-  // Plan de la suscripción, solo si está vigente
   const currentPlan = ref<Plan | null>(null)
   const initialized = ref(false)
   const loading = ref(false)
@@ -53,13 +46,8 @@ export const useAuthStore = defineStore('auth', () => {
   const dashboardRoute = computed(() =>
     profile.value?.role === 'professional' ? '/professional/feed' : '/client/jobs'
   )
-  // Única fuente de verdad de "es Premium", la misma que usa el servidor para la
-  // comisión: profiles.is_premium. Lo prende el webhook al confirmar el pago, lo
-  // apaga el vencimiento automático (cada 10 min) y también puede darse a mano
-  // (por ejemplo, un premio). La suscripción solo define el "desde / hasta".
   const isPremium = computed(() => profile.value?.is_premium === true)
   const planLimits = computed<PlanLimits>(() => {
-    // 1) Premium con suscripción vigente: mandan los límites de su plan.
     if (isPremium.value && currentPlan.value) {
       return {
         max_active_jobs: currentPlan.value.max_active_jobs,
@@ -70,9 +58,7 @@ export const useAuthStore = defineStore('auth', () => {
         max_client_conversations: currentPlan.value.max_client_conversations
       }
     }
-    // 2) Premium sin suscripción vigente (otorgado a mano) → límites premium.
     if (isPremium.value) return { ...PREMIUM_PLAN }
-    // 3) Gratis.
     return { ...FREE_PLAN }
   })
 
@@ -81,7 +67,6 @@ export const useAuthStore = defineStore('auth', () => {
     user.value = session?.user ?? null
     if (user.value) {
       await Promise.all([fetchProfile(), fetchPlan()])
-      // Si el usuario fue bloqueado mientras tenía sesión activa, expulsarlo
       if (profile.value?.is_blocked) {
         await expelBlocked(profile.value.block_reason)
         initialized.value = true
@@ -107,10 +92,6 @@ export const useAuthStore = defineStore('auth', () => {
     initialized.value = true
   }
 
-  // Última conexión. Además de al iniciar sesión, se actualiza al abrir la app con
-  // la sesión guardada (la PWA no vuelve a pedir la contraseña) y mientras se usa,
-  // como mucho una vez por hora. Sin esto, "Inactivos" del backoffice marcaba como
-  // inactivo a quien usa la app todos los días sin cerrar sesión.
   async function touchLastSeen() {
     if (!user.value?.id || profile.value?.is_blocked) return
     const last = profile.value?.last_seen_at ? new Date(profile.value.last_seen_at).getTime() : 0
@@ -128,13 +109,10 @@ export const useAuthStore = defineStore('auth', () => {
       .select('*')
       .eq('id', user.value.id)
       .maybeSingle()
-    // Se recarga solo (tiempo real / al volver a la app): si falla, por ejemplo
-    // sin conexión, se conserva el perfil que ya estaba en vez de vaciarlo
     if (error) { console.error('No se pudo recargar el perfil:', error); return }
     profile.value = data as Profile
   }
 
-  // Suscripción para mostrar "desde / hasta" y los límites de su plan.
   async function fetchPlan() {
     if (!user.value) return
     const { data, error } = await supabase
@@ -155,7 +133,6 @@ export const useAuthStore = defineStore('auth', () => {
       const { data, error } = await supabase.auth.signInWithPassword({ email, password })
       if (error) throw error
 
-      // Verificar si el usuario está bloqueado
       const userId = data.user?.id
       if (userId) {
         const { data: prof } = await supabase
@@ -176,7 +153,6 @@ export const useAuthStore = defineStore('auth', () => {
           )
         }
 
-        // Registrar última conexión
         await supabase
           .from('profiles')
           .update({ last_seen_at: new Date().toISOString() })
@@ -187,7 +163,6 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
-  // Cierra la sesión de una cuenta bloqueada; la pantalla de ingreso muestra el motivo
   async function expelBlocked(reason?: string | null) {
     blockedMessage.value = reason || 'Tu cuenta fue suspendida. Contactá al soporte para más información.'
     await logout()

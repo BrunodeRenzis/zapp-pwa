@@ -1,28 +1,3 @@
--- =============================================================================
--- ZAPP — El backoffice ve los pagos, las suscripciones Premium y cambia la comisión
--- Ejecutar completo en: Dashboard → SQL Editor → New query → Run
--- Se puede volver a ejecutar sin errores. Para revertir:
--- supabase/sql/18_pagos_y_premium_backoffice_rollback.sql
---
--- Por qué:
---   · Para saber cuánto cobró Zapp, quién tiene Premium o cambiar la comisión
---     había que entrar al Table Editor de Supabase.
---
--- Qué hace:
---   1. Los admins (is_admin del backoffice) ven todas las suscripciones, los
---      pagos de Premium y los planes. Los pagos de trabajos ya los ven (15).
---   2. platform_settings guarda quién cambió la comisión y cuándo.
---   3. admin_set_platform_fees(comisión, comisión Premium), solo para admins:
---      entre 0 y 50 %, y la de Premium no puede ser mayor que la general.
---      Vale para los pagos nuevos: los ya cobrados guardan su comisión.
---
--- Requiere: 05 (subscription_payments y premium_fee_percent) y la función
--- is_admin(uuid) del backoffice.
--- =============================================================================
-
-
--- ─── 0. Control: lo que se usa existe ────────────────────────────────────────
-
 do $$
 declare
   faltan text;
@@ -45,8 +20,6 @@ begin
 end $$;
 
 
--- ─── 1. Los admins ven suscripciones, pagos de Premium y planes ──────────────
-
 drop policy if exists "user_subscriptions: admin lee todo" on user_subscriptions;
 create policy "user_subscriptions: admin lee todo"
   on user_subscriptions for select
@@ -59,7 +32,6 @@ create policy "subscription_payments: admin lee todo"
   to authenticated
   using (public.is_admin(auth.uid()));
 
--- Los planes inactivos no los lee la app, pero el backoffice los muestra igual
 drop policy if exists "plans: admin lee todo" on plans;
 create policy "plans: admin lee todo"
   on plans for select
@@ -73,13 +45,9 @@ create policy "platform_settings: admin lee"
   using (public.is_admin(auth.uid()));
 
 
--- ─── 2. Quién cambió la comisión y cuándo ────────────────────────────────────
-
 alter table platform_settings add column if not exists updated_at timestamptz default now();
 alter table platform_settings add column if not exists updated_by uuid references auth.users(id) on delete set null;
 
-
--- ─── 3. Cambiar la comisión ──────────────────────────────────────────────────
 
 create or replace function public.admin_set_platform_fees(p_fee numeric, p_premium_fee numeric)
 returns platform_settings
@@ -103,8 +71,6 @@ begin
     raise exception 'La comisión Premium no puede ser mayor que la general';
   end if;
 
-  -- Es una sola fila de configuración. El "where true" es obligatorio: Supabase
-  -- (pg-safeupdate) no deja hacer un UPDATE sin WHERE en lo que llega por la API.
   update platform_settings
      set platform_fee_percent = round(p_fee, 2),
          premium_fee_percent  = round(p_premium_fee, 2),

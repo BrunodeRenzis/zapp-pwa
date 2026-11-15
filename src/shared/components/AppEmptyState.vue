@@ -2,9 +2,6 @@
 import AppIcon from '@/shared/components/AppIcon.vue'
 import type { IconName } from '@/shared/utils/icons'
 
-// Estado vacío de la app (misma forma en todas las pantallas): ícono en círculo,
-// título, texto opcional (prop o slot "text") y una acción opcional (slot por defecto).
-// compact: dentro de una sección o tarjeta, con menos aire y el ícono más chico.
 withDefaults(defineProps<{ icon: IconName; title: string; text?: string; compact?: boolean }>(), { compact: false })
 </script>
 

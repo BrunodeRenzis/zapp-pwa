@@ -7,12 +7,6 @@ import type { IconName } from '@/shared/utils/icons'
 import { approvalsExpired } from '@/modules/profiles/utils/certifications'
 import AppIcon from '@/shared/components/AppIcon.vue'
 
-// Aviso de Inicio del profesional: muestra lo más importante que le falta.
-// Primero la verificación (sin una acreditación aprobada vigente no aparece en
-// las búsquedas de los clientes: rechazada, vencida o sin cargar), después
-// completar el perfil (foto, título profesional, descripción) y, si solo está
-// esperando la revisión, eso.
-// Cada aviso se puede ocultar con la ✕ hasta la próxima sesión.
 const auth = useAuthStore()
 
 type NoticeKind = 'rechazado' | 'vencido' | 'verificar' | 'completar' | 'revision'
@@ -37,10 +31,9 @@ function readDismissed(): NoticeKind[] {
 const dismissed = ref<NoticeKind[]>(readDismissed())
 function dismiss(kind: NoticeKind) {
   dismissed.value = [...dismissed.value, kind]
-  try { sessionStorage.setItem(dismissKey(kind), '1') } catch { /* sin almacenamiento: solo se oculta ahora */ }
+  try { sessionStorage.setItem(dismissKey(kind), '1') } catch {  }
 }
 
-// Estado de las acreditaciones cargadas (las revisa el backoffice)
 type CertState = { is_checked: boolean; is_active: boolean; is_expired: boolean; expiration_date: string | null }
 const certs = ref<CertState[]>([])
 const loaded = ref(false)
@@ -65,13 +58,11 @@ const missing = computed(() => {
   ].filter(Boolean) as string[]
 })
 
-// "foto", "foto y descripción", "foto, título profesional y descripción"
 const missingText = computed(() => {
   const m = missing.value
   return m.length > 1 ? `${m.slice(0, -1).join(', ')} y ${m[m.length - 1]}` : m[0]
 })
 
-// Todos los avisos que aplican, del más importante al menos importante
 const notices = computed<Notice[]>(() => {
   const p = auth.profile
   if (!p) return []
@@ -123,7 +114,6 @@ const notices = computed<Notice[]>(() => {
   return list
 })
 
-// Se muestra uno solo: el primero que no se haya ocultado
 const notice = computed(() =>
   loaded.value ? notices.value.find(n => !dismissed.value.includes(n.kind)) ?? null : null
 )

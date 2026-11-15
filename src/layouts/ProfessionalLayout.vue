@@ -11,11 +11,8 @@ import { useBlockedAccount } from '@/modules/auth/composables/useBlockedAccount'
 import { useActiveSection } from '@/shared/composables/useActiveSection'
 
 const auth = useAuthStore()
-// Si el backoffice bloquea la cuenta, la saca en el momento
 useBlockedAccount()
 
-// Perfil y suscripción al día en toda la app (Premium que se activa o vence,
-// calificación nueva) sin recargar
 useLiveRefresh(
   () => [
     { table: 'profiles', filter: `id=eq.${auth.user?.id}` },
@@ -51,17 +48,12 @@ const baseNavItems = [
   }
 ]
 
-// Pestaña Chat: cuántas conversaciones tienen mensajes nuevos (el mismo número
-// que la campana; la campana es la que las mantiene al día en tiempo real)
 const { count: chatNotifications } = useChatNotifications()
 
 const navItems = computed(() =>
   baseNavItems.map(item => item.name === 'professional-chat' ? { ...item, badge: chatNotifications.value } : item)
 )
 
-// Pestaña marcada: la de la pantalla principal o, en las internas (detalle de un
-// trabajo, ganancias, planes…), la sección desde la que se llegó. Si se entra
-// directo por un link, se deduce por el tipo de pantalla.
 const activeNav = useActiveSection(
   'professional',
   name => (baseNavItems.some(item => item.name === name) ? name : null),
@@ -76,7 +68,6 @@ const activeNav = useActiveSection(
 
 <template>
   <div class="h-dvh flex flex-col bg-crema w-full max-w-md mx-auto overflow-hidden">
-    <!-- Top bar -->
     <header class="sticky top-0 z-30 bg-azul-acero text-white px-4 py-3.5 flex items-center justify-between shrink-0">
       <div class="flex items-center gap-2.5">
         <span class="w-10 h-10 flex items-center justify-center shrink-0">
@@ -92,7 +83,6 @@ const activeNav = useActiveSection(
         <span v-else class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white/15 text-white">Gratis</span>
         <ChatNotificationsBell base="/professional" />
         <RouterLink to="/professional/profile">
-          <!-- Foto de perfil (o la inicial si no cargó una) -->
           <div class="w-8 h-8 rounded-full bg-terracota flex items-center justify-center text-sm font-bold text-white overflow-hidden">
             <img v-if="auth.profile?.avatar_url" :src="auth.profile.avatar_url" class="w-full h-full object-cover" alt="" />
             <template v-else>{{ auth.profile?.full_name?.charAt(0)?.toUpperCase() ?? '?' }}</template>
@@ -103,12 +93,10 @@ const activeNav = useActiveSection(
 
     <InstallAppBanner />
 
-    <!-- Scrollable content -->
     <main class="relative flex-1 min-h-0 overflow-y-auto">
       <RouterView />
     </main>
 
-    <!-- Bottom navigation -->
     <AppBottomNav :items="navItems" :active="activeNav" />
 
   </div>

@@ -1,32 +1,19 @@
--- =============================================================================
--- ZAPP — Pagos reales de trabajos (MercadoPago) + Mis ganancias
--- Ejecutar completo en: Dashboard → SQL Editor → New query → Run
---
--- Todo es ADITIVO: no cambia el comportamiento del flujo actual de master.
--- Se puede volver a ejecutar sin errores (usa IF NOT EXISTS / DROP IF EXISTS).
--- =============================================================================
-
-
--- ─── 1. PAGOS DE TRABAJOS ────────────────────────────────────────────────────
--- Un registro por intento de pago. Lo escriben solo las Edge Functions
--- (service role) y los triggers; el frontend únicamente lo lee.
-
 create table if not exists job_payments (
   id                uuid primary key default gen_random_uuid(),
   job_id            uuid not null references jobs(id) on delete cascade,
   quote_id          uuid not null references job_quotes(id),
   client_id         uuid not null references profiles(id),
   professional_id   uuid not null references profiles(id),
-  amount            numeric(12,2) not null,           -- monto del presupuesto
-  discount_amount   numeric(12,2) not null default 0, -- descuento al cliente (referidos)
-  amount_paid       numeric(12,2) not null,           -- lo que paga el cliente
-  platform_fee      numeric(12,2) not null,           -- comisión de la plataforma
-  professional_net  numeric(12,2) not null,           -- lo que le corresponde al profesional
+  amount            numeric(12,2) not null,
+  discount_amount   numeric(12,2) not null default 0,
+  amount_paid       numeric(12,2) not null,
+  platform_fee      numeric(12,2) not null,
+  professional_net  numeric(12,2) not null,
   status            text not null default 'pending'
                     check (status in ('pending', 'approved', 'released', 'refunded')),
   mp_preference_id  text,
   mp_payment_id     text,
-  mp_payment_type   text,                             -- account_money, credit_card, ...
+  mp_payment_type   text,
   created_at        timestamptz not null default now(),
   approved_at       timestamptz,
   released_at       timestamptz,
@@ -38,8 +25,6 @@ create index if not exists job_payments_pro_idx on job_payments (professional_id
 
 alter table job_payments enable row level security;
 
--- Cliente y profesional del trabajo pueden ver su pago. No hay policies de
--- escritura: nadie inserta ni modifica pagos desde el frontend.
 drop policy if exists "job_payments: leer participantes" on job_payments;
 create policy "job_payments: leer participantes"
   on job_payments for select
@@ -47,15 +32,11 @@ create policy "job_payments: leer participantes"
   using (auth.uid() = client_id or auth.uid() = professional_id);
 
 
--- ─── 2. SOLICITUDES DE RETIRO ────────────────────────────────────────────────
--- El profesional pide retirar su saldo disponible; alguien de Zapp transfiere
--- desde MercadoPago y marca la solicitud como 'paid' (Table Editor).
-
 create table if not exists withdrawal_requests (
   id               uuid primary key default gen_random_uuid(),
   professional_id  uuid not null references profiles(id),
   amount           numeric(12,2) not null check (amount > 0),
-  destination      text not null,                     -- CVU o alias
+  destination      text not null,
   status           text not null default 'requested'
                    check (status in ('requested', 'paid', 'rejected')),
   created_at       timestamptz not null default now(),
@@ -72,10 +53,6 @@ create policy "withdrawals: leer propios"
   to authenticated
   using (auth.uid() = professional_id);
 
-
--- ─── 3. LIBERAR EL PAGO CUANDO EL TRABAJO SE COMPLETA ────────────────────────
--- Cuando el cliente confirma que el trabajo está terminado (status → completed),
--- el pago pasa de "en garantía" (approved) a "disponible" (released).
 
 create or replace function release_job_payment()
 returns trigger
@@ -100,10 +77,6 @@ create trigger trg_release_job_payment
   for each row execute function release_job_payment();
 
 
--- ─── 4. SOLICITAR RETIRO (el saldo se valida en el servidor) ─────────────────
--- Retira TODO el saldo disponible: pagos liberados menos retiros ya pedidos o
--- pagados. Los retiros rechazados devuelven el monto al saldo disponible.
-
 create or replace function request_withdrawal(p_destination text)
 returns withdrawal_requests
 language plpgsql
@@ -124,7 +97,6 @@ begin
     raise exception 'Ingresá un CVU o alias';
   end if;
 
-  -- Serializa pedidos simultáneos del mismo profesional (evita retirar dos veces)
   perform pg_advisory_xact_lock(hashtext(v_uid::text));
 
   select coalesce(sum(professional_net), 0) into v_released

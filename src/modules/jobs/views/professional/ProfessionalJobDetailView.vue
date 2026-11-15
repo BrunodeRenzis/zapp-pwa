@@ -34,10 +34,7 @@ const { gate } = usePremiumGate()
 const showQuoteModal = ref(false)
 const showCancelModal = ref(false)
 const showReportModal = ref(false)
-// Presupuestos pendientes del trabajo, de todos los profesionales (los cuenta el servidor)
 const quotesCount = ref(0)
-// Trabajos en curso del profesional: si ya llegó al límite del plan gratuito,
-// el botón de presupuestar muestra la marca Premium antes de tocarlo
 const activeCount = ref(0)
 const quoteLimitReached = computed(() =>
   !auth.isPremium && activeCount.value >= auth.planLimits.max_active_jobs
@@ -46,9 +43,6 @@ const quoteLimitReached = computed(() =>
 onMounted(async () => {
   const loaded = await jobsStore.fetchJob(props.id)
   const me = auth.user?.id
-  // Acceso permitido si: el trabajo está asignado a mí, es un trabajo público
-  // abierto (sin asignar) para presupuestar, o ya le mandé un presupuesto
-  // (lo puedo ver aunque lo hayan rechazado, para saber en qué quedó).
   const allowed = !!loaded && (
     loaded.selected_professional_id === me ||
     (!loaded.is_direct && loaded.selected_professional_id == null && ['open', 'quoted'].includes(loaded.status)) ||
@@ -69,7 +63,6 @@ onMounted(async () => {
   await loadReports()
 })
 
-// El cliente acepta, paga, cancela o confirma la finalización: se ve sin recargar
 useLiveRefresh(
   [
     { table: 'jobs', filter: `id=eq.${props.id}` },
@@ -84,16 +77,12 @@ useLiveRefresh(
 const job = computed(() => jobsStore.currentJob)
 const myQuote = computed(() => job.value?.quotes?.find(q => q.professional_id === auth.user?.id))
 const canQuote = computed(() => job.value?.status === 'open' || job.value?.status === 'quoted')
-// Solo presupuesta quien ya verificó el backoffice (la base también lo controla: SQL 20).
-// false = rechazado; null = todavía sin revisar, o se le vencieron las acreditaciones.
 const isVerified = computed(() => auth.profile?.is_verified === true)
 const verificationRejected = computed(() => auth.profile?.is_verified === false)
 const isSelectedPro = computed(() => job.value?.selected_professional_id === auth.user?.id)
 const isActiveWork = computed(() => isSelectedPro.value && job.value?.status === 'in_progress')
-// Solicitud directa aceptada: el cliente todavía no pagó, así que no se puede finalizar
 const awaitingPayment = computed(() => isSelectedPro.value && job.value?.status === 'accepted')
 
-// Estado de mi presupuesto según en qué quedó el trabajo
 const myQuoteLabel = computed(() => {
   const q = myQuote.value
   if (!q) return ''
@@ -103,11 +92,9 @@ const myQuoteLabel = computed(() => {
   if (q.status === 'withdrawn') return 'Retirado'
   return 'Pendiente'
 })
-// El profesional ya finalizó (subió fotos): queda a la espera de que el cliente confirme
 const alreadyFinalized = computed(() => (job.value?.completion_photos?.length ?? 0) > 0)
 const autoConfirmDay = computed(() => autoConfirmLabel(job.value?.finished_at))
 
-// Denuncia del cliente sobre este trabajo: el profesional la ve y puede contar su versión
 const reports = ref<JobReport[]>([])
 const clientReport = computed(() => [...reports.value].reverse().find(r => !r.mine) ?? null)
 const answeredReport = computed(() =>
@@ -115,7 +102,6 @@ const answeredReport = computed(() =>
 )
 const showResponseModal = ref(false)
 
-// Mi calificación al cliente en este trabajo (se califica una sola vez; suele ser al finalizar)
 const myReview = ref<{ rating: number } | null>(null)
 const reviewChecked = ref(false)
 async function loadMyReview() {
@@ -140,7 +126,6 @@ async function onResponseSent() {
   toast.success('Enviamos tu versión. El equipo la va a tener en cuenta.')
   await loadReports()
 }
-// "Más opciones": cancelar (y denunciar al cliente si el trabajo está en proceso)
 const showOptions = ref(false)
 const moreOptions = computed(() => {
   if (awaitingPayment.value) {
@@ -155,14 +140,12 @@ const moreOptions = computed(() => {
   return []
 })
 
-// El cliente del trabajo (fila de persona de la cabecera)
 const clientPerson = computed<JobPersonInfo | null>(() => {
   const c = job.value?.client as any
   if (!c?.full_name) return null
   return { name: c.full_name, avatarUrl: c.avatar_url, rating: c.rating_avg, ratingCount: c.rating_count, role: 'Cliente' }
 })
 
-// Etiqueta y avance (los mismos que en las tarjetas de Inicio y Mis presupuestos)
 const progress = computed(() =>
   !myQuote.value && canQuote.value
     ? feedJobProgress(job.value!, quotesCount.value)
@@ -192,13 +175,8 @@ const distanceKm = computed<number | null>(() => {
   return haversineKm(cLat, cLng, j.latitude, j.longitude)
 })
 
-// Trabajos finalizados sin publicar que se toleran antes de bloquear. La regla del
-// producto es 0; para pruebas locales se sube con VITE_MAX_UNPUBLISHED_JOBS en
-// .env.local (archivo que no se commitea).
 const MAX_UNPUBLISHED_JOBS = Number(import.meta.env.VITE_MAX_UNPUBLISHED_JOBS) || 0
 
-// Antes de presupuestar: no puede haber trabajos finalizados sin publicar en la
-// galería, ni más trabajos en curso de los que permite el plan.
 async function requestQuote() {
   if (!auth.user?.id) return
   if (!isVerified.value) return
@@ -235,7 +213,6 @@ function onReported() {
   router.replace('/professional/report-sent')
 }
 
-// Un trabajo EN PROCESO solo se puede cancelar si antes se denunció (causa)
 async function requestCancel() {
   const j = job.value
   if (!j || !auth.user?.id) return
@@ -272,7 +249,6 @@ async function requestCancel() {
           heading-tag="h1"
         />
 
-        <!-- El cliente (y, si el trabajo es mío, lo que cobro) -->
         <JobPerson
           v-if="clientPerson"
           :person="clientPerson"
@@ -295,11 +271,9 @@ async function requestCancel() {
 
         <JobProgressBar v-if="progress.step != null" :step="progress.step" :label="progress.stepLabel" class="mt-4" />
 
-        <!-- Detalles -->
         <h2 class="text-sm font-semibold text-azul-acero mt-4 mb-1">Detalles del trabajo</h2>
         <p class="text-sm text-dark leading-relaxed wrap-break-word whitespace-pre-line">{{ job.description }}</p>
 
-        <!-- Fotos -->
         <template v-if="job.photos?.length">
           <h2 class="text-sm font-semibold text-azul-acero mt-4 mb-2">Fotos del trabajo</h2>
           <div class="grid grid-cols-3 gap-2">
@@ -309,7 +283,6 @@ async function requestCancel() {
           </div>
         </template>
 
-        <!-- Presupuesto ya enviado (pendiente, aceptado esperando pago, rechazado o cancelado) -->
         <div v-if="myQuote && !isActiveWork && job.status !== 'completed'" class="mt-4 pt-4 border-t border-azul-medio/10">
           <p class="text-sm font-semibold text-dark mb-1">Tu presupuesto</p>
           <p class="text-xl font-bold text-azul-acero">{{ formatCurrency(myQuote.amount) }}</p>
@@ -318,7 +291,6 @@ async function requestCancel() {
         </div>
       </div>
 
-      <!-- CTA Enviar presupuesto -->
       <template v-if="!myQuote && canQuote">
         <button
           v-if="isVerified"
@@ -328,7 +300,6 @@ async function requestCancel() {
           Enviar presupuesto
           <PremiumBadge v-if="quoteLimitReached" />
         </button>
-        <!-- Sin verificar: todavía no puede presupuestar -->
         <div v-else class="mt-4 rounded-xl border border-azul-medio/20 bg-azul-medio/10 px-3.5 py-3">
           <p class="flex items-center gap-2 text-sm font-bold text-dark">
             <AppIcon name="shield" :size="16" class="text-azul-acero" />
@@ -352,9 +323,7 @@ async function requestCancel() {
         </div>
       </template>
 
-      <!-- Acciones de trabajo en proceso -->
       <template v-if="isActiveWork">
-        <!-- El cliente denunció este trabajo: qué reclama y la opción de contar su versión -->
         <div v-if="clientReport" class="mt-4 rounded-xl border border-terracota/30 bg-terracota/10 px-3.5 py-3">
           <p class="flex items-center gap-2 text-sm font-bold text-dark">
             <AppIcon name="flag" :size="16" class="text-terracota" />
@@ -379,7 +348,6 @@ async function requestCancel() {
           </button>
         </div>
 
-        <!-- Ya finalizado por el profesional: esperando confirmación del cliente -->
         <div v-if="alreadyFinalized" class="mt-4 flex items-center gap-2.5 rounded-lg px-3 py-2.5 bg-amarillo/30 text-dark">
           <AppIcon name="clock" :size="16" />
           <p class="text-[13px] leading-snug">
@@ -387,7 +355,6 @@ async function requestCancel() {
             <template v-if="autoConfirmDay && !clientReport">Si no lo confirma, el pago se libera solo {{ autoConfirmDay }}.</template>
           </p>
         </div>
-        <!-- Finalizar (acción principal) -->
         <button
           v-else
           class="w-full bg-amarillo hover:bg-amarillo-dark text-dark font-semibold py-3.5 rounded-button transition-colors active:scale-[0.99] mt-4 inline-flex items-center justify-center gap-2"
@@ -399,7 +366,6 @@ async function requestCancel() {
 
       </template>
 
-      <!-- Completado: ir al chat / calificar -->
       <div v-if="job.status === 'completed' && isSelectedPro && reviewChecked" class="mt-4">
         <p v-if="myReview" class="flex items-center justify-center gap-1.5 py-2 text-sm text-azul-medio">
           <AppIcon name="star" :size="16" class="text-amarillo-dark" />
@@ -411,7 +377,6 @@ async function requestCancel() {
         </AppButton>
       </div>
 
-      <!-- Acciones secundarias (denunciar, cancelar): en un menú, no en primer plano -->
       <button
         v-if="moreOptions.length"
         type="button"
@@ -424,7 +389,6 @@ async function requestCancel() {
       <JobOptionsSheet v-model:open="showOptions" :title="job.title" :options="moreOptions" />
     </template>
 
-    <!-- Modales -->
     <SendQuoteModal
       v-if="showQuoteModal && job"
       :job="job"

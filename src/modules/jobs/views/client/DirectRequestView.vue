@@ -44,8 +44,6 @@ const urgencyPills = [
 ] as const
 
 onMounted(async () => {
-  // Guard: la solicitud directa es Premium para el cliente. El profesional puede
-  // tener cualquier plan.
   if (!auth.isPremium) {
     toast.error('El contacto directo es una función Premium.')
     router.back()
@@ -61,7 +59,6 @@ onMounted(async () => {
     router.back()
     return
   }
-  // Sin Premium el profesional trabaja solo en su rubro principal
   rubros.value = usableServices(services as any[], pro.value.is_premium).map(s => s.category).filter(Boolean)
   if (rubros.value.length) form.value.category_id = rubros.value[0].id
   loading.value = false
@@ -84,7 +81,6 @@ async function uploadPhotos(): Promise<string[]> {
 
 const descriptionId = useId()
 
-// Al tocar "Enviar solicitud" se marca lo que falta o está mal
 const { errors, touch, validate } = useFormErrors({
   category_id: () => (form.value.category_id ? undefined : 'Elegí el rubro.'),
   description: () => textError(form.value.description, { required: 'Contale qué necesitás.', min: 10, max: LIMITS.jobDescription })
@@ -130,7 +126,6 @@ async function submit() {
 
     <template v-else>
       <form novalidate class="flex-1 min-h-0 overflow-y-auto px-4 py-5 flex flex-col gap-5" @submit.prevent="submit">
-        <!-- A quién -->
         <div v-if="pro" class="flex items-center gap-3 bg-white rounded-2xl border border-azul-medio/10 p-3.5">
           <div class="w-11 h-11 rounded-full bg-azul-medio/10 flex items-center justify-center overflow-hidden shrink-0">
             <img v-if="pro.avatar_url" :src="pro.avatar_url" class="w-full h-full object-cover" alt="" />
@@ -147,14 +142,12 @@ async function submit() {
 <span>Es un único mensaje. Describí bien el problema: el profesional responderá con un presupuesto y, si lo aceptás y abonás, se habilita el chat.</span>
         </p>
 
-        <!-- Rubro -->
         <div v-if="rubros.length > 1">
           <p class="text-sm font-medium text-azul-gris block mb-1">Rubro</p>
           <CategoryPicker v-model="form.category_id" :categories="rubros" :invalid="!!errors.category_id" />
           <p v-if="errors.category_id" class="text-xs text-red-500 mt-1" role="alert">{{ errors.category_id }}</p>
         </div>
 
-        <!-- Descripción -->
         <div>
           <label :for="descriptionId" class="text-sm font-medium text-azul-gris block mb-1">Descripción del problema</label>
           <AppTextarea
@@ -169,7 +162,6 @@ async function submit() {
           />
         </div>
 
-        <!-- Fotos -->
         <div>
           <p class="text-sm font-medium text-azul-gris block mb-1">
             Fotos <span class="text-azul-medio/50 normal-case font-normal">(opcional · {{ photoFiles.length }} de {{ MAX_PHOTOS }})</span>
@@ -177,7 +169,6 @@ async function submit() {
           <PhotoPicker v-model="photoFiles" :max="MAX_PHOTOS" />
         </div>
 
-        <!-- Urgencia -->
         <div>
           <p class="text-sm font-medium text-azul-gris block mb-1">Urgencia</p>
           <div class="flex gap-2" role="group" aria-label="Urgencia">

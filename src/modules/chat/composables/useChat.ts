@@ -10,8 +10,6 @@ export function useChat(userId: string) {
   const loadingMsgs = ref(false)
   let channel: RealtimeChannel | null = null
 
-  // Conversaciones con su último mensaje y cuántos no leí, ordenadas por la
-  // actividad más reciente. silent: recarga sin spinner (tiempo real).
   async function fetchConversations({ silent = false }: { silent?: boolean } = {}) {
     if (!silent) loadingConvs.value = true
     try {
@@ -27,7 +25,6 @@ export function useChat(userId: string) {
       if (error) throw error
       const convs = (data as Conversation[]) ?? []
 
-      // Últimos mensajes de todas mis conversaciones (RLS: solo las mías)
       const lastByConv = new Map<string, Message>()
       const unreadByConv = new Map<string, number>()
       if (convs.length) {
@@ -83,12 +80,9 @@ export function useChat(userId: string) {
     } finally {
       loadingMsgs.value = false
     }
-    // No afecta el spinner; si falla, solo se registra
     await markAsRead(conversationId)
   }
 
-  // Agrega un mensaje si todavía no está (el propio llega por el insert Y por
-  // tiempo real: así no se duplica)
   function addMessage(msg: Message) {
     if (!messages.value.some(m => m.id === msg.id)) messages.value.push(msg)
   }
@@ -101,14 +95,12 @@ export function useChat(userId: string) {
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages', filter }, (payload) => {
         const msg = payload.new as Message
         addMessage(msg)
-        // Lo estoy viendo: queda leído
         if (msg.sender_id !== userId) {
           supabase.from('messages').update({ is_read: true }).eq('id', msg.id).then(({ error }) => {
             if (error) console.error('No se pudo marcar el mensaje como leído:', error)
           })
         }
       })
-      // La otra persona leyó mis mensajes: doble tilde
       .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'messages', filter }, (payload) => {
         const updated = payload.new as Message
         const local = messages.value.find(m => m.id === updated.id)
@@ -121,7 +113,6 @@ export function useChat(userId: string) {
     if (channel) { supabase.removeChannel(channel); channel = null }
   }
 
-  // El mensaje aparece apenas lo confirma la base, sin esperar al tiempo real
   async function sendMessage(conversationId: string, body: string) {
     const { data, error } = await supabase
       .from('messages')

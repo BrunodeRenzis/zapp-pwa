@@ -5,7 +5,6 @@ export type QuoteSort = 'relevancia' | 'precio' | 'distancia' | 'rating'
 
 const props = defineProps<{ initial: QuoteSort }>()
 const emit = defineEmits<{ close: []; apply: [sort: QuoteSort] }>()
-// Título de la ventana, para que se anuncie como diálogo
 const titleId = useId()
 
 const sort = ref<QuoteSort>(props.initial)

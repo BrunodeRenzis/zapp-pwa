@@ -1,13 +1,3 @@
--- =============================================================================
--- ZAPP — REVERTIR 14_denuncias_del_trabajo.sql
--- Ejecutar en: Dashboard → SQL Editor → New query → Run
---
--- Vuelve a permitir que el cliente cancele después de que el profesional
--- finalizó, saca job_reports_for_me y deja la confirmación automática como en
--- 13. Se pierde a qué trabajo corresponde cada denuncia (las denuncias quedan).
--- =============================================================================
-
-
 drop trigger if exists trg_block_cancel_after_finish on jobs;
 drop function if exists public.block_cancel_after_finish();
 

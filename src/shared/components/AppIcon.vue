@@ -2,15 +2,12 @@
 import { computed } from 'vue'
 import { ICONS, type IconName } from '@/shared/utils/icons'
 
-// Ícono de línea de la app (en lugar de emojis). Tabla de trazos: utils/icons.ts
-// filled: rellena la forma con el color del texto (estrellas de calificación, favorito activo)
 const props = withDefaults(defineProps<{ name: IconName; size?: number; filled?: boolean }>(), { size: 16 })
 
 const markup = computed(() => ICONS[props.name])
 </script>
 
 <template>
-  <!-- markup sale de la tabla fija de utils/icons.ts, nunca de datos del usuario -->
   <svg
     aria-hidden="true"
     :width="size"

@@ -2,9 +2,6 @@
 import type { RouteLocationRaw } from 'vue-router'
 import { TONE_SOFT, type Tone } from '@/shared/utils/tones'
 
-// Fila de menú que se toca entera (no solo un link chico): ícono de color,
-// título, subtítulo y flecha. Se agrupan varias dentro de una AppCard sin
-// padding con `divide-y`, como en "Mi perfil".
 withDefaults(defineProps<{
   to: RouteLocationRaw
   title: string

@@ -3,8 +3,6 @@ import type { Message } from '@/types/database'
 import { formatHour } from '@/shared/utils/formatters'
 import AppIcon from '@/shared/components/AppIcon.vue'
 
-// Burbuja de un mensaje: los míos en el azul primario, los de la otra persona
-// en blanco con borde. En los míos, una tilde = enviado, dos = leído.
 defineProps<{ message: Message; mine: boolean }>()
 </script>
 

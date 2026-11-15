@@ -4,8 +4,6 @@ import { useFavoritesStore } from '@/modules/favorites/store/favorites.store'
 import { useToast } from '@/shared/composables/useToast'
 import AppIcon from '@/shared/components/AppIcon.vue'
 
-// ♥ para guardar o quitar un profesional de favoritos.
-// Con `name` muestra texto ("Guardar a Juan en favoritos"); sin él, solo el ícono.
 const props = defineProps<{ professionalId: string; name?: string }>()
 
 const favorites = useFavoritesStore()

@@ -16,7 +16,6 @@ const emit = defineEmits<{
 }>()
 
 const rating = ref(0)
-// Título de la ventana, para que se anuncie como diálogo
 const titleId = useId()
 const comment = ref('')
 
@@ -27,13 +26,11 @@ function handleSubmit() {
 </script>
 
 <template>
-  <!-- Overlay -->
   <div class="fixed inset-0 z-50 flex items-end justify-center bg-black/40 backdrop-blur-sm">
     <div role="dialog" aria-modal="true" :aria-labelledby="titleId" class="relative w-full max-w-md bg-white rounded-t-2xl px-5 pt-5 pb-10 animate-slide-up">
       <button type="button" class="absolute top-4 right-4 text-terracota" aria-label="Cerrar" @click="emit('skip')">
         <AppIcon name="x" :size="22" />
       </button>
-      <!-- Handle -->
       <div class="w-10 h-1 bg-azul-medio/25 rounded-full mx-auto mb-5" />
 
       <h2 :id="titleId" class="text-lg font-bold text-dark text-center mb-1">¿Cómo fue el trabajo?</h2>
@@ -41,12 +38,10 @@ function handleSubmit() {
         Calificá a <span class="font-semibold text-dark">{{ professionalName }}</span>
       </p>
 
-      <!-- Stars -->
       <div class="flex justify-center mb-6">
         <StarRating v-model="rating" size="lg" />
       </div>
 
-      <!-- Comment -->
       <textarea
         v-model="comment"
         rows="3"

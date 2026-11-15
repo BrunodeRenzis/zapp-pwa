@@ -47,7 +47,6 @@ const distance = computed(() => {
     <AppSpinner v-if="loading" class="py-16" />
 
     <div v-else-if="job && quote" class="flex-1 min-h-0 overflow-y-auto px-4 py-5">
-      <!-- Profesional -->
       <div class="flex items-center gap-3 mb-4">
         <div class="w-12 h-12 rounded-full bg-terracota/15 flex items-center justify-center font-bold text-terracota shrink-0">
           {{ pro?.full_name?.charAt(0) }}
@@ -66,7 +65,6 @@ const distance = computed(() => {
         </div>
       </div>
 
-      <!-- Detalles -->
       <div class="bg-white rounded-2xl border border-azul-medio/10 p-4 shadow-[0_1px_3px_rgba(30,42,53,0.06)] mb-4">
         <div class="flex justify-between text-sm py-1">
           <span class="text-azul-medio">Trabajo</span>
@@ -86,7 +84,6 @@ const distance = computed(() => {
         </div>
       </div>
 
-      <!-- Aviso garantía -->
       <div class="bg-terracota/90 text-white rounded-2xl px-4 py-3 flex gap-2.5">
         <span class="text-lg shrink-0">ⓘ</span>
         <p class="text-sm leading-relaxed">
@@ -96,7 +93,6 @@ const distance = computed(() => {
       </div>
     </div>
 
-    <!-- CTAs -->
     <div v-if="!loading" class="shrink-0 px-4 py-4 bg-crema border-t border-azul-medio/10 flex flex-col gap-3">
       <button
         class="w-full bg-azul-acero hover:bg-azul-acero-dark text-white font-semibold py-3.5 rounded-button transition-colors active:scale-[0.99]"

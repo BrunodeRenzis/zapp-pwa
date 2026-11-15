@@ -1,15 +1,6 @@
 import { computed, nextTick, ref, type Ref } from 'vue'
 import type { FieldError } from '@/shared/utils/validation'
 
-/**
- * Errores de un formulario, mostrados en el momento justo:
- *  - un campo muestra su error recién cuando el usuario sale de él (touch) o
- *    cuando intenta enviar el formulario (validate);
- *  - a partir de ahí se actualiza mientras escribe, así ve cuándo ya está bien.
- *
- * rules: una función por campo que devuelve el mensaje de error (ver shared/utils/validation).
- * validate(): muestra todos los errores y, si hay alguno, lleva la pantalla al primero.
- */
 export function useFormErrors<K extends string>(rules: Record<K, () => FieldError>) {
   const touched = ref({}) as Ref<Partial<Record<K, boolean>>>
   const submitted = ref(false)

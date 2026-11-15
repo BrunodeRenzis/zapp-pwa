@@ -1,7 +1,5 @@
 import type { RouteRecordRaw } from 'vue-router'
 
-// Una sola ruta por rol con la conversación opcional: /chat (lista) y
-// /chat/:conversationId (abierta) usan la misma vista, que no se vuelve a montar
 const chatRoutes: RouteRecordRaw[] = [
   {
     path: '/client/chat',

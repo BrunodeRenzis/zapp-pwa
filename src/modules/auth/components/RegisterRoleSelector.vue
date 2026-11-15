@@ -11,7 +11,6 @@ defineEmits<{ 'update:modelValue': [role: UserRole] }>()
     <p class="text-sm text-azul-medio text-center mb-6">Elegí el tipo de cuenta que necesitás</p>
 
     <div class="grid grid-cols-2 gap-3" role="radiogroup" aria-label="Tipo de cuenta">
-      <!-- Cliente -->
       <button
         type="button"
         role="radio"
@@ -35,7 +34,6 @@ defineEmits<{ 'update:modelValue': [role: UserRole] }>()
         </span>
       </button>
 
-      <!-- Profesional -->
       <button
         type="button"
         role="radio"

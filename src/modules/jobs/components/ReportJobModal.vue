@@ -12,9 +12,7 @@ import { LIMITS, textError } from '@/shared/utils/validation'
 
 const props = withDefaults(defineProps<{
   job: Job
-  /** A quién se denuncia: al profesional (cliente denuncia) o al cliente (profesional denuncia) */
   target?: 'professional' | 'client'
-  /** El profesional responde a la denuncia del cliente: sin motivo para elegir */
   response?: boolean
 }>(), { target: 'professional', response: false })
 
@@ -48,12 +46,10 @@ const reportedId = computed(() =>
 
 const motivo = ref(motivos[0].label)
 const descripcion = ref('')
-// La descripción es obligatoria: es lo que el equipo lee para resolver
 const { errors, touch, validate } = useFormErrors({
   descripcion: () => textError(descripcion.value, { required: 'Contanos qué pasó.', min: 10, max: LIMITS.reportDescription })
 })
 const submitting = ref(false)
-// Título de la ventana, para que se anuncie como diálogo
 const titleId = useId()
 
 const photoFiles = ref<File[]>([])
@@ -90,7 +86,6 @@ async function submit() {
       description: descripcion.value.trim(),
       evidence_urls: evidence
     }
-    // job_id llega con supabase/sql/14; si la base todavía no lo tiene, se guarda sin él
     let { error } = await supabase.from('reports').insert({ ...report, job_id: props.job.id })
     if (error?.code === 'PGRST204') ({ error } = await supabase.from('reports').insert(report))
     if (error) throw new Error(error.message)
@@ -123,7 +118,6 @@ async function submit() {
           </p>
         </div>
 
-        <!-- Motivo -->
         <p v-if="!response" :id="`${titleId}-motivo`" class="text-sm font-medium text-azul-gris mb-2">Motivo de la denuncia</p>
         <div v-if="!response" class="flex flex-col gap-2 mb-5" role="radiogroup" :aria-labelledby="`${titleId}-motivo`">
           <button
@@ -143,7 +137,6 @@ async function submit() {
           </button>
         </div>
 
-        <!-- Descripción -->
         <label :for="`${titleId}-descripcion`" class="block text-sm font-medium text-azul-gris mb-2">Descripción</label>
         <AppTextarea
           :id="`${titleId}-descripcion`"
@@ -155,7 +148,6 @@ async function submit() {
           @blur="touch('descripcion')"
         />
 
-        <!-- Pruebas -->
         <p class="text-sm font-medium text-azul-gris mb-2">
           Adjuntar pruebas <span class="normal-case font-normal text-azul-medio/60">(opcional · {{ photoFiles.length }} de {{ MAX_PHOTOS }})</span>
         </p>

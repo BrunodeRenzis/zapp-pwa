@@ -32,8 +32,6 @@ const isIssuingInstitutionOther = computed(
   () => props.modelValue.issuing_institution === "Otro",
 );
 
-// Al tocar "No", limpiamos el/los campo(s) asociados en el estado del form.
-// Así, cuando llegue el momento de mandar a Supabase, ya no queda data vieja "fantasma".
 watch(
   () => fieldVisibility.expiration_date,
   (visible) => {
@@ -91,7 +89,6 @@ const licenseInput = ref<HTMLInputElement | null>(null);
 function pickLicense() {
   licenseInput.value?.click();
 }
-// Foto de la matrícula: solo imágenes y de hasta 10 MB
 const licenseError = ref("");
 function onLicense(e: Event) {
   const file = (e.target as HTMLInputElement).files?.[0] ?? null;
@@ -115,7 +112,6 @@ function selectCategory(id: string) {
   update("category_ids", id ? [id] : []);
 }
 
-// Validaciones con Yup (las de la acreditación se comparten con "Agregar acreditación": certificationRules.ts)
 const certificationSchema = yup.object({
   category_ids: yup
     .array()
@@ -150,7 +146,6 @@ const errors = computed<Record<string, string | undefined>>(() => {
   }
 });
 
-/** Lo llama el asistente de registro antes de crear la cuenta. */
 async function validate(): Promise<boolean> {
   showErrors.value = true;
   const ok = Object.keys(errors.value).length === 0;

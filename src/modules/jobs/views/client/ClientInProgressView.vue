@@ -22,14 +22,10 @@ const jobs = useJobsStore()
 const auth = useAuthStore()
 const toast = useToast()
 
-// "En curso" agrupa todo lo que pasa después de elegir profesional.
-// Lo que todavía espera presupuestos vive en "Solicitudes" (ClientJobsView).
 type SubTab = 'en_proceso' | 'finalizado' | 'cancelado'
 const subTab = ref<SubTab>('en_proceso')
 
-// Cancelación
 const cancelTarget = ref<Job | null>(null)
-// Título de la ventana, para que se anuncie como diálogo
 const titleId = useId()
 const cancelReason = ref('Ya no necesito el trabajo')
 const cancelling = ref(false)
@@ -40,7 +36,6 @@ const reasons = [
   'Otro'
 ]
 
-// Trabajos que el cliente ya calificó (para no pedirle que califique de nuevo)
 const ratedJobs = ref(new Set<string>())
 async function loadRated() {
   if (!auth.user?.id) return
@@ -53,7 +48,6 @@ onMounted(() => {
   loadRated()
 })
 
-// Pago acreditado, trabajo finalizado por el profesional, cancelaciones, etc.
 useLiveRefresh(
   () => [
     { table: 'jobs', filter: `client_id=eq.${auth.user?.id}` },
@@ -91,7 +85,6 @@ const EMPTY_MESSAGES: Record<SubTab, string> = {
   cancelado: 'No tenés trabajos cancelados'
 }
 
-// Presupuesto elegido: de ahí salen el profesional y el monto de la tarjeta
 function acceptedQuote(job: Job) {
   return job.quotes?.find(q => q.id === job.accepted_quote_id) ?? job.quotes?.find(q => q.status === 'accepted')
 }
@@ -122,10 +115,8 @@ const AMOUNT_NOTES: Partial<Record<Job['status'], string>> = {
   completed: 'Pagado'
 }
 
-// El profesional ya finalizó: no se cancela, el problema se denuncia (ver supabase/sql/14)
 const finishedByPro = (job: Job) => job.status === 'in_progress' && (job.completion_photos?.length ?? 0) > 0
 
-// "Más opciones": denunciar o cancelar, fuera de la vista principal de la tarjeta
 const moreTarget = ref<Job | null>(null)
 const moreOptions = computed(() => {
   const job = moreTarget.value
@@ -141,7 +132,6 @@ async function openCancel(job: Job) {
     toast.error('El profesional ya finalizó el trabajo. Si hay un problema, denuncialo y lo revisa el equipo.')
     return
   }
-  // Un trabajo EN PROCESO solo se puede cancelar si antes se denunció (causa)
   if (job.status === 'in_progress') {
     const denunciado = job.selected_professional_id
       ? await jobs.hasReportedCounterpart(auth.user!.id, job.selected_professional_id)
@@ -183,14 +173,12 @@ function onReportSent() {
 <template>
   <div class="px-4 py-4 min-h-full">
     <h1 class="sr-only">Trabajos en curso</h1>
-    <!-- En proceso / Finalizados / Cancelados (las vacías no aparecen) -->
     <AppSegmented v-model="subTabModel" :options="subTabOptions" label="Estado de los trabajos" class="mb-5" />
 
     <AppSpinner v-if="jobs.loading" class="py-12" />
 
     <AppEmptyState v-else-if="!visibleJobs.length" icon="clock" :title="EMPTY_MESSAGES[subTab]" />
 
-    <!-- Cards -->
     <div v-else class="flex flex-col gap-3">
       <JobCard
         v-for="job in visibleJobs"
@@ -211,7 +199,6 @@ function onReportSent() {
       />
     </div>
 
-    <!-- Más opciones -->
     <JobOptionsSheet
       :open="!!moreTarget"
       :title="moreTarget?.title ?? ''"
@@ -219,7 +206,6 @@ function onReportSent() {
       @update:open="v => { if (!v) moreTarget = null }"
     />
 
-    <!-- Modal cancelar -->
     <Teleport to="body">
       <Transition name="fade">
         <div v-if="cancelTarget" class="fixed inset-0 z-50 flex items-end justify-center bg-black/40 backdrop-blur-sm" @click.self="cancelTarget = null">
@@ -276,7 +262,6 @@ function onReportSent() {
       </Transition>
     </Teleport>
 
-    <!-- Modal denunciar -->
     <ReportJobModal
       v-if="reportTarget"
       :job="reportTarget"

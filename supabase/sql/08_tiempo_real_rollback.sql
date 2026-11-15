@@ -1,9 +1,3 @@
--- Rollback de 08 · Actualización en tiempo real
---
--- Saca de la publicación `supabase_realtime` las tablas que agregó el 08.
--- `messages` (chat) no se toca. La app sigue funcionando: solo deja de
--- actualizarse sola ante cambios (mantiene la recarga al volver a la app).
-
 do $$
 declare
   t text;

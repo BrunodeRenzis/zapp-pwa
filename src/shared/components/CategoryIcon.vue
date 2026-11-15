@@ -1,13 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
-// Ícono de un rubro, elegido por su nombre (los rubros viven en la base y no
-// tienen ícono propio). Se busca por la raíz del nombre para que también
-// funcione con variantes ("Plomería", "Electricidad"); un rubro nuevo sin
-// ícono asignado usa uno genérico. El rayo NO se usa: es el símbolo de Premium.
-// Trazos basados en Lucide (lucide.dev, licencia ISC).
 const props = withDefaults(defineProps<{
-  // Nombre del rubro. 'todos' = ícono de "Todos los rubros".
   name?: string | null
   size?: number
 }>(), {
@@ -26,13 +20,11 @@ const ICONS = {
   herrero: '<path d="M4 3 2 5v15c0 .6.4 1 1 1h2c.6 0 1-.4 1-1V5Z"/><path d="M6 8h4"/><path d="M6 18h4"/><path d="m12 3-2 2v15c0 .6.4 1 1 1h2c.6 0 1-.4 1-1V5Z"/><path d="M14 8h4"/><path d="M14 18h4"/><path d="m20 3-2 2v15c0 .6.4 1 1 1h2c.6 0 1-.4 1-1V5Z"/>',
   aire: '<path d="M2 12h20"/><path d="M12 2v20"/><path d="m20 16-4-4 4-4"/><path d="m4 8 4 4-4 4"/><path d="m16 4-4 4-4-4"/><path d="m8 20 4-4 4 4"/>',
   fumigador: '<path d="m8 2 1.88 1.88"/><path d="M14.12 3.88 16 2"/><path d="M9 7.13v-1a3.003 3.003 0 1 1 6 0v1"/><path d="M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.3-2.7 6-6 6"/><path d="M12 20v-9"/><path d="M6.53 9C4.6 8.8 3 7.1 3 5"/><path d="M6 13H2"/><path d="M3 21c0-2.1 1.7-3.9 3.8-4"/><path d="M20.97 5c0 2.1-1.6 3.8-3.5 4"/><path d="M22 13h-4"/><path d="M17.2 17c2.1.1 3.8 1.9 3.8 4"/>',
-  // Techo con una gota: no es la casa de "Inicio"
   techista: '<path d="M2 11.5 12 3l10 8.5"/><path d="M6 11.5 12 6.4l6 5.1"/><path d="M12 13.5c-1.3 1.9-2 3.1-2 4.1a2 2 0 0 0 4 0c0-1-.7-2.2-2-4.1z"/>',
   todos: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/>',
   generico: '<path d="M16 20V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/><rect x="2" y="6" width="20" height="14" rx="2"/>'
 } as const
 
-// Raíz del nombre → ícono (sin tildes ni mayúsculas)
 const ROOTS: [string, keyof typeof ICONS][] = [
   ['alban', 'albanil'],
   ['carpint', 'carpintero'],
@@ -57,7 +49,6 @@ const markup = computed(() => {
 </script>
 
 <template>
-  <!-- markup sale de la tabla fija de arriba, nunca de datos del usuario -->
   <svg
     aria-hidden="true"
     :width="size"

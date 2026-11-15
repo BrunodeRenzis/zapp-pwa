@@ -27,7 +27,6 @@ const withdrawals = ref<WithdrawalRequest[]>([])
 
 const totals = computed(() => summarizeEarnings(payments.value, withdrawals.value))
 
-// Formulario de retiro
 const showForm = ref(false)
 const destination = ref('')
 const submitting = ref(false)
@@ -59,7 +58,6 @@ async function load(silent = false) {
 
 onMounted(() => load())
 
-// Pagos que entran en garantía o se liberan, y retiros que se procesan
 useLiveRefresh(
   () => [
     { table: 'job_payments', filter: `professional_id=eq.${auth.user?.id}` },
@@ -68,13 +66,11 @@ useLiveRefresh(
   () => load(true)
 )
 
-// CVU/CBU de 22 números (con sus dígitos verificadores) o alias de 6 a 20 caracteres
 const { errors, touch, validate, reset: resetErrors } = useFormErrors({
   destination: () => withdrawalDestinationError(destination.value)
 })
 
 function openForm() {
-  // Precargamos el último CVU/alias usado
   destination.value = withdrawals.value[0]?.destination ?? ''
   resetErrors()
   showForm.value = true
@@ -83,7 +79,6 @@ function openForm() {
 async function submitWithdrawal() {
   if (submitting.value) return
   if (!(await validate())) return
-  // Un CVU/CBU se guarda solo con los números (sin espacios ni guiones)
   const v = destination.value.trim()
   const clean = /^[\d\s-]+$/.test(v) ? v.replace(/\D/g, '') : v
   submitting.value = true
@@ -108,7 +103,6 @@ async function submitWithdrawal() {
 
     <div v-else class="flex-1 min-h-0 overflow-y-auto px-4 py-5 flex flex-col gap-6">
       <p class="text-sm text-azul-medio -mb-2">Lo que cobraste por tus trabajos en Zapp</p>
-      <!-- Saldo -->
       <div class="bg-white rounded-xl shadow-sm border border-azul-gris/10 p-5">
         <p class="text-sm text-azul-medio">Disponible para retirar</p>
         <p class="text-3xl font-bold text-azul-acero mt-1">{{ formatCurrency(totals.available) }}</p>
@@ -127,7 +121,6 @@ async function submitWithdrawal() {
           El dinero en garantía se libera cuando el cliente confirma que el trabajo está terminado.
         </p>
 
-        <!-- Solicitar retiro -->
         <form v-if="showForm" novalidate class="mt-4 flex flex-col gap-2" @submit.prevent="submitWithdrawal">
           <label for="destination" class="text-sm font-medium text-azul-gris">CVU o alias de destino</label>
           <input
@@ -165,7 +158,6 @@ async function submitWithdrawal() {
         </button>
       </div>
 
-      <!-- Trabajos cobrados -->
       <section>
         <h2 class="text-base font-bold text-azul-acero px-1 mb-2">Trabajos</h2>
         <AppEmptyState v-if="!payments.length" class="bg-white rounded-xl shadow-sm border border-azul-gris/10" icon="wallet" title="Todavía no tenés trabajos cobrados" compact />
@@ -185,7 +177,6 @@ async function submitWithdrawal() {
         </ul>
       </section>
 
-      <!-- Retiros -->
       <section v-if="withdrawals.length">
         <h2 class="text-base font-bold text-azul-acero px-1 mb-2">Retiros</h2>
         <ul class="flex flex-col gap-2">

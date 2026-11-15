@@ -1,8 +1,6 @@
 <script setup lang="ts">
 import { computed, useId } from 'vue'
 
-// Campo de texto largo, igual que AppInput: mismo borde, error y ayuda debajo.
-// Con maxlength, el contador aparece cerca del límite (para no recargar el formulario).
 const props = withDefaults(defineProps<{
   modelValue?: string
   label?: string
@@ -13,7 +11,6 @@ const props = withDefaults(defineProps<{
   hint?: string
   required?: boolean
   disabled?: boolean
-  // Para unir una etiqueta propia de la pantalla: <label :for="id"> o un título con aria-labelledby
   id?: string
   labelledby?: string
 }>(), { rows: 3 })

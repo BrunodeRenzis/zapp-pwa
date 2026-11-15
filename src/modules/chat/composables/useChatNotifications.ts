@@ -1,12 +1,6 @@
 import { ref, computed } from 'vue'
 import { supabase } from '@/lib/supabase'
 
-// Notificaciones del chat: una por conversación con mensajes que no leí (no una
-// por mensaje). Salen de messages.is_read: al entrar al chat los mensajes se
-// marcan leídos y la notificación se va; el próximo mensaje vuelve a avisar.
-// Estado compartido en toda la app: lo usan la campana, la pestaña Chat y el
-// aviso emergente.
-
 export interface ChatNotification {
   conversationId: string
   name: string
@@ -27,13 +21,9 @@ interface ConversationRow {
 }
 
 const all = ref<ChatNotification[]>([])
-// Conversación abierta en este momento: no se notifica (se está leyendo)
 const activeConversationId = ref<string | null>(null)
-// Aviso emergente pendiente de mostrar
 const banner = ref<ChatNotification | null>(null)
 
-// Conversaciones que ya tenían mensajes sin leer en la carga anterior: solo
-// avisa la que aparece por primera vez (así no avisa con cada mensaje)
 let notified = new Set<string>()
 let firstLoad = true
 let currentUser: string | null = null
@@ -42,14 +32,12 @@ const items = computed(() => all.value.filter(n => n.conversationId !== activeCo
 
 async function refresh(userId: string | undefined) {
   if (!userId) return
-  // Otra cuenta en el mismo dispositivo: empieza de cero
   if (userId !== currentUser) {
     currentUser = userId
     notified = new Set()
     firstLoad = true
     banner.value = null
   }
-  // RLS de messages: solo las conversaciones donde participo
   const { data: msgs, error } = await supabase
     .from('messages')
     .select('conversation_id, body, created_at')
@@ -96,7 +84,6 @@ async function refresh(userId: string | undefined) {
     })
     .sort((a, b) => b.lastAt.localeCompare(a.lastAt))
 
-  // La primera carga (al abrir la app) no muestra el aviso: para eso está la campana
   if (!firstLoad) {
     const fresh = next.find(n => !notified.has(n.conversationId) && n.conversationId !== activeConversationId.value)
     if (fresh) banner.value = fresh

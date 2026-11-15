@@ -6,10 +6,6 @@ function statusOf(error: unknown): number | undefined {
   return (error as { context?: Response } | null)?.context?.status
 }
 
-/**
- * Llama a una Edge Function. Si responde 401 (token vencido), renueva la sesión
- * y reintenta una vez antes de dar el error.
- */
 export async function invokeFunction<T = unknown>(name: string, body: Record<string, unknown>) {
   let result = await supabase.functions.invoke<T>(name, { body })
   if (result.error && statusOf(result.error) === 401) {
@@ -19,9 +15,6 @@ export async function invokeFunction<T = unknown>(name: string, body: Record<str
   return result
 }
 
-// Extrae el mensaje de error que devuelve una Edge Function ({ error: '...' }).
-// Cuando la function responde con un status no-2xx, supabase.functions.invoke
-// deja la Response original en error.context.
 export async function functionErrorMessage(error: unknown): Promise<string | null> {
   if (statusOf(error) === 401) return SESSION_EXPIRED
   try {

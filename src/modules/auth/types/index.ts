@@ -46,5 +46,3 @@ export interface RegisterWizardState {
   professional: RegisterProfessionalForm
 }
 
-
-// null value in column "professional_title" of relation "certifications" violates not-null constraint

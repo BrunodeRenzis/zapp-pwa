@@ -1,6 +1,5 @@
 import { ref } from 'vue'
 
-// Singleton — compartido entre todos los componentes
 const visible = ref(false)
 const message = ref('')
 

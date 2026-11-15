@@ -1,9 +1,6 @@
 <script setup lang="ts">
 import { useId } from 'vue'
 
-// Tarjeta plegable: muestra solo el título y, al tocarla, despliega el contenido.
-// v-model:open permite abrirla o cerrarla desde afuera (ej. cerrar al guardar).
-// Slot opcional `icon`: ícono a la izquierda, con el mismo formato que AppMenuRow.
 defineProps<{
   title: string
   subtitle?: string
@@ -40,8 +37,6 @@ const contentId = useId()
       </svg>
     </button>
 
-    <!-- grid-rows 0fr → 1fr: se despliega con animación sin calcular alturas.
-         inert: plegado, su contenido no se puede enfocar con el teclado. -->
     <div
       :id="contentId"
       class="grid transition-[grid-template-rows] duration-200 ease-out"

@@ -4,16 +4,12 @@ import BrandCorners from './BrandCorners.vue'
 import { useToast } from '@/shared/composables/useToast'
 import { imageFileError, PHOTO_MAX_MB } from '@/shared/utils/validation'
 
-// Carga de fotos, igual en toda la app: las fotos elegidas a la izquierda, en el orden en que se cargaron,
-// y una sola casilla "Agregar foto" (con las esquinas de la marca) en el lugar siguiente. Al llegar al máximo, la casilla desaparece.
-// El título y el contador ("1 de 3") los pone cada pantalla.
 const props = withDefaults(defineProps<{ max?: number }>(), { max: 3 })
 const files = defineModel<File[]>({ required: true })
 
 const input = ref<HTMLInputElement | null>(null)
 const previews = ref<string[]>([])
 
-// Vistas previas de los archivos; las anteriores se liberan al cambiar la lista o al salir de la pantalla
 watch(files, (lista, _, onCleanup) => {
   const urls = lista.map(file => URL.createObjectURL(file))
   previews.value = urls
@@ -22,7 +18,6 @@ watch(files, (lista, _, onCleanup) => {
 
 const toast = useToast()
 
-// Solo fotos y de hasta PHOTO_MAX_MB cada una: las que no cumplen no se agregan y se avisa
 function onPick(e: Event) {
   const el = e.target as HTMLInputElement
   const picked = Array.from(el.files ?? [])

@@ -20,14 +20,11 @@ const authRoutes: RouteRecordRaw[] = [
         path: 'reset-password',
         name: 'reset-password',
         component: () => import('@/modules/auth/views/ResetPasswordView.vue'),
-        // El link del mail llega con la sesión de recuperación ya iniciada: no tiene que mandarlo al inicio
         meta: { guestOnly: false }
       }
     ]
   },
   {
-    // "Instalá la aplicación": a esta lleva el botón de iPhone de la landing. Sin restricciones:
-    // se puede abrir con o sin sesión iniciada
     path: '/install',
     component: () => import('@/layouts/AuthLayout.vue'),
     children: [

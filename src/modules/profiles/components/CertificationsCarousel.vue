@@ -8,19 +8,14 @@ import type { Certifications } from '@/types/database'
 import CategoryIcon from '@/shared/components/CategoryIcon.vue'
 import CertificationCard from './CertificationCard.vue'
 
-// Acreditaciones de un profesional: botones por rubro (con el mismo formato que
-// "Mis rubros"; con un solo rubro no aparecen) y un carrusel de tarjetas.
-// Se usa en Mi perfil (`owner`) y en el perfil público.
 const props = defineProps<{
   certifications: Certifications[]
   categories: { id: string; name: string }[]
   owner?: boolean
   refetch?: () => Promise<void>
 }>()
-// Volver a subir una acreditación rechazada (solo en Mi perfil)
 defineEmits<{ replace: [certification: Certifications] }>()
 
-// Arranca en el primer rubro que tenga acreditaciones cargadas
 const selected = ref<string | null>(null)
 watch(
   () => props.categories,
@@ -75,14 +70,11 @@ const visible = computed(() =>
 </template>
 
 <style scoped>
-/* Puntos del carrusel con los colores de la app */
 .certifications-swiper {
   --swiper-pagination-color: var(--color-azul-acero);
   --swiper-pagination-bullet-inactive-color: var(--color-azul-medio);
   --swiper-pagination-bottom: 2px;
 }
-/* Lugar para los puntos debajo de las tarjetas (con una clase de Tailwind no
-   alcanza: el CSS de Swiper pone padding: 0 y le gana) */
 .certifications-swiper.con-puntos {
   padding-bottom: 26px;
 }

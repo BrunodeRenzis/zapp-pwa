@@ -1,15 +1,9 @@
 <script setup lang="ts">
 import AppIcon from '@/shared/components/AppIcon.vue'
 
-// Marca de Premium: rayo + texto. El rayo es el símbolo de Premium en toda la
-// app (la estrella queda para las calificaciones). Se usa para avisar que una
-// función es paga y para identificar a los usuarios Premium.
 withDefaults(defineProps<{
-  // Texto visible. Vacío = solo el rayo (para lugares chicos).
   label?: string
-  // Lo que lee un lector de pantalla en lugar del texto visible.
   srText?: string
-  // Sobre fondos amarillos: fondo oscuro y rayo amarillo, para que se vea.
   inverted?: boolean
 }>(), {
   label: 'Premium',

@@ -7,15 +7,10 @@ import CategoryIcon from '@/shared/components/CategoryIcon.vue'
 import AppIcon from '@/shared/components/AppIcon.vue'
 import VerifiedIcon from '@/assets/icons/VerifiedIcon.vue'
 
-// Tarjeta de un profesional (Buscar y Favoritos), con el mismo formato que las
-// tarjetas de trabajos: quién es, qué hace (rubros) y dónde está. Toda la
-// tarjeta lleva al perfil; el ♥ va por encima (un botón dentro de un enlace
-// es HTML inválido).
 const props = withDefaults(defineProps<{
   professional: ProfessionalSummary
   distanceKm?: number | null
   showFavorite?: boolean
-  // h2 en los resultados de Buscar (van directo bajo el h1); h3 en Favoritos (dentro de secciones)
   headingTag?: 'h2' | 'h3'
 }>(), { distanceKm: null, showFavorite: true, headingTag: 'h3' })
 
@@ -37,14 +32,12 @@ const location = computed(() => {
 
 <template>
   <article class="relative bg-white rounded-xl shadow-sm border border-azul-gris/10 p-4 flex flex-col gap-3 transition-colors hover:border-azul-acero/30">
-    <!-- Enlace que cubre toda la tarjeta (el ♥ va por encima, z-10) -->
     <RouterLink
       :to="`/client/professionals/${professional.id}`"
       class="absolute inset-0 rounded-xl"
       :aria-label="`Ver el perfil de ${professional.full_name}`"
     />
 
-    <!-- Quién es -->
     <div class="flex items-start gap-3">
       <div class="w-12 h-12 rounded-full bg-terracota/15 text-terracota flex items-center justify-center text-base font-bold overflow-hidden shrink-0">
         <img v-if="professional.avatar_url" :src="professional.avatar_url" class="w-full h-full object-cover" alt="" />
@@ -73,7 +66,6 @@ const location = computed(() => {
       />
     </div>
 
-    <!-- Qué hace -->
     <div v-if="rubros.length" class="flex flex-wrap gap-1.5">
       <span
         v-for="rubro in rubros.slice(0, MAX_RUBROS)"
@@ -91,7 +83,6 @@ const location = computed(() => {
       </span>
     </div>
 
-    <!-- Dónde está -->
     <div class="flex items-center gap-3 pt-3 border-t border-azul-gris/10 text-xs">
       <span v-if="location" class="flex-1 min-w-0 inline-flex items-center gap-1 text-azul-medio truncate">
         <AppIcon name="map-pin" :size="13" class="shrink-0" />

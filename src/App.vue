@@ -15,7 +15,6 @@ setTimeout(() => { showSplash.value = false }, 900)
   </Transition>
   <RouterView />
 
-  <!-- Globales: disponibles en TODAS las pantallas (con o sin layout) -->
   <AppToast />
   <PremiumGateModal />
 </template>

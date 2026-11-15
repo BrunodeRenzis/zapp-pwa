@@ -4,13 +4,10 @@ import { useProfiles } from '@/modules/profiles/composables/useProfiles'
 import { useToast } from '@/shared/composables/useToast'
 import AppIcon from '@/shared/components/AppIcon.vue'
 
-// Foto de perfil propia (Mi perfil): tocándola se elige una imagen y se sube.
-// El bucket `avatars` acepta JPG, PNG o WEBP de hasta 5 MB (supabase-setup.sql).
 const props = withDefaults(defineProps<{
   name?: string | null
   url?: string | null
   tone?: 'terracota' | 'amarillo'
-  // Llama la atención sobre la cámara (se llegó desde "Completá tu perfil")
   highlight?: boolean
 }>(), {
   tone: 'terracota'
@@ -27,7 +24,7 @@ const MAX_BYTES = 5 * 1024 * 1024
 async function onPick(e: Event) {
   const el = e.target as HTMLInputElement
   const file = el.files?.[0]
-  el.value = '' // permite volver a elegir la misma foto
+  el.value = ''
   if (!file) return
   if (!TYPES.includes(file.type)) { toast.error('Usá una foto JPG, PNG o WEBP.'); return }
   if (file.size > MAX_BYTES) { toast.error('La foto tiene que pesar menos de 5 MB.'); return }
@@ -36,8 +33,6 @@ async function onPick(e: Event) {
   try {
     const url = await uploadAvatar(file)
     if (!url) return
-    // ?v=…: el archivo se guarda siempre con el mismo nombre; así el navegador
-    // no sigue mostrando la foto anterior
     await updateProfile({ avatar_url: `${url}?v=${Date.now()}` })
   } catch (err) {
     toast.error(err instanceof Error ? err.message : 'No pudimos guardar la foto.')

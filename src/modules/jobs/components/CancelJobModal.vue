@@ -21,7 +21,6 @@ const toast = useToast()
 
 const reason = ref(props.reasons[0])
 const cancelling = ref(false)
-// Título de la ventana, para que se anuncie como diálogo
 const titleId = useId()
 
 async function confirm() {

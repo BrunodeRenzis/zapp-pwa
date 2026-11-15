@@ -1,19 +1,12 @@
-// ─── Enums ───────────────────────────────────────────────────────────────────
-
 export type UserRole = 'client' | 'professional'
 export type JobStatus = 'open' | 'quoted' | 'accepted' | 'in_progress' | 'completed' | 'cancelled'
 export type QuoteStatus = 'pending' | 'accepted' | 'rejected' | 'withdrawn'
 export type SubscriptionStatus = 'active' | 'inactive' | 'cancelled' | 'expired'
 export type JobUrgency = 'urgente' | 'esta_semana' | 'flexible'
-// pending: preferencia creada · approved: pagado, en garantía ·
-// released: liberado al profesional · refunded: reembolsado al cliente
 export type JobPaymentStatus = 'pending' | 'approved' | 'released' | 'refunded'
 export type WithdrawalStatus = 'requested' | 'paid' | 'rejected'
-// Referidos: client_discount = % off en un trabajo · commission_waiver = trabajo sin comisión
 export type BenefitType = 'client_discount' | 'commission_waiver'
 export type ReferralStatus = 'pending' | 'completed'
-
-// ─── Entities ────────────────────────────────────────────────────────────────
 
 export interface Profile {
   id: string
@@ -43,7 +36,6 @@ export interface Profile {
   blocked_at: string | null
   blocked_by: string | null
   last_seen_at: string | null
-  // NOTE: Add `dni varchar` column to profiles table in Supabase
   dni: string | null
   created_at: string
   updated_at: string
@@ -79,11 +71,9 @@ export interface Job {
   is_direct: boolean
   completion_photos: string[]
   completion_message: string | null
-  // Cuándo el profesional finalizó (lo pone la base al subir las fotos)
   finished_at?: string | null
   created_at: string
   updated_at: string
-  // Joined
   category?: ServiceCategory
   client?: Profile
   quotes?: JobQuote[]
@@ -100,7 +90,6 @@ export interface JobQuote {
   status: QuoteStatus
   created_at: string
   updated_at: string
-  // Joined
   professional?: Profile
   job?: Job
 }
@@ -111,7 +100,6 @@ export interface Conversation {
   client_id: string
   professional_id: string
   created_at: string
-  // Joined
   job?: Job
   client?: Profile
   professional?: Profile
@@ -209,7 +197,6 @@ export interface Referral {
   qualifying_job_id: string | null
   created_at: string
   completed_at: string | null
-  // Joined
   referred?: { full_name: string } | null
 }
 
@@ -252,7 +239,6 @@ export interface PortfolioItem {
   after_photos: string[]
   is_visible: boolean
   created_at: string
-  // Joined
   job?: {
     id: string
     title: string
@@ -287,8 +273,6 @@ export interface Certifications {
   created_at: string,
   updated_at: string,
 }
-
-// ─── Supabase Database type ───────────────────────────────────────────────────
 
 export type Database = {
   public: {

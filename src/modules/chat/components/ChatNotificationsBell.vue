@@ -11,11 +11,6 @@ import type { IconName } from '@/shared/utils/icons'
 import AppIcon from '@/shared/components/AppIcon.vue'
 import ChatNotificationBanner from './ChatNotificationBanner.vue'
 
-// Campana de la barra de arriba: las conversaciones con mensajes nuevos y los
-// avisos de Zapp (denuncia resuelta, retiro transferido, etc.). Al tocarla,
-// la lista; los avisos quedan vistos al abrirla y se borran con la X. También
-// mantiene todo al día (tiempo real sobre messages y notification_queue) y
-// muestra el aviso emergente del chat. Va en ClientLayout y ProfessionalLayout.
 const props = defineProps<{ base: '/client' | '/professional' }>()
 
 const auth = useAuthStore()
@@ -36,7 +31,6 @@ useLiveRefresh(
   refresh
 )
 
-// El chat que está abierto no cuenta como notificación (se está leyendo)
 watch(
   () => (String(route.name ?? '').endsWith('-chat') ? (route.params.conversationId as string) || null : null),
   id => setActiveConversation(id),
@@ -48,11 +42,8 @@ const panelId = useId()
 const wrapper = ref<HTMLElement | null>(null)
 onClickOutside(wrapper, () => { open.value = false })
 onKeyStroke('Escape', () => { open.value = false })
-// Al cambiar de pantalla se cierra
 watch(() => route.fullPath, () => { open.value = false })
 
-// Avisos que no había visto: mantienen el punto mientras la lista está abierta,
-// aunque ya queden marcados como vistos
 const freshIds = ref(new Set<string>())
 watch(
   [open, notices],
@@ -73,14 +64,12 @@ const label = computed(() =>
     : 'Notificaciones'
 )
 
-// Ícono según el tipo de aviso (notification_queue.type)
 const NOTICE_ICONS: Record<string, IconName> = {
   report_resolved: 'shield',
   new_quote: 'clipboard-list',
   inactivity: 'heart'
 }
 function noticeIcon(n: AppNotice): IconName {
-  // Los avisos de retiros son 'general' (supabase/sql/16)
   if (n.type === 'general' && /retiro/i.test(n.title)) return 'wallet'
   return NOTICE_ICONS[n.type] ?? 'info'
 }
@@ -172,7 +161,6 @@ function go(conversationId?: string) {
             </p>
             <ul class="divide-y divide-azul-gris/10">
               <li v-for="n in notices" :key="n.id" class="flex items-start gap-3 pl-4 pr-2 py-3">
-                <!-- El punto de "nuevo" va sobre el ícono: a la derecha está la X -->
                 <span class="relative w-9 h-9 rounded-full bg-azul-acero/10 text-azul-acero flex items-center justify-center shrink-0">
                   <AppIcon :name="noticeIcon(n)" :size="18" />
                   <template v-if="freshIds.has(n.id)">

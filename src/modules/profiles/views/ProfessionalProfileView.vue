@@ -36,13 +36,10 @@ const { logout } = useAuth()
 const { gate } = usePremiumGate()
 const router = useRouter()
 const route = useRoute()
-// Se llegó desde el aviso "Completá tu perfil" de Inicio
 const completar = computed(() => route.query.completar === '1')
 const toast = useToast()
 
 const loading = ref(false)
-// El formulario de datos arranca plegado para no ocupar toda la pantalla
-// (salvo que se venga a completar el título o la descripción que faltan)
 const editOpen = ref(
   route.query.completar === '1' &&
   (!auth.profile?.professional_title?.trim() || !auth.profile?.description?.trim())
@@ -56,7 +53,6 @@ const portfolioItems = ref<PortfolioItem[]>([])
 const professionalCertifications = ref<Certifications[]>([])
 const professionalActiveCategories = ref<ServiceCategory[]>([])
 const showCertificationModal = ref(false)
-// Acreditación rechazada que se está reemplazando (null = alta normal)
 const replacingCertification = ref<Certifications | null>(null)
 watch(showCertificationModal, open => {
   if (!open) replacingCertification.value = null
@@ -84,18 +80,10 @@ const visibleMyCategories = computed(() => {
   return myCategories.value.slice(0, auth.planLimits.max_professional_categories)
 })
 
-// Rubros que cargó siendo Premium y que, con el plan gratuito, quedan pausados:
-// no aparece en ellos (Buscar, su perfil, su Inicio) hasta que vuelva a Premium
 const pausedCategories = computed(() =>
   myCategories.value.filter(id => !visibleMyCategories.value.includes(id))
 )
 
-// Estado de verificación del perfil del profesional, según is_verified:
-// null / undefined (todavía no revisado por el backoffice) → "En proceso de verificación"
-// true → perfil verificado (se muestra el ícono)
-// false → "Perfil rechazado"
-// Además, si se le vencieron todas las acreditaciones aprobadas y no subió la
-// renovada → "Acreditación vencida" (en la base deja de estar verificado)
 const verificationState = computed<'pending' | 'verified' | 'rejected' | 'expired'>(() => {
   const isVerified = auth.profile?.is_verified
   if (isVerified === false) return 'rejected'
@@ -119,7 +107,6 @@ function profileToForm() {
 
 const form = ref(profileToForm())
 
-// Mismas reglas que al registrarse. Cada campo muestra su error al salir de él o al guardar.
 const { errors, touch, validate, reset: resetErrors } = useFormErrors({
   full_name: () => fullNameError(form.value.full_name),
   phone: () => phoneError(form.value.phone),
@@ -131,13 +118,10 @@ const { errors, touch, validate, reset: resetErrors } = useFormErrors({
 })
 const tidy = (v: string) => v.trim().replace(/\s+/g, ' ')
 
-// El perfil se recarga solo (tiempo real / al volver a la app): mientras el
-// usuario está editando no se le pisa lo que escribió
 watch(() => auth.profile, (p) => {
   if (p && !editOpen.value) form.value = profileToForm()
 })
 
-// Descarta lo que se editó y vuelve a plegar
 function cancelEdit() {
   form.value = profileToForm()
   resetErrors()
@@ -150,7 +134,7 @@ onMounted(async () => {
     supabase.from('professional_services')
       .select('category_id')
       .eq('professional_id', auth.user!.id)
-      .order('created_at', { ascending: true }), // orden cronológico: el primero = rubro principal
+      .order('created_at', { ascending: true }),
     supabase
       .from('portfolio_items')
       .select(`
@@ -180,30 +164,25 @@ onMounted(async () => {
     .map(s => s.category)
     .filter(Boolean) as ServiceCategory[]
 
-  // Desde el aviso de Inicio ("Verificá tu perfil") se baja directo a Acreditaciones
   if (route.query.seccion === 'acreditaciones') {
     await nextTick()
     document.getElementById('acreditaciones')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
 })
 
-// Debajo del nombre: su título profesional o, si no cargó uno, sus rubros
 const headerSubtitle = computed(() =>
   auth.profile?.professional_title ||
   allCategories.value.filter(c => visibleMyCategories.value.includes(c.id)).map(c => c.name).join(' · ') ||
   'Profesional'
 )
 
-// Llegó al máximo de rubros de su plan (en el gratuito, 1)
 const catLimitReached = computed(() =>
   myCategories.value.length >= auth.planLimits.max_professional_categories
 )
 
-// Los que todavía puede sumar (el desplegable "Agregar otro rubro")
 const availableCategories = computed(() =>
   allCategories.value.filter(c => !myCategories.value.includes(c.id))
 )
-// Rubros que ofrece, en el orden en que los cargó (los pausados también)
 const myCategoryList = computed(() =>
   myCategories.value
     .map(id => allCategories.value.find(c => c.id === id))
@@ -236,7 +215,6 @@ async function refetchProfessionalCategories() {
 
 async function toggleCategory(catId: string) {
   if (!auth.user?.id) return
-  // Pausado: se conserva para cuando vuelva a Premium (tocarlo no lo borra)
   if (pausedCategories.value.includes(catId)) {
     const name = allCategories.value.find(c => c.id === catId)?.name ?? 'Este rubro'
     gate(`${name} está pausado porque se venció tu Premium. Con el plan gratuito ofrecés solo tu rubro principal; volvé a Premium para reactivarlo.`)
@@ -348,7 +326,6 @@ function handleAddCertificationClick() {
   showCertificationModal.value = true
 }
 
-// Volver a subir una acreditación rechazada: el modal se abre con sus datos
 function openReplaceModal(certification: Certifications) {
   replacingCertification.value = certification
   showCertificationModal.value = true
@@ -356,11 +333,7 @@ function openReplaceModal(certification: Certifications) {
 </script>
 
 <template>
-  <!-- Orden: quién sos → Mi actividad → Mi perfil profesional (lo que ven los
-       clientes) → Mi cuenta → salir. La separación entre bloques la da este
-       contenedor (gap-6), no cada bloque. -->
   <div class="px-4 py-6 flex flex-col gap-6">
-    <!-- Encabezado: foto, nombre (y verificación) y rubro; a la derecha, la calificación -->
     <div class="flex items-center gap-3">
       <ProfileAvatar
         :name="auth.profile?.full_name"
@@ -442,7 +415,6 @@ function openReplaceModal(certification: Certifications) {
 
     <AppSection title="Mi perfil profesional">
       <div class="flex flex-col gap-3">
-        <!-- Rubros -->
         <AppCard>
           <div class="flex items-center justify-between gap-2 mb-3">
             <h3 class="text-sm font-semibold text-dark">Mis rubros</h3>
@@ -457,7 +429,6 @@ function openReplaceModal(certification: Certifications) {
           </div>
           <AppSpinner v-if="loadingCats" size="sm" />
           <div v-else class="flex flex-col gap-3">
-            <!-- Los que ofrece: se quitan con la X. Los pausados (se venció el Premium) no se borran -->
             <div v-if="myCategoryList.length" class="flex flex-wrap gap-2">
               <button
                 v-for="cat in myCategoryList"
@@ -478,7 +449,6 @@ function openReplaceModal(certification: Certifications) {
                 <AppIcon v-else name="x" :size="13" />
               </button>
             </div>
-            <!-- Para sumar otro: elegirlo lo agrega (con el plan gratis, al llegar al límite avisa de Premium) -->
             <CategoryPicker
               v-if="availableCategories.length"
               model-value=""
@@ -494,8 +464,6 @@ function openReplaceModal(certification: Certifications) {
           </p>
         </AppCard>
 
-        <!-- Acreditaciones (matrícula / certificaciones por rubro; las revisa el
-             backoffice y, aprobadas, verifican el perfil) -->
         <AppCard id="acreditaciones" class="scroll-mt-4">
           <div class="flex items-center justify-between gap-2 mb-3">
             <h3 class="text-sm font-semibold text-dark">Acreditaciones</h3>
@@ -525,7 +493,6 @@ function openReplaceModal(certification: Certifications) {
           </template>
         </AppCard>
 
-        <!-- Galería de trabajos -->
         <AppCard :padding="false" class="overflow-hidden">
           <div class="flex items-center justify-between gap-2 px-4 pt-4 pb-3">
             <h3 class="text-sm font-semibold text-dark">Mis trabajos realizados</h3>
@@ -551,13 +518,11 @@ function openReplaceModal(certification: Certifications) {
               :key="item.id"
               :class="['flex items-center gap-3 px-4 py-3 transition-opacity', item.is_visible ? '' : 'opacity-60']"
             >
-              <!-- Zona clickeable → detalle -->
               <button
                 type="button"
                 class="flex items-center gap-3 flex-1 min-w-0 text-left active:scale-[0.98] transition-transform"
                 @click="goToDetail(item)"
               >
-                <!-- Miniatura -->
                 <span class="block w-14 h-14 overflow-hidden shrink-0 bg-crema">
                   <img
                     v-if="portfolioThumb(item)"
@@ -570,7 +535,6 @@ function openReplaceModal(certification: Certifications) {
                   </span>
                 </span>
 
-                <!-- Info -->
                 <span class="block flex-1 min-w-0">
                   <span class="block" :class="['font-semibold text-sm leading-tight truncate', item.is_visible ? 'text-dark' : 'text-azul-medio/60 line-through']">
                     {{ portfolioTitle(item) }}
@@ -588,7 +552,6 @@ function openReplaceModal(certification: Certifications) {
                 </span>
               </button>
 
-              <!-- Mostrar / ocultar (Premium) -->
               <button
                 type="button"
                 :disabled="togglingId === item.id"
@@ -606,12 +569,10 @@ function openReplaceModal(certification: Certifications) {
                   <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/>
                   <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z"/>
                 </svg>
-                <!-- Ojo abierto -->
                 <svg v-else-if="item.is_visible" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
                   <circle cx="12" cy="12" r="3"/>
                 </svg>
-                <!-- Ojo tachado -->
                 <svg v-else class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/>
                   <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/>
@@ -620,7 +581,6 @@ function openReplaceModal(certification: Certifications) {
                 <PremiumBadge v-if="!auth.isPremium" label="" class="absolute -top-0.5 -right-0.5" />
               </button>
 
-              <!-- Flecha detalle -->
               <AppIcon name="chevron-right" :size="18" class="text-azul-medio/50 pointer-events-none" />
             </li>
           </ul>

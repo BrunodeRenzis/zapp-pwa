@@ -9,7 +9,6 @@ import AppButton from './AppButton.vue'
 const { visible, message, close } = usePremiumGate()
 const router = useRouter()
 const auth = useAuthStore()
-// Título de la ventana, para que se anuncie como diálogo
 const titleId = useId()
 
 function goToPlans() {
@@ -25,10 +24,8 @@ function goToPlans() {
       <div v-if="visible" class="fixed inset-0 z-50 flex items-end justify-center bg-black/40 backdrop-blur-sm" @click.self="close">
         <Transition name="slide-up">
           <div role="dialog" aria-modal="true" :aria-labelledby="titleId" v-if="visible" class="w-full max-w-md bg-white rounded-t-2xl px-5 pt-5 pb-10">
-            <!-- Handle -->
             <div class="w-10 h-1 bg-azul-medio/25 rounded-full mx-auto mb-5" />
 
-            <!-- Icon + title -->
             <div class="flex flex-col items-center text-center mb-4">
               <div class="w-14 h-14 rounded-full bg-amarillo/15 flex items-center justify-center mb-3 text-amber-700">
                 <AppIcon name="lock" :size="28" />
@@ -36,7 +33,6 @@ function goToPlans() {
               <h2 :id="titleId" class="text-lg font-bold text-dark">Función Premium</h2>
             </div>
 
-            <!-- Message -->
             <p class="text-sm text-azul-medio text-center leading-relaxed mb-2">
               {{ message }}
             </p>
@@ -51,7 +47,6 @@ function goToPlans() {
               </button>
             </p>
 
-            <!-- CTA -->
             <AppButton full size="lg" @click="goToPlans">
               <AppIcon name="bolt" :size="18" />
               Conocer Premium

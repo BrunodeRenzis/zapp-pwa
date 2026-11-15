@@ -25,7 +25,6 @@ const auth = useAuthStore()
 const saving = ref(false)
 const errorMsg = ref('')
 const isReplacing = computed(() => !!props.replacing)
-// Título de la ventana, para que se anuncie como diálogo
 const titleId = useId()
 
 const form = ref({
@@ -54,10 +53,6 @@ const fieldVisibility = reactive({
   verification_link: false,
 })
 
-// ! REVISAR EL INGRESO DE LINKS QUE REDIRECCIONEN HACIA OTROS SITIOS Y EVALUAR SI ES REALMENTE BUENA IDEA IMPLEMENTARLO.
-// LE ESTAMOS DANDO AL PROFESIONAL LA LIBERTAD DE PODER INGRESAR LINKS QUE REDIRECCIONEN A SITIOS MALICIOSOS.
-
-// Validaciones con Yup (las de la acreditación se comparten con el registro: certificationRules.ts)
 const certificationSchema = yup.object({
   category_id: yup.string().required('Por favor, seleccione un rubro.'),
   ...certificationFields,
@@ -100,7 +95,6 @@ function selectClass(field: string) {
 const isAccreditationTypeOther = computed(() => form.value.accreditation_type === 'Otro')
 const isIssuingInstitutionOther = computed(() => form.value.issuing_institution === 'Otro')
 
-// Limpiar campos condicionales cuando se selecciona "No".
 watch(() => fieldVisibility.expiration_date, (visible) => {
   if (!visible) {
     form.value.issuing_date = ''
@@ -120,7 +114,6 @@ watch(() => fieldVisibility.verification_link, (visible) => {
   if (!visible) form.value.verification_link = ''
 })
 
-// Precargar acreditación rechazada.
 watch(() => props.modelValue, (open) => {
   if (open && props.replacing) prefillFromCertification(props.replacing)
 })
@@ -189,7 +182,6 @@ function pickLicense() {
 
 function onLicense(e: Event) {
   const file = (e.target as HTMLInputElement).files?.[0] ?? null
-  // Foto o PDF de hasta 10 MB
   const fileError = file ? licenseFileError(file) : undefined
   if (fileError) {
     errorMsg.value = fileError
@@ -237,13 +229,11 @@ async function submit() {
   errorMsg.value = ''
   showErrors.value = true
 
-  // professional_id se obtiene del usuario autenticado.
   if (!auth.user?.id) {
     errorMsg.value = 'Necesitás iniciar sesión para guardar una acreditación.'
     return
   }
 
-  // Validar formulario.
   try {
     await certificationSchema.validate(form.value, { abortEarly: false })
   } catch (err) {
@@ -306,7 +296,6 @@ async function submit() {
       return
     }
 
-    // Asociar rubro al profesional evitando duplicados.
     const { data: existingService } = await supabase
       .from('professional_services')
       .select('category_id')

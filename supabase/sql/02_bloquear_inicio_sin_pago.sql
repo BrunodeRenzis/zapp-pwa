@@ -1,14 +1,3 @@
--- =============================================================================
--- ZAPP — Impedir que un trabajo arranque sin pago confirmado
---
--- ⚠️ EJECUTAR SOLO DESPUÉS DE MERGEAR rama-axel A master.
--- En master el pago todavía es simulado y pasa el trabajo a in_progress desde
--- el frontend: si se ejecuta antes, ese flujo deja de funcionar para el equipo.
---
--- Con esto, solo el webhook (service role) puede iniciar un trabajo, después
--- de confirmar el pago con MercadoPago. Los usuarios (rol authenticated) no.
--- =============================================================================
-
 create or replace function enforce_paid_job_start()
 returns trigger
 language plpgsql

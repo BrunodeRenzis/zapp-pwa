@@ -12,9 +12,6 @@ import ConversationList from '@/modules/chat/components/ConversationList.vue'
 import ChatWindow from '@/modules/chat/components/ChatWindow.vue'
 import AppSpinner from '@/shared/components/AppSpinner.vue'
 
-// La conversación abierta vive en la URL (/chat/:conversationId): así el botón
-// "atrás" del celular vuelve a la lista. Con ?job=<id> se abre la conversación
-// de ese trabajo (lo usan los botones "Ir al chat").
 const props = defineProps<{ conversationId?: string }>()
 const router = useRouter()
 const route = useRoute()
@@ -42,7 +39,6 @@ onMounted(async () => {
   }
 })
 
-// Cada vez que cambia la conversación abierta: mensajes, tiempo real y monto
 watch(() => selectedConv.value?.id, (id) => {
   if (!id || !selectedConv.value) { unsubscribe(); return }
   fetchMessages(id)
@@ -50,7 +46,6 @@ watch(() => selectedConv.value?.id, (id) => {
   fetchAgreedAmount(selectedConv.value)
 }, { immediate: true })
 
-// Mensajes nuevos o leídos en cualquier conversación: la lista se actualiza sola
 useLiveRefresh([{ table: 'messages' }], () => fetchConversations({ silent: true }))
 
 function openConversation(conv: Conversation) {
@@ -94,7 +89,6 @@ async function handleSend(body: string) {
 
 <template>
   <div class="absolute inset-0 flex bg-white">
-    <!-- Lista de conversaciones (se oculta con una conversación abierta) -->
     <div v-if="!selectedConv" class="flex flex-col w-full">
       <div class="px-4 py-3 border-b border-azul-medio/15 shrink-0">
         <h1 class="text-base font-bold text-dark">Mensajes</h1>
@@ -110,7 +104,6 @@ async function handleSend(body: string) {
       </div>
     </div>
 
-    <!-- Conversación abierta -->
     <div v-else class="flex-1 flex flex-col min-w-0">
       <ChatWindow
         :conversation="selectedConv"

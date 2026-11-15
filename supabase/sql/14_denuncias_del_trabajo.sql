@@ -1,35 +1,3 @@
--- =============================================================================
--- ZAPP — Denuncias atadas al trabajo y sin reembolso después de finalizar
--- Ejecutar completo en: Dashboard → SQL Editor → New query → Run
--- Se puede volver a ejecutar sin errores. Para revertir:
--- supabase/sql/14_denuncias_del_trabajo_rollback.sql
---
--- Por qué:
---   · Aunque el profesional ya hubiera finalizado, el cliente podía denunciarlo,
---     cancelar el trabajo y recibir el reembolso al instante, sin que nadie lo
---     revisara.
---   · Las denuncias no guardaban el trabajo: el equipo no podía ver las fotos de
---     finalización al lado, y el profesional ni se enteraba de que lo denunciaron.
---
--- Qué hace:
---   1. reports.job_id: la app lo completa al denunciar desde un trabajo.
---   2. El cliente no puede cancelar un trabajo que el profesional ya finalizó.
---      Si hay un problema, lo denuncia y la plata queda en garantía hasta que lo
---      resuelva el equipo. (El backoffice no se ve afectado: el bloqueo es solo
---      para el cliente del trabajo.)
---   3. job_reports_for_me(job): cada participante ve las denuncias de ese
---      trabajo que hizo o que le hicieron (motivo, descripción y fecha), para que
---      el profesional sepa qué le reclaman y pueda contar su versión.
---   4. La confirmación automática (13) usa job_id para frenarse con una denuncia
---      del cliente sobre ese trabajo. Las viejas, sin job_id, siguen frenándola
---      como antes.
---
--- Requiere: 13 (jobs.finished_at y la confirmación automática).
--- =============================================================================
-
-
--- ─── 0. Control: lo que se usa existe ────────────────────────────────────────
-
 do $$
 declare
   faltan text;
@@ -49,13 +17,9 @@ begin
 end $$;
 
 
--- ─── 1. La denuncia guarda el trabajo ────────────────────────────────────────
-
 alter table reports add column if not exists job_id uuid references jobs(id) on delete set null;
 create index if not exists reports_job_idx on reports (job_id);
 
-
--- ─── 2. Sin cancelación del cliente después de que el profesional finalizó ───
 
 create or replace function public.block_cancel_after_finish()
 returns trigger
@@ -79,8 +43,6 @@ create trigger trg_block_cancel_after_finish
   for each row execute function public.block_cancel_after_finish();
 
 
--- ─── 3. Denuncias de un trabajo, para quienes participan ─────────────────────
-
 create or replace function public.job_reports_for_me(p_job_id uuid)
 returns table (mine boolean, reason text, description text, created_at timestamptz)
 language sql
@@ -98,8 +60,6 @@ $$;
 revoke all on function public.job_reports_for_me(uuid) from public, anon;
 grant execute on function public.job_reports_for_me(uuid) to authenticated;
 
-
--- ─── 4. La confirmación automática mira las denuncias de ese trabajo ─────────
 
 create or replace function public.auto_confirm_finished_jobs()
 returns integer

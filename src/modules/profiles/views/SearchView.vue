@@ -24,8 +24,6 @@ const router = useRouter()
 const route = useRoute()
 const auth = useAuthStore()
 
-// Pestañas Buscar / Favoritos, sincronizadas con ?tab=favoritos para poder
-// abrir Favoritos directo (desde el perfil) y que "atrás" vuelva a la pestaña.
 type Tab = 'buscar' | 'favoritos'
 const tabFromRoute = (): Tab => route.query.tab === 'favoritos' ? 'favoritos' : 'buscar'
 const tab = ref<Tab>(tabFromRoute())
@@ -50,7 +48,6 @@ onClickOutside(rubrosRef, () => {
   showRubros.value = false
 })
 
-// "Más cercanos" se prende y apaga como los demás filtros (cambia el orden)
 const sortByDistance = computed({
   get: () => sortBy.value === 'cercania',
   set: (on: boolean) => { sortBy.value = on ? 'cercania' : 'relevancia' }
@@ -128,7 +125,6 @@ onMounted(async () => {
 
     pros.value = ((prosRes.data ?? []) as ProRow[]).map(p => ({
       ...p,
-      // Sin Premium aparece solo en su rubro principal
       services: usableServices(p.services, p.is_premium),
       _distance:
         cLat != null &&
@@ -195,7 +191,6 @@ const filtered = computed(() => {
       }
     }
 
-    // Relevancia: premium primero y luego valoración.
     const pa = a.is_premium ? 1 : 0
     const pb = b.is_premium ? 1 : 0
 
@@ -213,7 +208,6 @@ const filtered = computed(() => {
 <template>
   <div class="px-4 py-4">
     <h1 class="sr-only">Buscar profesionales</h1>
-    <!-- Pestañas -->
     <div role="tablist" aria-label="Profesionales" class="grid grid-cols-2 gap-1 bg-white border border-azul-medio/15 rounded-full p-1 mb-4">
       <button
         id="tab-buscar"
@@ -246,7 +240,6 @@ const filtered = computed(() => {
     <FavoritesPanel v-if="tab === 'favoritos'" />
 
     <template v-else>
-    <!-- Buscador -->
     <div class="relative mb-3">
       <svg
         class="absolute left-3 top-1/2 -translate-y-1/2 text-azul-medio/50"
@@ -273,9 +266,6 @@ const filtered = computed(() => {
       />
     </div>
 
-    <!-- Filtros -->
-    <!-- Una sola fila; el botón de rubro tiene ancho fijo para que, al elegir
-         uno, los demás botones no se muevan -->
     <div class="flex items-center gap-2 mb-5">
       <div ref="rubrosRef" class="relative shrink-0">
         <button
@@ -338,13 +328,10 @@ const filtered = computed(() => {
       <AppToggleChip v-if="hasLocation" v-model="sortByDistance" label="Más cercanos" />
     </div>
 
-    <!-- Cargando -->
     <AppSpinner v-if="loading" class="py-16" />
 
-    <!-- Sin resultados -->
     <AppEmptyState v-else-if="!filtered.length" icon="search" title="No encontramos profesionales con esos filtros" />
 
-    <!-- Lista de profesionales verificados (misma tarjeta que Favoritos) -->
     <div v-else class="flex flex-col gap-3">
       <ProfessionalListCard
         v-for="p in filtered"

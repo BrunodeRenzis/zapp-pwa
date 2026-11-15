@@ -10,18 +10,12 @@ import AppIcon from '@/shared/components/AppIcon.vue'
 import AppButton from '@/shared/components/AppButton.vue'
 import CertificationIcon from '@/assets/icons/CertificationIcon.vue'
 
-// Una acreditación (matrícula / certificación) con el estilo del resto de la
-// app: tipo y estado arriba, los datos en filas y los enlaces como botones.
-// `owner`: la mira el propio profesional (Mi perfil) → ve el estado de la
-// revisión, qué hacer si venció y, si se la rechazaron, la opción de volver a
-// subirla (emite `replace`).
 const props = defineProps<{ certification: Certifications; owner?: boolean }>()
 defineEmits<{ replace: [certification: Certifications] }>()
 
 const rejected = computed(() => reviewState(props.certification) === 'rejected')
 
 const expired = computed(() => isCertificationExpired(props.certification))
-// En el perfil público solo se muestran las aprobadas: para el cliente, "Verificada"
 const status = computed(() => {
   if (expired.value) return { label: 'Vencida', tone: 'rojo' as const }
   if (!props.owner) return { label: 'Verificada', tone: 'verde' as const }
@@ -72,7 +66,6 @@ const until = computed(() => formatCertDate(props.certification.expiration_date)
       </template>
     </dl>
 
-    <!-- Rechazada por el backoffice: se puede reemplazar por una corregida -->
     <div v-if="owner && rejected" class="rounded-lg bg-red-500/10 p-3 flex flex-col gap-2.5">
       <p class="text-xs text-red-700 leading-snug">
         El equipo de verificación rechazó esta acreditación. Podés corregirla y volver a enviarla.

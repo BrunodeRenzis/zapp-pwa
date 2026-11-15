@@ -12,7 +12,6 @@ import type { CarouselPhoto } from '@/shared/components/PortfolioCarousel.vue'
 
 const props = defineProps<{ id: string; itemId: string }>()
 const route = useRoute()
-// Sin historial (se entró por un link): al perfil público del profesional
 const profileRoute = computed(() => route.path.replace(/\/portfolio\/[^/]+$/, ''))
 
 const item = ref<PortfolioItem | null>(null)
@@ -83,7 +82,6 @@ const stars = computed(() => {
     <AppSpinner v-if="loading" class="py-16" />
 
     <template v-else-if="item">
-      <!-- Carrusel -->
       <div class="px-4 mb-5">
         <PortfolioCarousel v-if="photos.length" :photos="photos" />
         <div
@@ -95,17 +93,14 @@ const stars = computed(() => {
         </div>
       </div>
 
-      <!-- Título -->
       <div class="px-4 mb-6">
         <h1 class="text-xl font-bold text-dark leading-tight">{{ title }}</h1>
       </div>
 
-      <!-- Review -->
       <div class="px-4">
         <h2 class="text-sm font-semibold text-dark mb-3">Calificación del cliente</h2>
 
         <div v-if="review" class="bg-white rounded-xl shadow-sm border border-azul-gris/10 p-4">
-          <!-- Reviewer -->
           <div class="flex items-center gap-3 mb-3">
             <div class="w-9 h-9 rounded-full bg-azul-acero/15 flex items-center justify-center font-bold text-azul-acero text-sm shrink-0">
               {{ review.client_name?.charAt(0)?.toUpperCase() ?? '?' }}
@@ -113,7 +108,6 @@ const stars = computed(() => {
             <p class="font-medium text-dark text-sm">{{ review.client_name ?? 'Cliente' }}</p>
           </div>
 
-          <!-- Stars -->
           <div class="flex gap-0.5 mb-2">
             <AppIcon
               v-for="(filled, i) in stars"
@@ -125,7 +119,6 @@ const stars = computed(() => {
             />
           </div>
 
-          <!-- Comment -->
           <p v-if="review.comment" class="text-sm text-azul-medio leading-relaxed italic">
             "{{ review.comment }}"
           </p>

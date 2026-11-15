@@ -1,7 +1,4 @@
 <script setup lang="ts">
-// Trama de puntos de la marca (manual): un grupo amarillo y gris en cada esquina, en espejo.
-// Arriba en las pantallas de éxito; abajo (dados vuelta) en los demás resultados: pendiente, rechazado, cancelado, denuncia.
-// El contenedor tiene que ser `relative isolate`: así los puntos quedan detrás del contenido.
 withDefaults(defineProps<{ position?: 'top' | 'bottom' }>(), { position: 'top' })
 
 const PUNTOS = [

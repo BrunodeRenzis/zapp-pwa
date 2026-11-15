@@ -12,7 +12,6 @@ import { LIMITS, emailError } from '@/shared/utils/validation'
 const { login, requestPasswordReset } = useAuth()
 const auth = useAuthStore()
 const toast = useToast()
-// Para pasarle al registro los datos con los que llegó (a dónde iba, tipo de cuenta, invitación)
 const route = useRoute()
 
 onMounted(() => {
@@ -27,12 +26,9 @@ const password = ref('')
 const showResetForm = ref(false)
 const resetEmail = ref('')
 const resetLoading = ref(false)
-// Link enviado: se queda en la pantalla con el aviso (si cambia el email, se oculta)
 const resetSent = ref(false)
 watch(resetEmail, () => { resetSent.value = false })
 
-// Al tocar "Ingresar" se marca lo que falta; el formato de la contraseña no se revisa acá
-// (las cuentas viejas pueden tener otra regla)
 const loginForm = useFormErrors({
   email: () => emailError(email.value),
   password: () => (password.value ? undefined : 'Ingresá tu contraseña.')

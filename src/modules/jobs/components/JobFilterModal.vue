@@ -13,13 +13,11 @@ const props = defineProps<{
   categories: { id: string; name: string }[]
   showEstado?: boolean
   initial: JobFilters
-  // Para el botón "Ver 5 trabajos": cuántos resultados daría lo elegido
   countFor?: (filters: JobFilters) => number
   noun?: { singular: string; plural: string }
 }>()
 
 const emit = defineEmits<{ close: []; apply: [filters: JobFilters] }>()
-// Título de la ventana, para que se anuncie como diálogo
 const titleId = useId()
 
 const estado = ref(props.initial.estado)
@@ -69,7 +67,6 @@ const draft = computed<JobFilters>(() => ({
   maxDistance: maxDistance.value
 }))
 
-// "Ver 5 trabajos" (o "Aplicar filtros" si la vista no informa la cantidad)
 const applyLabel = computed(() => {
   if (!props.countFor || !props.noun) return 'Aplicar filtros'
   const n = props.countFor(draft.value)
@@ -98,7 +95,6 @@ function sel(active: boolean) {
           </button>
         </div>
 
-        <!-- Estado (solo Presupuestos) -->
         <template v-if="showEstado">
           <p class="text-sm font-semibold text-dark mb-2">Estado del trabajo</p>
           <div class="flex flex-wrap gap-2 mb-5" role="group" aria-label="Estado del trabajo">
@@ -115,7 +111,6 @@ function sel(active: boolean) {
           </div>
         </template>
 
-        <!-- Urgencia -->
         <p class="text-sm font-semibold text-dark mb-2">Urgencia del trabajo</p>
         <div class="flex flex-wrap gap-2 mb-5" role="group" aria-label="Urgencia del trabajo">
           <button
@@ -130,7 +125,6 @@ function sel(active: boolean) {
           </button>
         </div>
 
-        <!-- Rubro (con uno solo no hay nada que elegir) -->
         <template v-if="categories.length > 1">
           <p class="text-sm font-semibold text-dark mb-2">Rubro</p>
           <div class="flex flex-wrap gap-2 mb-5" role="group" aria-label="Rubro">
@@ -148,7 +142,6 @@ function sel(active: boolean) {
           </div>
         </template>
 
-        <!-- Distancia -->
         <p class="text-sm font-semibold text-dark mb-2">Distancia</p>
         <div class="flex flex-wrap gap-2 mb-6" role="group" aria-label="Distancia">
           <button

@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// Selector de pocas opciones (2 o 3) que ocupa el ancho disponible y nunca hay
-// que deslizar ("Activos 3 | Historial 2"). v-model = valor elegido.
 interface Segment {
   value: string
   label: string

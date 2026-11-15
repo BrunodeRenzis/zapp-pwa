@@ -3,10 +3,6 @@ import { ref } from 'vue'
 import { formatCurrency, formatEstimatedDate } from '@/shared/utils/formatters'
 import AppIcon from '@/shared/components/AppIcon.vue'
 
-// Presupuesto de un profesional, para que el cliente compare: quién es, cuánto
-// cobra, cuándo puede ir y su mensaje (visible sin desplegar nada).
-// Público: "Ver perfil" o "Elegir presupuesto" (va directo a confirmar y pagar).
-// Directo: "Aceptar presupuesto".
 interface QuoteLike {
   id: string
   amount: number
@@ -31,7 +27,6 @@ defineProps<{
 
 defineEmits<{ profile: []; choose: [] }>()
 
-// El mensaje se ve en 2 líneas; tocándolo se lee completo
 const expanded = ref(false)
 </script>
 
@@ -45,7 +40,6 @@ const expanded = ref(false)
       </span>
     </div>
 
-    <!-- Profesional + precio -->
     <div class="flex items-center gap-3">
       <div class="w-11 h-11 rounded-full bg-terracota/15 text-terracota flex items-center justify-center font-bold overflow-hidden shrink-0">
         <img v-if="quote.professional?.avatar_url" :src="quote.professional.avatar_url" class="w-full h-full object-cover" alt="" />
@@ -67,7 +61,6 @@ const expanded = ref(false)
       <p class="text-lg font-bold text-azul-acero shrink-0">{{ formatCurrency(quote.amount) }}</p>
     </div>
 
-    <!-- Mensaje del profesional -->
     <button
       v-if="quote.message"
       type="button"
@@ -79,7 +72,6 @@ const expanded = ref(false)
       "{{ quote.message }}"
     </button>
 
-    <!-- Acciones -->
     <div v-if="!direct" class="flex gap-2">
       <button
         type="button"

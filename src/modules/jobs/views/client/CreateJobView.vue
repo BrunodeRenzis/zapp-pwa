@@ -55,9 +55,6 @@ const form = ref<CreateJobForm>({
   longitude: auth.profile?.longitude ?? null
 })
 
-// Al tocar "Publicar" se marca lo que falta o está mal. La ubicación viene del perfil
-// y se puede cambiar; sin ciudad los profesionales de la zona no lo encuentran.
-// Ids para unir cada título con su campo
 const fieldIds = { title: useId(), description: useId() }
 
 const { errors, touch, validate } = useFormErrors({
@@ -135,9 +132,7 @@ async function submit() {
   <div class="h-full flex flex-col">
     <AppSubHeader title="Publicar trabajo" fallback="/client/jobs" />
 
-    <!-- Body -->
     <form novalidate class="flex-1 min-h-0 overflow-y-auto px-4 py-5 flex flex-col gap-5" @submit.prevent="submit">
-      <!-- Alerta límite de plan -->
       <div v-if="jobLimitReached" class="p-4 bg-amarillo/10 border border-amarillo/30 rounded-xl">
         <p class="font-semibold text-dark text-sm">Límite de trabajos alcanzado</p>
         <p class="text-xs text-azul-medio mt-1">
@@ -145,7 +140,6 @@ async function submit() {
         </p>
       </div>
 
-      <!-- Rubro -->
       <div>
         <p class="text-sm font-medium text-azul-gris block mb-1">Rubro</p>
         <CategoryPicker
@@ -157,7 +151,6 @@ async function submit() {
         <p v-if="errors.category_id" class="text-xs text-red-500 mt-1" role="alert">{{ errors.category_id }}</p>
       </div>
 
-      <!-- Título -->
       <div>
         <label :for="fieldIds.title" class="text-sm font-medium text-azul-gris block mb-1">Título</label>
         <AppInput
@@ -171,7 +164,6 @@ async function submit() {
         />
       </div>
 
-      <!-- Descripción -->
       <div>
         <label :for="fieldIds.description" class="text-sm font-medium text-azul-gris block mb-1">Descripción</label>
         <AppTextarea
@@ -186,7 +178,6 @@ async function submit() {
         />
       </div>
 
-      <!-- Fotos del inconveniente -->
       <div>
         <p class="text-sm font-medium text-azul-gris block mb-1">
           Fotos del inconveniente <span class="text-azul-medio/50 normal-case font-normal">(opcional · {{ photoFiles.length }} de {{ MAX_PHOTOS }})</span>
@@ -194,7 +185,6 @@ async function submit() {
         <PhotoPicker v-model="photoFiles" :max="MAX_PHOTOS" />
       </div>
 
-      <!-- Urgencia -->
       <div>
         <p class="text-sm font-medium text-azul-gris block mb-1">Urgencia</p>
         <div class="flex flex-wrap gap-2" role="group" aria-label="Urgencia">
@@ -217,7 +207,6 @@ async function submit() {
         </div>
       </div>
 
-      <!-- Ubicación -->
       <div>
         <p class="text-sm font-medium text-azul-gris block mb-1">Ubicación</p>
         <LocationPicker
@@ -228,7 +217,6 @@ async function submit() {
       </div>
     </form>
 
-    <!-- Footer CTA -->
     <div class="shrink-0 px-4 py-4 bg-crema border-t border-azul-medio/10">
       <button
         class="w-full bg-azul-acero hover:bg-azul-acero-dark disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold py-3.5 rounded-button transition-colors active:scale-[0.99] flex items-center justify-center gap-2"

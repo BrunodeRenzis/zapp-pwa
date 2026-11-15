@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { STEPS } from '@/modules/jobs/utils/jobProgress'
 
-// Avance del trabajo en 4 pasos, siempre visible (antes había que desplegarlo)
 defineProps<{ step: number; label: string }>()
 </script>
 

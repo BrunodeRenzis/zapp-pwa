@@ -1,5 +1,4 @@
 <template>
-    <!-- Toma el color del texto (currentColor) -->
     <svg
     viewBox="0 0 9 9"
     fill="currentColor"

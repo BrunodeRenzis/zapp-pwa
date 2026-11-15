@@ -4,7 +4,6 @@ import InstallAppBanner from '@/shared/components/InstallAppBanner.vue'
 
 <template>
   <div class="h-dvh flex flex-col bg-crema w-full max-w-md mx-auto overflow-hidden">
-    <!-- Header navy con marca -->
     <header class="bg-azul-acero py-4 flex items-center justify-center shrink-0">
       <div class="flex items-center gap-2">
         <svg width="27" height="31" viewBox="0 0 1393 1609" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -17,7 +16,6 @@ import InstallAppBanner from '@/shared/components/InstallAppBanner.vue'
 
     <InstallAppBanner />
 
-    <!-- Content -->
     <main class="relative flex-1 min-h-0 overflow-y-auto flex items-start justify-center px-5 py-7">
       <div class="w-full max-w-sm">
         <RouterView />

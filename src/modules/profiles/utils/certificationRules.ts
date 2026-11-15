@@ -1,10 +1,6 @@
-// Reglas de una acreditación (matrícula o certificado), compartidas por el registro del profesional
-// (RegisterProfessionalForm) y por "Agregar acreditación" desde el perfil (CreateCertificationModal).
-// Cada uno suma su campo de rubro (en el registro es una lista, en el perfil uno solo).
 import * as yup from 'yup'
 import { PHOTO_MAX_MB, todayForDateInput, urlError, type FieldError } from '@/shared/utils/validation'
 
-// Letras (con acentos), números, espacios y signos comunes de un título: "Técnico Sup. en Refrigeración - Cat. II"
 const TITLE_RE = /^[\p{L}\d\s.,()°º/-]*$/u
 const NO_LETTERS_RE = /^[^\p{L}]*$/u
 const DESCRIPTION_RE = /^[\p{L}\d\s.,;:¿?¡!()"'°%+/-]*$/u
@@ -12,7 +8,6 @@ const LIMIT = { other: 60, institution: 80, title: 80, number: 30, description: 
 
 const tooLong = (max: number) => `Puede tener hasta ${max} caracteres.`
 
-// Las fechas llegan como "2026-11-09" (input date): se comparan como texto, sin pasar por zonas horarias
 const isoDate = yup.string().trim().optional()
   .test('fecha', 'Ingresá una fecha válida.', v => !v || /^\d{4}-\d{2}-\d{2}$/.test(v))
 
@@ -58,7 +53,6 @@ export const certificationFields = {
     .matches(DESCRIPTION_RE, 'La descripción no puede contener caracteres especiales.')
 }
 
-// Archivo de la matrícula o certificado: foto o PDF, hasta PHOTO_MAX_MB
 export function licenseFileError(file: File, allowPdf = true): FieldError {
   const isImage = file.type.startsWith('image/')
   const isPdf = file.type === 'application/pdf'

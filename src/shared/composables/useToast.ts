@@ -27,7 +27,6 @@ export function useToast() {
   return {
     toasts,
     success: (msg: string) => push(msg, 'success'),
-    // Los errores pueden venir de Supabase en inglés: se traducen acá, en un solo lugar
     error: (msg: string) => push(toSpanishError(msg), 'error', 5000),
     warning: (msg: string) => push(toSpanishError(msg), 'warning'),
     info: (msg: string) => push(msg, 'info'),

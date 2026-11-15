@@ -11,11 +11,9 @@ const props = defineProps<{
   disabled?: boolean
   required?: boolean
   icon?: string
-  // Largo máximo, teclado del celular y autocompletado del navegador
   maxlength?: number
   inputmode?: 'text' | 'numeric' | 'tel' | 'email' | 'decimal' | 'search' | 'url'
   autocomplete?: string
-  // Para unir una etiqueta propia de la pantalla (<label :for>) con el campo
   id?: string
 }>()
 

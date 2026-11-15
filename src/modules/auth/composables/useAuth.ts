@@ -6,7 +6,6 @@ import { useRouter, useRoute } from 'vue-router'
 import { safeRedirect } from '@/shared/utils/navigation'
 import type { RegisterBaseForm, RegisterLocationForm, RegisterProfessionalForm } from '@/modules/auth/types'
 
-// Convierte string vacío/whitespace a null, para no mandar '' a columnas opcionales
 function toNull(value: string | undefined): string | null {
   if (!value) return null
   const trimmed = value.trim()
@@ -22,7 +21,6 @@ export function useAuth() {
   async function login(email: string, password: string) {
     try {
       await auth.login(email, password)
-      // Si la mandaron a ingresar desde otra pantalla (o desde la landing), vuelve ahí
       router.push(safeRedirect(route.query.redirect) ?? auth.dashboardRoute)
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Error al iniciar sesión'
@@ -72,7 +70,6 @@ export function useAuth() {
     if (error) throw new Error(error.message)
     if (!data.user) throw new Error('Error al crear el usuario')
 
-    // Subir certificado de matrícula (opcional, best-effort)
     let licenseUrl: string | null = null
     if (professional.license_file) {
       const ext = professional.license_file.name.split('.').pop() ?? 'jpg'
@@ -87,7 +84,6 @@ export function useAuth() {
       }
     }
 
-    // Perfil base (sin datos de certificación, que ahora viven aparte)
     const { error: profileError } = await supabase.from('profiles').insert({
       id: data.user.id,
       role: 'professional',
@@ -106,7 +102,6 @@ export function useAuth() {
     })
     if (profileError) throw new Error(profileError.message)
 
-    // Link con los rubros (tabla puente existente)
     if (professional.category_ids.length > 0) {
       const services = professional.category_ids.map(cat_id => ({
         professional_id: data.user!.id,
@@ -115,11 +110,9 @@ export function useAuth() {
       await supabase.from('professional_services').insert(services)
     }
 
-    // Certificación: una fila por cada rubro elegido, con los mismos datos de acreditación.
-    // Si no eligió ningún rubro, se guarda una única fila sin category_id.
     const baseCertification = {
       professional_id: data.user.id,
-      category_id: professional.category_ids.length > 0 ? // Si hay alguna categoria seleccionada, se agrega. Sino es null.
+      category_id: professional.category_ids.length > 0 ?
       professional.category_ids.map(cat_id => ({
         category_id: cat_id
       })) : null,
@@ -131,7 +124,7 @@ export function useAuth() {
       issuing_institution_other: professional.issuing_institution === 'Otro'
         ? toNull(professional.issuing_institution_other)
         : null,
-      professional_title: professional.professional_title, // ! El professional_title se repite en doos tablas, en profiles y en certifications. Lo mejor seria tener el RegisterProfessionalForm para datos relacionados al usuario y tener otra interfaz para lo que es la tabla de certifications pero por ahora esta bien. CORREGIR EN EL FUTURO.
+      professional_title: professional.professional_title,
       registration_number: toNull(professional.registration_number),
       professional_category_number: toNull(professional.professional_category_number),
       issuing_date: toNull(professional.issuing_date),
@@ -141,8 +134,6 @@ export function useAuth() {
       is_active: true
     }
 
-    // Unificamos antes del map: así category_id queda tipado como string | null
-    // de forma consistente en TODAS las filas, sin ramas de tipos distintos.
     const categoryIdsForCert: (string | null)[] = professional.category_ids.length > 0
       ? professional.category_ids
       : [null]
@@ -168,7 +159,6 @@ export function useAuth() {
 
   async function requestPasswordReset(email: string) {
     const { error } = await supabase.auth.resetPasswordForEmail(email, {
-      // En la app nativa sin VITE_APP_URL no se manda: Supabase usa su "Site URL"
       ...(appOrigin() ? { redirectTo: `${appOrigin()}/auth/reset-password` } : {})
     })
     if (error) throw new Error(error.message)

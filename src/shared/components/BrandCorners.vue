@@ -1,7 +1,4 @@
 <script setup lang="ts">
-// Esquinas de la marca (manual): una L terracota arriba a la izquierda y una azul abajo a la derecha.
-// Van montadas sobre el borde del contenedor, que tiene que ser relative, sin redondear y con borde de 1,5 px
-// (border-[1.5px]): así la L sigue la misma línea que el borde. En la app marcan "acá va una foto".
 const ESQUINA = 'M0.75 30V0.75H30'
 </script>
 
