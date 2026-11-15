@@ -14,9 +14,10 @@ final de referencia: acá el **Access Token secreto** de MercadoPago vive seguro
 | `create-preference` | Preferencia de la **suscripción Premium** | ✅ ON |
 | `create-job-preference` | Preferencia del **pago de un trabajo** (modelo garantía) | ✅ ON |
 | `refund-job-payment` | Reembolsa el pago de un trabajo **cancelado** (si sigue en garantía). La llaman el cliente, el profesional o un admin del backoffice | ✅ ON |
+| `create-admin` | Da acceso al **backoffice**: agrega el rol `admin` o, si el email no tiene cuenta, manda la invitación para crear la contraseña. Solo la usa un `super_admin` vigente | ✅ ON |
 | `mp-webhook` | Recibe la notificación de MP, verifica el pago y actúa server-side | ❌ **OFF** |
 
-Las tres primeras las llama el frontend con el JWT del usuario, por eso mantienen
+Todas menos `mp-webhook` las llama el frontend con el JWT del usuario, por eso mantienen
 la verificación activada (es el valor por defecto).
 
 ## ⚠️ `mp-webhook`: desactivar la verificación de JWT
@@ -57,7 +58,7 @@ están documentados en **`supabase/sql/README.md`**.
 
 > La versión de `supabase-js` está fijada en las funciones (`@2.117.3`): un redeploy
 > no debe cambiar el comportamiento de la librería. Para actualizarla, cambiarla en las
-> cuatro y probar.
+> cinco y probar.
 
 ## Secrets
 
@@ -82,5 +83,6 @@ supabase secrets set MERCADOPAGO_ACCESS_TOKEN=APP_USR-xxxxxxxx FRONTEND_URL=http
 supabase functions deploy create-preference
 supabase functions deploy create-job-preference
 supabase functions deploy refund-job-payment
+supabase functions deploy create-admin
 supabase functions deploy mp-webhook --no-verify-jwt
 ```

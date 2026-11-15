@@ -37,6 +37,7 @@ Se ejecutan **a mano** en Dashboard → SQL Editor → New query → Run, **en o
 | 19 | `19_fecha_estimada_presupuesto_con_hora.sql` | `job_quotes.estimated_start_date` pasa de `date` a `timestamp with time zone` para guardar también la hora elegida al enviar un presupuesto (la app la manda en UTC y la muestra en la hora del teléfono). Las fechas que ya estaban quedan a las 00:00 de Argentina | ✅ Aplicado |
 | 20 | `20_presupuestar_solo_verificados.sql` | Solo presupuesta el profesional verificado por el backoffice (`profiles.is_verified = true`): un trigger en `job_quotes` rechaza los presupuestos nuevos de quien está sin revisar, rechazado o con las acreditaciones vencidas. Los presupuestos y trabajos que ya existen no cambian | ✅ Aplicado |
 | 21 | `21_dni_unico.sql` | Un DNI por cuenta: `dni_exists` (el registro avisa en el primer paso, como con el email) y un trigger en `profiles` que rechaza un perfil nuevo o un cambio de DNI si ese DNI ya está en otra cuenta. Las cuentas que ya comparten DNI siguen funcionando | ✅ Aplicado |
+| 22 | `22_admins_solo_super_admin.sql` | Solo un super admin da o saca el acceso al backoffice: se sacan las policies que dejaban a cualquier admin agregar, cambiar o borrar filas de `user_roles` (podía darse `super_admin`). Dar el rol lo hace la función `create-admin`; sacarlo, solo un super admin y solo el rol `admin`. Suma `is_super_admin(uuid)` y `invitation_pending` a `get_admin_directory()` | ✅ Aplicado |
 
 ### Dependencias
 - **04** requiere **01** (agrega columnas a `job_payments`).
@@ -51,12 +52,13 @@ Se ejecutan **a mano** en Dashboard → SQL Editor → New query → Run, **en o
 - **19** requiere la tabla `job_quotes` y su columna `estimated_start_date`.
 - **20** usa `profiles.is_verified` (lo protege **09**). La app ya oculta "Enviar presupuesto" sin él; el 20 lo controla también en la base.
 - **21** no depende de otros. Sin él, el registro no puede avisar el DNI repetido en el primer paso (sigue de largo) y la base no lo frena.
+- **22** requiere la función `is_admin(uuid)` del backoffice. Correrlo **después** de desplegar `create-admin` y de que el backoffice use esa función: sin ella no queda forma de dar el rol desde el backoffice.
 - **15** requiere **14** (`reports.job_id`) y la función `is_admin(uuid)` del backoffice. Después de correrlo, volver a desplegar `refund-job-payment` (ahora acepta admins).
 - **11** no se puede revertir. Su control mira solo la base: el código del backoffice no está en este repo, aunque el README no nombra esas tablas entre las que usa.
 
 ## Para revertir
 
-Correr los `*_rollback.sql` en **orden inverso**: 21 → 20 → 19 → 18 → 17 → 16 → 15 → 14 → 13 → 12 → 10 → 09 → 08 → 07 → 06 → 05 → 04 → 03 → (02) → 01. El 11 no tiene. El rollback de 19 elimina las horas guardadas.
+Correr los `*_rollback.sql` en **orden inverso**: 22 → 21 → 20 → 19 → 18 → 17 → 16 → 15 → 14 → 13 → 12 → 10 → 09 → 08 → 07 → 06 → 05 → 04 → 03 → (02) → 01. El 11 no tiene. El rollback de 19 elimina las horas guardadas.
 Antes de revertir 01, 04 o 05, volver a desplegar la versión anterior de las Edge
 Functions que los usan (ver `supabase/functions/README.md`).
 
