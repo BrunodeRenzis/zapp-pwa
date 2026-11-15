@@ -163,6 +163,10 @@ const proPerson = computed<JobPersonInfo | null>(() => {
   return { name: pro.full_name ?? 'Profesional', avatarUrl: pro.avatar_url, rating: pro.rating_avg, ratingCount: pro.rating_count, role: 'Profesional' }
 })
 
+const hasPayment = computed(() =>
+  !!job.value?.accepted_quote_id && ['in_progress', 'completed', 'cancelled'].includes(job.value.status)
+)
+
 const AMOUNT_NOTES: Record<string, string> = { accepted: 'A pagar', in_progress: 'En garantía', completed: 'Pagado' }
 const amountNote = computed(() => AMOUNT_NOTES[job.value?.status ?? ''])
 
@@ -299,15 +303,26 @@ async function submitReview(payload: { rating: number; comment: string }) {
           class="mt-4 pt-4 border-t border-azul-gris/10"
         >
           <template #action>
-            <RouterLink
-              v-if="job.status === 'in_progress' || job.status === 'completed'"
-              :to="`/client/chat?job=${job.id}`"
-              class="w-9 h-9 rounded-button bg-azul-acero/10 text-azul-acero hover:bg-azul-acero/15 flex items-center justify-center shrink-0 transition-colors"
-              :aria-label="`Chat con ${proPerson?.name.split(' ')[0]}`"
-              :title="`Chat con ${proPerson?.name.split(' ')[0]}`"
-            >
-              <AppIcon name="message" :size="18" />
-            </RouterLink>
+            <div class="flex gap-2">
+              <RouterLink
+                v-if="hasPayment"
+                :to="`/client/jobs/${job.id}/receipt`"
+                class="w-9 h-9 rounded-button bg-azul-acero/10 text-azul-acero hover:bg-azul-acero/15 flex items-center justify-center shrink-0 transition-colors"
+                aria-label="Ver comprobante de pago"
+                title="Ver comprobante de pago"
+              >
+                <AppIcon name="clipboard-list" :size="18" />
+              </RouterLink>
+              <RouterLink
+                v-if="job.status === 'in_progress' || job.status === 'completed'"
+                :to="`/client/chat?job=${job.id}`"
+                class="w-9 h-9 rounded-button bg-azul-acero/10 text-azul-acero hover:bg-azul-acero/15 flex items-center justify-center shrink-0 transition-colors"
+                :aria-label="`Chat con ${proPerson?.name.split(' ')[0]}`"
+                :title="`Chat con ${proPerson?.name.split(' ')[0]}`"
+              >
+                <AppIcon name="message" :size="18" />
+              </RouterLink>
+            </div>
           </template>
         </JobPerson>
 

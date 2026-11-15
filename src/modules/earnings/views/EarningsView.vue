@@ -162,17 +162,26 @@ async function submitWithdrawal() {
         <h2 class="text-base font-bold text-azul-acero px-1 mb-2">Trabajos</h2>
         <AppEmptyState v-if="!payments.length" class="bg-white rounded-xl shadow-sm border border-azul-gris/10" icon="wallet" title="Todavía no tenés trabajos cobrados" compact />
         <ul v-else class="flex flex-col gap-2">
-          <li v-for="p in payments" :key="p.id" class="bg-white rounded-xl shadow-sm border border-azul-gris/10 px-4 py-3 flex items-center justify-between gap-3">
-            <div class="min-w-0">
-              <p class="text-sm font-medium text-dark truncate">{{ p.job?.title ?? 'Trabajo' }}</p>
-              <p class="text-xs text-azul-medio">
-                {{ formatDate(p.approved_at ?? p.created_at) }} · {{ PAYMENT_STATUS[p.status] }}
-                <span v-if="p.pro_benefit_id" class="text-green-700"> · <AppIcon name="gift" :size="12" class="inline-block align-[-2px]" /> Sin comisión</span>
-              </p>
-            </div>
-            <span class="text-sm font-semibold shrink-0" :class="p.status === 'refunded' ? 'text-azul-medio/60 line-through' : 'text-dark'">
-              {{ formatCurrency(p.professional_net) }}
-            </span>
+          <li v-for="p in payments" :key="p.id">
+            <RouterLink
+              :to="`/professional/jobs/${p.job_id}/receipt`"
+              class="bg-white rounded-xl shadow-sm border border-azul-gris/10 px-4 py-3 flex items-center justify-between gap-3 hover:bg-crema/40 transition-colors"
+            >
+              <span class="block min-w-0">
+                <span class="block text-sm font-medium text-dark truncate">{{ p.job?.title ?? 'Trabajo' }}</span>
+                <span class="block text-xs text-azul-medio">
+                  {{ formatDate(p.approved_at ?? p.created_at) }} · {{ PAYMENT_STATUS[p.status] }}
+                  <span v-if="p.pro_benefit_id" class="text-green-700"> · <AppIcon name="gift" :size="12" class="inline-block align-[-2px]" /> Sin comisión</span>
+                </span>
+              </span>
+              <span class="flex items-center gap-1.5 shrink-0">
+                <span class="text-sm font-semibold" :class="p.status === 'refunded' ? 'text-azul-medio/60 line-through' : 'text-dark'">
+                  {{ formatCurrency(p.professional_net) }}
+                </span>
+                <AppIcon name="chevron-right" :size="16" class="text-azul-medio" />
+                <span class="sr-only">Ver comprobante</span>
+              </span>
+            </RouterLink>
           </li>
         </ul>
       </section>

@@ -68,6 +68,12 @@ const jobRoutes: RouteRecordRaw[] = [
         props: true
       },
       {
+        path: 'jobs/:id/receipt',
+        name: 'client-job-receipt',
+        component: () => import('@/modules/jobs/views/ReceiptView.vue'),
+        props: true
+      },
+      {
         path: 'jobs/:id/payment-pending/:quoteId',
         name: 'client-payment-pending',
         component: () => import('@/modules/jobs/views/client/PaymentApprovedView.vue'),
@@ -101,6 +107,12 @@ const jobRoutes: RouteRecordRaw[] = [
         path: 'jobs/:id/finish',
         name: 'professional-job-finish',
         component: () => import('@/modules/jobs/views/professional/FinishJobView.vue'),
+        props: true
+      },
+      {
+        path: 'jobs/:id/receipt',
+        name: 'professional-job-receipt',
+        component: () => import('@/modules/jobs/views/ReceiptView.vue'),
         props: true
       },
       {

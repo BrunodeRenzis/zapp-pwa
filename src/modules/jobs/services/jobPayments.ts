@@ -31,6 +31,20 @@ export async function getLatestJobPayment(jobId: string): Promise<JobPayment | n
   return (data as JobPayment | null) ?? null
 }
 
+export async function getReceiptPayment(jobId: string): Promise<JobPayment | null> {
+  const { data, error } = await supabase
+    .from('job_payments')
+    .select('*')
+    .eq('job_id', jobId)
+    .in('status', ['approved', 'released', 'refunded'])
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .maybeSingle()
+
+  if (error) throw error
+  return (data as JobPayment | null) ?? null
+}
+
 export async function refundJobPayment(jobId: string): Promise<boolean> {
   const { data, error } = await invokeFunction<{ refunded: boolean }>('refund-job-payment', { job_id: jobId })
 

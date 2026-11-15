@@ -5,6 +5,7 @@ import { useJobsStore } from '@/modules/jobs/store/jobs.store'
 import { useToast } from '@/shared/composables/useToast'
 import { formatCurrency, formatDate } from '@/shared/utils/formatters'
 import { getLatestJobPayment } from '@/modules/jobs/services/jobPayments'
+import { paymentMethodLabel } from '@/modules/jobs/utils/payments'
 import type { JobPayment } from '@/types/database'
 import AppSpinner from '@/shared/components/AppSpinner.vue'
 import AppIcon from '@/shared/components/AppIcon.vue'
@@ -25,18 +26,10 @@ const confirmed = computed(() =>
   payment.value?.status === 'approved' || payment.value?.status === 'released'
 )
 
-const PAYMENT_TYPES: Record<string, string> = {
-  account_money: 'Dinero en cuenta',
-  credit_card: 'Tarjeta de crédito',
-  debit_card: 'Tarjeta de débito',
-  prepaid_card: 'Tarjeta prepaga',
-  ticket: 'Efectivo'
-}
-
 const job = computed(() => jobsStore.currentJob)
 const quote = computed(() => job.value?.quotes?.find(q => q.id === props.quoteId))
 const proName = computed(() => (quote.value as any)?.professional?.full_name ?? 'el profesional')
-const methodLabel = computed(() => PAYMENT_TYPES[payment.value?.mp_payment_type ?? ''] ?? 'MercadoPago')
+const methodLabel = computed(() => paymentMethodLabel(payment.value?.mp_payment_type))
 
 async function waitForWebhook() {
   for (let i = 0; i < 6; i++) {
@@ -123,12 +116,12 @@ async function recheck() {
         >
           Volver al inicio
         </button>
-        <button
-          class="w-full border border-azul-acero text-azul-acero font-semibold py-3 rounded-button transition-colors active:scale-[0.99] hover:bg-azul-acero/5"
-          @click="toast.info('El comprobante descargable estará disponible próximamente.')"
+        <RouterLink
+          :to="`/client/jobs/${id}/receipt`"
+          class="w-full border border-azul-acero text-azul-acero font-semibold py-3 rounded-button transition-colors active:scale-[0.99] hover:bg-azul-acero/5 text-center"
         >
           Ver mi comprobante
-        </button>
+        </RouterLink>
       </div>
     </div>
 
