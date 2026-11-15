@@ -116,24 +116,6 @@ export interface Message {
   created_at: string
 }
 
-export interface Review {
-  id: string
-  job_id: string
-  reviewer_id: string
-  reviewed_id: string
-  rating: number
-  comment: string | null
-  created_at: string
-}
-
-export interface ProfessionalService {
-  id: string
-  professional_id: string
-  category_id: string
-  created_at: string
-  category?: ServiceCategory
-}
-
 export interface Plan {
   id: string
   name: string
@@ -147,13 +129,6 @@ export interface Plan {
   allows_urgency: boolean
   is_active: boolean
   features: string[]
-}
-
-export interface PlatformSettings {
-  id: string
-  platform_fee_percent: number
-  updated_at: string
-  updated_by: string | null
 }
 
 export interface UserSubscription {
@@ -225,12 +200,6 @@ export interface WithdrawalRequest {
   paid_at: string | null
 }
 
-export interface FavoriteProfessional {
-  client_id: string
-  professional_id: string
-  created_at: string
-}
-
 export interface PortfolioItem {
   id: string
   professional_id: string
@@ -272,99 +241,4 @@ export interface Certifications {
   is_expired: boolean,
   created_at: string,
   updated_at: string,
-}
-
-export type Database = {
-  public: {
-    Tables: {
-      profiles: {
-        Row: Profile
-        Insert: Omit<Profile, 'rating_avg' | 'rating_count' | 'cancelled_jobs_count' | 'created_at' | 'updated_at'>
-        Update: Partial<Omit<Profile, 'id' | 'created_at'>>
-      }
-      service_categories: {
-        Row: ServiceCategory
-        Insert: Omit<ServiceCategory, 'id' | 'created_at'>
-        Update: Partial<Omit<ServiceCategory, 'id' | 'created_at'>>
-      }
-      jobs: {
-        Row: Job
-        Insert: Omit<Job, 'id' | 'status' | 'selected_professional_id' | 'accepted_quote_id' | 'cancelled_by' | 'cancellation_reason' | 'created_at' | 'updated_at' | 'category' | 'client' | 'quotes'>
-        Update: Partial<Omit<Job, 'id' | 'created_at' | 'category' | 'client' | 'quotes'>>
-      }
-      job_quotes: {
-        Row: JobQuote
-        Insert: Omit<JobQuote, 'id' | 'status' | 'created_at' | 'updated_at' | 'professional' | 'job'>
-        Update: Partial<Omit<JobQuote, 'id' | 'created_at' | 'professional' | 'job'>>
-      }
-      conversations: {
-        Row: Conversation
-        Insert: Omit<Conversation, 'id' | 'created_at' | 'job' | 'client' | 'professional' | 'last_message' | 'unread_count'>
-        Update: Partial<Omit<Conversation, 'id' | 'created_at'>>
-      }
-      messages: {
-        Row: Message
-        Insert: Omit<Message, 'id' | 'is_read' | 'created_at'>
-        Update: Partial<Omit<Message, 'id' | 'created_at'>>
-      }
-      reviews: {
-        Row: Review
-        Insert: Omit<Review, 'id' | 'created_at'>
-        Update: Partial<Omit<Review, 'id' | 'created_at'>>
-      }
-      professional_services: {
-        Row: ProfessionalService
-        Insert: Omit<ProfessionalService, 'id' | 'created_at' | 'category'>
-        Update: Partial<Omit<ProfessionalService, 'id' | 'created_at'>>
-      }
-      plans: {
-        Row: Plan
-        Insert: Omit<Plan, 'id'>
-        Update: Partial<Plan>
-      }
-      user_subscriptions: {
-        Row: UserSubscription
-        Insert: Omit<UserSubscription, 'id' | 'created_at'>
-        Update: Partial<Omit<UserSubscription, 'id' | 'created_at'>>
-      }
-      job_payments: {
-        Row: JobPayment
-        Insert: Omit<JobPayment, 'id' | 'created_at'>
-        Update: Partial<Omit<JobPayment, 'id' | 'created_at'>>
-      }
-      withdrawal_requests: {
-        Row: WithdrawalRequest
-        Insert: Omit<WithdrawalRequest, 'id' | 'created_at' | 'status' | 'paid_at'>
-        Update: Partial<Omit<WithdrawalRequest, 'id' | 'created_at'>>
-      }
-      referrals: {
-        Row: Referral
-        Insert: never
-        Update: never
-      }
-      user_benefits: {
-        Row: UserBenefit
-        Insert: never
-        Update: never
-      }
-      favorite_professionals: {
-        Row: FavoriteProfessional
-        Insert: Omit<FavoriteProfessional, 'created_at'>
-        Update: never
-      }
-      portfolio_items: {
-        Row: PortfolioItem
-        Insert: Omit<PortfolioItem, 'id' | 'created_at' | 'job' | 'review'>
-        Update: Partial<Omit<PortfolioItem, 'id' | 'created_at' | 'job' | 'review'>>
-      }
-    }
-    Views: Record<string, never>
-    Functions: Record<string, never>
-    Enums: {
-      user_role: UserRole
-      job_status: JobStatus
-      quote_status: QuoteStatus
-      subscription_status: SubscriptionStatus
-    }
-  }
 }

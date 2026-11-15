@@ -1,408 +1,442 @@
 # Zapp
 
-> Marketplace de servicios del hogar que conecta **clientes** con **profesionales** (electricistas, plomeros, gasistas, etc.). Estilo TaskRabbit, pensado como **PWA mobile-first**.
+> Marketplace de servicios del hogar que conecta **clientes** con **profesionales** (plomeros, electricistas, gasistas, cerrajeros, etc.). Es **mobile-first**: se usa desde el navegador, se instala como **PWA** y también se arma como **app Android** con Capacitor.
 
-Este repositorio es la **aplicación pública** (`zapp-app`). Tiene un proyecto hermano, el **backoffice** (`zapp-admin`), que administra la plataforma y comparte la **misma base de datos Supabase**. Ambos se explican en este README.
+Este repositorio (`zapp-pwa`) es la **app** para clientes y profesionales. Comparte la **misma base de Supabase** con otros dos proyectos:
+
+| Proyecto | Para qué |
+|---|---|
+| **App** (este repo) | Clientes y profesionales: publicar, presupuestar, pagar, chatear, calificar. |
+| **Backoffice** (`zapp-backoffice`) | El equipo de Zapp modera usuarios, acreditaciones, denuncias, retiros, pagos y Premium. Tiene su propio README. |
+| **Landing** | Página pública. Sus botones llevan al registro (con el tipo de cuenta elegido) o a instalar la app. |
 
 ---
 
 ## 📑 Índice
 
 1. [De qué se trata](#-de-qué-se-trata)
-2. [Tecnologías utilizadas](#-tecnologías-utilizadas)
+2. [Tecnologías](#️-tecnologías)
 3. [Cómo levantar el proyecto](#-cómo-levantar-el-proyecto)
-4. [Funcionalidades implementadas](#-funcionalidades-implementadas)
-5. [Toda la parte de Supabase](#-toda-la-parte-de-supabase)
-6. [El backoffice (zapp-admin) y cómo se usa](#-el-backoffice-zapp-admin-y-cómo-se-usa)
-7. [Estado del proyecto: lo que está y lo que falta](#-estado-del-proyecto-lo-que-está-y-lo-que-falta)
-8. [Estructura de carpetas](#-estructura-de-carpetas)
+4. [App Android (APK)](#-app-android-apk)
+5. [Funcionalidades](#-funcionalidades)
+6. [Pagos con MercadoPago](#-pagos-con-mercadopago)
+7. [Supabase](#️-supabase)
+8. [El backoffice](#️-el-backoffice)
+9. [Estado del proyecto](#-estado-del-proyecto)
+10. [Estructura de carpetas](#-estructura-de-carpetas)
+11. [Íconos](#íconos)
+12. [Créditos](#créditos)
 
 ---
 
 ## 🎯 De qué se trata
 
-Zapp es una plataforma de dos lados (marketplace):
+- El **cliente** publica un **trabajo**: qué necesita, rubro, urgencia, ubicación en el mapa y hasta 3 fotos. Con Premium también puede pedírselo **directo** a un profesional.
+- Los **profesionales verificados** ven los trabajos de sus rubros y mandan **presupuestos**: precio, mensaje y fecha y hora estimadas.
+- El cliente acepta uno y **paga con MercadoPago**. El pago queda **en garantía**, el trabajo pasa a "en curso" y se abre el **chat** entre los dos.
+- El profesional **finaliza** el trabajo con fotos. Cuando el cliente lo confirma, o pasados 3 días sin que lo confirme ni lo denuncie, el pago se **libera** y el profesional lo **retira** a su CVU, CBU o alias. Los dos se **califican**.
+- Si algo sale mal, el trabajo se puede **cancelar** (si el pago estaba en garantía, se devuelve solo) o **denunciar** (lo resuelve el equipo desde el backoffice).
 
-- **Clientes**: tienen un problema en su casa (una pérdida de agua, un enchufe que no anda) y publican un **trabajo** describiendo qué necesitan, con urgencia, ubicación y fotos.
-- **Profesionales**: ven los trabajos publicados en su zona/rubro y envían **presupuestos** (precio + mensaje + fecha estimada).
-- El cliente compara presupuestos, **acepta uno y paga** (pago simulado tipo MercadoPago). A partir de ahí se abre un **chat en tiempo real** entre ambos para coordinar.
-- Cuando el profesional termina, **finaliza el trabajo** (con fotos de "después") y ambos se **califican** mutuamente con estrellas.
-
-Hay además un sistema de **planes** (Free vs Premium) y un **backoffice** aparte para que los administradores moderen usuarios y denuncias.
-
-### Los dos tipos de usuario y sus flujos
+Además hay **planes** (gratis y Premium), **referidos**, **favoritos**, **acreditaciones** que revisa el backoffice y **avisos** en la campana.
 
 | | **Cliente** | **Profesional** |
 |---|---|---|
-| Publica | Trabajos | Presupuestos sobre trabajos |
-| Pantalla principal | Lista de sus solicitudes | Feed de trabajos disponibles |
-| Acción clave | Aceptar presupuesto + pagar | Enviar presupuesto / finalizar trabajo |
-| Perfil | Datos personales | Rubros, galería, matrícula, rating |
+| Publica | Trabajos y pedidos directos | Presupuestos |
+| Pantalla principal | Sus solicitudes | Trabajos disponibles en sus rubros |
+| Acción clave | Aceptar un presupuesto y pagar | Presupuestar y finalizar el trabajo |
+| Perfil | Datos personales | Rubros, galería, acreditaciones, calificación |
+| Plata | Paga con MercadoPago | Cobra en "Mis ganancias" y pide retiros |
 
 ---
 
-## 🛠️ Tecnologías utilizadas
+## 🛠️ Tecnologías
 
-### Frontend (app y backoffice)
-- **Vite 8** — bundler y dev server.
-- **Vue 3.5** con `<script setup lang="ts">` (Composition API).
-- **TypeScript 6**.
-- **Pinia 3** — manejo de estado global (auth, jobs).
-- **Vue Router 4** — ruteo con guards de autenticación y rol.
-- **Tailwind CSS v4** — vía plugin `@tailwindcss/vite`. **Importante:** Tailwind v4 **no usa `tailwind.config.js`**; los colores y tokens custom se definen con `@theme {}` directamente en `src/style.css`.
-
-### Específicas de la app (PWA)
-- **vite-plugin-pwa** — genera el `manifest` y el service worker (instalable como app de celular).
-- **Leaflet + OpenStreetMap** — mapas y selección de ubicación por GPS.
-- **VeeValidate + Zod v3** — validación de formularios.
-- **date-fns** — formateo de fechas y horas (en español).
+### Frontend
+- **Vite 8**: bundler y servidor de desarrollo.
+- **Vue 3.5** con `<script setup lang="ts">` (Composition API) y **TypeScript 6**.
+- **Pinia 3** (estado global) y **Vue Router 4** (rutas con control de sesión y de tipo de cuenta).
+- **Tailwind CSS v4** con `@tailwindcss/vite` y `@tailwindcss/forms`. **No hay `tailwind.config.js`**: los colores y las fuentes se definen con `@theme {}` en `src/style.css`.
+- **yup**: validación de formularios (`src/shared/utils/validation.ts` y `src/modules/profiles/utils/certificationRules.ts`).
+- **Leaflet + OpenStreetMap**: mapas y ubicación.
+- **Swiper**: carruseles (galería y acreditaciones).
+- **date-fns** (fechas en español) y **@vueuse/core**.
+- **vite-plugin-pwa**: manifest y service worker (instalable).
+- **Capacitor 8**: app Android (plugins App, Browser, Share y Status Bar).
 
 ### Backend
-- **Supabase** (todo el backend, sin servidor propio):
-  - **Auth** — registro/login con email + password.
-  - **Postgres** — base de datos relacional.
-  - **Realtime** — el chat usa canales de Supabase para mensajes en vivo.
-  - **Storage** — buckets para avatares, fotos de trabajos, etc.
-  - **RLS (Row Level Security)** — seguridad a nivel de fila.
+- **Supabase**, sin servidor propio:
+  - **Auth**: email y contraseña.
+  - **Postgres** con **RLS** (seguridad por fila), funciones y triggers.
+  - **Realtime**: chat, avisos y estados que se actualizan sin recargar.
+  - **Storage**: avatares, fotos de trabajos, evidencia de denuncias y acreditaciones.
+  - **Edge Functions** (Deno): MercadoPago y alta de admins del backoffice.
+  - **pg_cron**: vencimientos y confirmación automática.
+- **MercadoPago Checkout Pro**, con cuentas de prueba.
+- **Vercel**: `vercel.json` devuelve `index.html` en cualquier ruta (SPA).
 
-### Paleta de colores (tokens en `src/style.css`)
+### Colores (tokens en `src/style.css`)
 | Token | Hex | Uso |
 |---|---|---|
 | `crema` | `#F9EFE5` | Fondo general |
-| `amarillo` | `#FEBD00` | Marca, FAB, CTAs destacados |
-| `terracota` | `#D87D4A` | Profesional, acciones secundarias, peligro |
-| `azul-medio` / `azul-gris` | `#518394` / `#546E7A` | Texto body, íconos |
-| `azul-acero` | `#375B8B` | Navegación, headers, CTA primario |
+| `amarillo` | `#FEBD00` | Marca, botón de publicar, acciones destacadas |
+| `terracota` | `#D87D4A` | Acciones secundarias y de peligro |
+| `azul-medio` | `#518394` | Texto secundario |
+| `azul-gris` | `#000000` | Bordes y detalles (casi siempre con transparencia) |
+| `azul-acero` | `#375B8B` | Barras, títulos y botón principal |
 | `dark` | `#1E2A35` | Texto principal |
 
-Tipografías: **Arvo** (títulos/wordmark) y **Montserrat** (cuerpo), cargadas desde Google Fonts en `index.html`.
+Cada color tiene su versión `-dark` para el hover. Tipografías: **Arvo** (títulos) y **Montserrat** (texto), de Google Fonts en `index.html`.
 
 ---
 
 ## 🚀 Cómo levantar el proyecto
 
-### Requisitos previos
+### Requisitos
 - **Node.js 20+** (recomendado 22) y **npm**.
-- Acceso al proyecto Supabase (las credenciales van en un archivo `.env`).
 
 ### 1) Variables de entorno
 
-Creá un archivo **`.env`** en la raíz de `zapp-app` con:
+El repo ya trae **`.env`** (web) y **`.env.android`** (APK) con la URL y la clave pública de Supabase del equipo: no hace falta crear nada. Para apuntar a otro proyecto de Supabase, copiar `.env.example` a **`.env.local`**, que pisa al `.env` y no se sube a git.
 
-```env
-VITE_SUPABASE_URL=https://gsdloypnhwsagdkkiwwo.supabase.co
-VITE_SUPABASE_ANON_KEY=sb_publishable_8vo6Cpl0YQdhzUW6ccaijQ_-N-X3Zgb
-```
+| Variable | Para qué |
+|---|---|
+| `VITE_SUPABASE_URL` | URL del proyecto de Supabase. |
+| `VITE_SUPABASE_ANON_KEY` | Clave pública (*publishable*) de Supabase. |
+| `VITE_APP_URL` | Solo el APK: dirección HTTPS de la web publicada. De ahí salen los links de referidos y de recuperación de contraseña, y la dirección a la que vuelve MercadoPago. |
+| `VITE_MAX_UNPUBLISHED_JOBS` | Opcional, solo desarrollo (en `.env.local`): trabajos finalizados sin publicar que se toleran antes de bloquear nuevos presupuestos. Por defecto 0. |
 
-> La **anon key** es pública (publishable) y está pensada para usarse en el cliente; la seguridad real la imponen las **RLS policies** en la base, no el ocultamiento de esta clave.
+> La clave pública está pensada para el navegador: la seguridad la ponen las **policies de RLS**. Los secretos (el Access Token de MercadoPago y la service role) viven en Supabase, nunca en un `.env` del frontend (ver `supabase/functions/README.md`).
 
-### 2) Instalar dependencias y correr
-
-```bash
-# Parado en la carpeta del proyecto:  c:\Users\Bruno\Desktop\davinci\zapp-app
-
-npm install        # instala dependencias
-
-npm run dev        # levanta el dev server (Vite) → http://localhost:5173
-
-npm run build      # build de producción (corre vue-tsc + vite build) → carpeta dist/
-
-npm run preview    # sirve el build de producción para probarlo localmente
-```
-
-### 3) Backoffice (proyecto aparte)
+### 2) Comandos
 
 ```bash
-# Parado en:  c:\Users\Bruno\Desktop\davinci\zapp-admin
-npm install
-npm run dev        # corre en otro puerto → http://localhost:5174
+npm install        # instala las dependencias
+npm run dev        # servidor de desarrollo → http://localhost:5173
+npm run build      # chequea los tipos (vue-tsc) y arma la web en dist/
+npm run preview    # sirve lo armado en dist/
 ```
 
-> El backoffice usa el **mismo `.env`** (misma URL y anon key de Supabase). Corre en el puerto **5174** para no chocar con la app (5173), y usa un `storageKey` distinto en el cliente Supabase para no pisar la sesión de la PWA en localhost.
+Para probar desde el celular, o volver de MercadoPago con HTTPS, se puede exponer el servidor con **ngrok**: `vite.config.ts` ya acepta esos dominios.
 
-### Verificación rápida del build
-```bash
-npx vue-tsc -b --noEmit   # chequea tipos sin generar archivos
-npm run build             # termina con "dist/sw.js" si todo salió bien
-```
+### 3) Backoffice
 
-### 4) App Android (APK) con Capacitor
+Está en su propio repo (`zapp-backoffice`) y corre en `http://localhost:5174`, con la misma base. Usa otra clave de sesión (`zapp-admin-auth`), así que la app y el backoffice pueden estar abiertos a la vez en `localhost` sin cerrarse la sesión uno al otro.
 
-La misma base de código se empaqueta como app Android con [Capacitor](https://capacitorjs.com) (WebView nativo). **La PWA no cambia**: el build normal (`npm run dev` / `npm run build`) sigue igual; el APK usa su propio modo de build (`--mode android`), sin service worker.
+---
 
-**Qué es distinto en la app nativa** (todo concentrado en [`src/lib/platform.ts`](src/lib/platform.ts) y [`src/lib/native.ts`](src/lib/native.ts); en el navegador cada helper hace lo de siempre):
+## 📱 App Android (APK)
+
+La misma base de código se arma como app Android con [Capacitor](https://capacitorjs.com) (WebView nativo). **La PWA no cambia**: el build normal sigue igual y el APK usa su propio modo (`--mode android`), sin service worker.
+
+**Qué cambia en la app nativa.** Todo está en [`src/lib/platform.ts`](src/lib/platform.ts) y [`src/lib/native.ts`](src/lib/native.ts); en el navegador cada función hace lo de siempre.
 
 | Tema | Navegador / PWA | App Android |
 |---|---|---|
 | Dirección pública (`appOrigin()`) | `window.location.origin` | `VITE_APP_URL` (en el APK `origin` es `https://localhost`) |
-| Pago MercadoPago (`openCheckout()`) | Redirige la pestaña | Chrome Custom Tab; al volver consulta el estado del pago |
-| Compartir (`shareLink()`) | `navigator.share` o copiar link | Menú nativo de Android (plugin Share) |
-| Links `zapp://ruta` | — | Abren la app y navegan a `/ruta` |
+| Pago con MercadoPago (`openCheckout()`) | Redirige la pestaña | Chrome Custom Tab; al volver consulta el estado del pago |
+| Compartir (`shareLink()`) | `navigator.share` o copiar el link | Menú nativo de Android (plugin Share) |
+| Links `zapp://ruta` | — | Abren la app y van a `/ruta` |
 
-**Requisitos:** Android Studio (trae el JDK y el SDK). Variable opcional `VITE_APP_URL` en `.env` (ver `.env.example`).
+**Requisitos:** Android Studio (trae el JDK y el SDK).
 
 ```bash
-npm run build:android     # type-check + build web (modo android) + cap sync
+npm run build:android     # chequea tipos + build web (modo android) + cap sync
 npm run android:open      # abre el proyecto en Android Studio (Run ▶ para probar)
-
-# APK debug por línea de comandos (PowerShell, rutas de Windows):
-#   $env:JAVA_HOME="C:\Program Files\Android\Android Studio\jbr"
-#   cd android; .\gradlew assembleDebug
-# Resultado: android/app/build/outputs/apk/debug/app-debug.apk
 ```
 
-> `android/local.properties` lo crea Android Studio (o a mano: `sdk.dir=C:/Users/<vos>/AppData/Local/Android/Sdk`, **con barras normales**). No se versiona.
+APK de prueba por línea de comandos (PowerShell):
 
-**Íconos y splash:** salen de `assets/` (`icon-only`, `icon-foreground`, `icon-background`, `splash`). Para regenerar: `npx capacitor-assets generate --android --assetPath assets`.
+```powershell
+$env:JAVA_HOME="C:\Program Files\Android\Android Studio\jbr"
+cd android; .\gradlew assembleDebug
+# Queda en android/app/build/outputs/apk/debug/app-debug.apk
+```
+
+> `android/local.properties` lo crea Android Studio (o a mano: `sdk.dir=C:/Users/<vos>/AppData/Local/Android/Sdk`, **con barras normales**). No se sube a git.
+
+**Íconos y splash:** salen de `assets/` (`icon-only`, `icon-foreground`, `icon-background`, `splash`, `splash-dark`). Para regenerarlos: `npx capacitor-assets generate --android --assetPath assets`.
 
 **Pendiente antes de publicar en Google Play:**
-- **Volver de MercadoPago directo a la app (App Links):** necesita un dominio HTTPS propio. Agregar el dominio al `AndroidManifest.xml` (`autoVerify`) y publicar `/.well-known/assetlinks.json`. Mientras tanto, al cerrar la pestaña de pago la app consulta el estado del pago sola.
-- **Firmar el APK/AAB de release** (keystore propio; Google Play pide AAB: `.\gradlew bundleRelease`).
+- **Volver de MercadoPago directo a la app (App Links):** necesita un dominio HTTPS propio, agregarlo al `AndroidManifest.xml` (`autoVerify`) y publicar `/.well-known/assetlinks.json`. Mientras tanto, al cerrar la pestaña de pago la app consulta el estado del pago sola.
+- **Firmar el APK/AAB de release** con un keystore propio (Google Play pide AAB: `.\gradlew bundleRelease`).
 - **Premium en Google Play:** Google suele exigir Play Billing para suscripciones digitales; hoy el Premium se cobra con MercadoPago.
-- **Notificaciones push** (FCM): no están implementadas ni en la PWA.
-- Si se usa el link de recuperación de contraseña desde la app, agregar `VITE_APP_URL` a las *Redirect URLs* de Supabase Auth.
+- Para usar el link de recuperación de contraseña desde la app, agregar `VITE_APP_URL` a las *Redirect URLs* de Supabase Auth.
 
 ---
 
-## ✅ Funcionalidades implementadas
+## ✅ Funcionalidades
 
-### 🔐 Autenticación (módulo `auth`)
-- **Registro con wizard por rol**: el usuario elige si es Cliente o Profesional; el profesional carga rubros, título/matrícula, etc.
-- **Login** con email + password.
-- **Reset de contraseña**.
-- **Guards de ruta**: cada ruta declara `meta: { requiresAuth, role }`. El router redirige según el rol (cliente vs profesional) y bloquea accesos cruzados.
+### 🔐 Ingreso y registro (`auth`)
+- **Registro en pasos según el tipo de cuenta**: datos personales, ubicación en el mapa y, para profesionales, rubros y acreditación con foto. En el primer paso avisa si el email o el DNI ya están en otra cuenta.
+- **Desde la landing**: `?role=client` o `?role=professional` marca el tipo de cuenta, y `?redirect=` lleva, después de ingresar o registrarse, a la pantalla a la que iba (solo rutas de la propia app).
+- **Ingreso** y **recuperación de contraseña**.
+- **Rutas protegidas**: cada ruta declara `meta: { requiresAuth, role }` y el router manda a cada uno a su lado.
+- **Cuenta bloqueada** desde el backoffice: la app cierra la sesión en el momento y muestra el motivo en el ingreso.
+- **Instalar la app**: pantalla `/install` (Android, computadora e iPhone) y aviso debajo de la barra cuando se usa desde el navegador.
 
-### 👤 Lado Cliente (módulos `jobs`, `profiles`, `plans`)
-- **Publicar un trabajo** (`CreateJobView`): título, descripción, rubro, urgencia (urgente / esta semana / flexible), hasta 3 fotos y ubicación por GPS (mapa Leaflet).
-- **Mis solicitudes** (`ClientJobsView`): lista de trabajos publicados con estado (badge), filtros (pendiente/en proceso/finalizado/cancelado) y contador de presupuestos.
-- **En curso** (`ClientInProgressView`): sub-tabs "En proceso" / "Finalizado".
-- **Detalle del trabajo + presupuestos** (`ClientJobDetailView`): lista de presupuestos recibidos con avatar, rating, distancia (cálculo Haversine), precio y mensaje; ordenable por relevancia/precio/distancia/rating.
-- **Flujo de aceptar y pagar** (5 pantallas): ver perfil del profesional → confirmar presupuesto → elegir método de pago → **pago aprobado (simulado, tipo MercadoPago)**. Al pagar se asigna el profesional, se rechazan los otros presupuestos y se crea la conversación de chat.
-- **Solicitud directa** (`DirectRequestView`): contratar a un profesional puntual sin publicar al feed.
-- **Buscar profesionales** (`SearchView`): búsqueda por oficio/nombre, filtro por rubro.
-- **Perfil público del profesional** (`ProfessionalPublicProfileView`): datos, rating, galería de trabajos.
-- **Límite del plan Free**: máximo **2 trabajos activos**; al tocar "+" estando en el límite se abre el modal Premium.
-- **Calificar al profesional** al finalizar (modal de review con estrellas).
-- **Cancelar** y **denunciar** trabajos (con modales de motivo).
+### 👤 Cliente (`jobs`, `profiles`, `favorites`)
+- **Publicar un trabajo**: título, descripción, rubro, urgencia (urgente, esta semana o sin urgencia), ubicación y hasta 3 fotos.
+- **Mis solicitudes** y **En curso**, con filtros por estado y cantidad de presupuestos.
+- **Presupuestos recibidos**: calificación, distancia, precio, mensaje y fecha y hora estimadas; se ordenan por relevancia, precio, distancia o calificación.
+- **Aceptar y pagar**: confirmar el presupuesto, ver el resumen (comisión y descuento por referidos) y pagar con MercadoPago. Hay pantallas de pago aprobado, pendiente y rechazado.
+- **Pedido directo** a un profesional, sin publicarlo para todos (Premium).
+- **Buscar profesionales** por oficio o nombre y guardarlos en **favoritos**.
+- **Perfil público del profesional**: rubros, calificación, galería de antes y después, y acreditaciones.
+- **Confirmar** que el trabajo terminó, **calificar**, **cancelar** (con devolución) y **denunciar**.
+- **Plan gratis**: hasta 2 trabajos publicados a la vez; al llegar al límite aparece la invitación a Premium.
 
-### 🔧 Lado Profesional (módulos `jobs`, `quotes`, `profiles`)
-- **Feed de trabajos** (`ProfessionalFeedView`): trabajos disponibles filtrados por rubro/zona.
-- **Detalle del trabajo + enviar presupuesto** (`ProfessionalJobDetailView` + `SendQuoteModal`).
-- **Mis presupuestos** (`ProfessionalQuotesView`): lista unificada de presupuestos enviados + trabajos asignados, con estado (pendiente/aceptado/en proceso/finalizado/cancelado/rechazado).
-- **Finalizar trabajo** (`FinishJobView`): subir fotos y mensaje de cierre.
-- **Calificar al cliente** (`RateClientView`).
-- **Perfil profesional** (`ProfessionalProfileView`): rubros, galería (portfolio), título/matrícula, avatar.
-- **Cancelar** y **denunciar** trabajos/clientes.
+### 🔧 Profesional (`jobs`, `quotes`, `profiles`, `earnings`)
+- **Inicio** con los trabajos de sus rubros y los pedidos directos.
+- **Enviar presupuesto** con precio, mensaje, fecha y hora. Solo puede el profesional **verificado** por el backoffice; si no lo está, la app le explica por qué.
+- **Mis presupuestos**: enviados y trabajos asignados, con su estado.
+- **Finalizar el trabajo** con fotos y mensaje, **calificar al cliente** y **contar su versión** si lo denuncian.
+- **Perfil**: datos y foto, rubros (1 en el plan gratis y hasta 10 con Premium; los de más se pausan si vence el Premium), galería y **acreditaciones** (cargarlas, ver si están en revisión, aprobadas, rechazadas o vencidas, y volver a subir una rechazada).
+- **Mis ganancias**: lo que está en garantía, lo disponible y los **retiros** a CVU, CBU (con dígitos verificadores) o alias.
 
-### 💬 Chat (módulo `chat`)
-- **Conversaciones en tiempo real** entre cliente y profesional (Supabase Realtime).
-- Lista de conversaciones + ventana de chat con header (avatar, nombre, "En línea").
-- **Banner de presupuesto acordado** dentro del chat (muestra el monto y un botón "Continuar" al detalle del trabajo).
-- Mensajes marcados como leídos automáticamente.
+### 💬 Chat y avisos (`chat`)
+- **Chat en tiempo real** por trabajo, desde que se confirma el pago: leído y no leído, y el estado del trabajo en la lista de conversaciones.
+- **Campana** con los mensajes nuevos y los **Avisos de Zapp** (`notification_queue`): denuncia resuelta, retiro transferido o rechazado, etc. Se marcan vistos al abrirla y se borran con la X.
+- Los estados de trabajos, presupuestos, pagos y Premium se actualizan **sin recargar** (Supabase Realtime, `useLiveRefresh`).
 
-### 💎 Planes (módulo `plans`)
-- Pantalla de planes Free vs Premium.
-- La lógica de Premium se evalúa como: `is_premium === true` **o** tener una suscripción activa con `price > 0`.
-- Premium debería estar respaldado por una **suscripción real** (`user_subscriptions`); el campo `is_premium` es un **espejo denormalizado** que en producción mantendría un webhook de MercadoPago.
+### 💎 Planes y referidos (`plans`, `referrals`)
+- **Premium** es un pase de **30 días** que se paga con MercadoPago. Se puede cancelar y sigue activo hasta que vence; el vencimiento lo hace la base sola (`pg_cron`). Da más rubros, trabajos ilimitados, pedido directo y una comisión menor.
+- `profiles.is_premium` lo mantiene la base cuando se acredita el pago: el usuario no puede cambiárselo desde la app (`supabase/sql/07`).
+- **Referidos**: cada usuario tiene su código y su link. Quien se registra con él recibe un 10 % de descuento en un trabajo (cliente) o un trabajo sin comisión (profesional), y quien invitó gana su beneficio cuando el invitado completa su primer trabajo. Los beneficios se aplican solos en el próximo pago.
 
 ---
 
-## 🗄️ Toda la parte de Supabase
+## 💳 Pagos con MercadoPago
 
-Todo el backend vive en un único proyecto Supabase:
+La integración es **Checkout Pro** y la parte con el Access Token secreto vive en **Edge Functions** de Supabase (`supabase/functions/`):
 
-- **Project ref**: `gsdloypnhwsagdkkiwwo`
-- **URL**: `https://gsdloypnhwsagdkkiwwo.supabase.co`
+| Function | Qué hace |
+|---|---|
+| `create-preference` | Arma el pago del **Premium**. |
+| `create-job-preference` | Arma el pago de un **trabajo** (monto leído de la base, comisión y beneficios de referidos). |
+| `mp-webhook` | Recibe el aviso de MercadoPago, verifica el pago y lo aplica: activa el Premium o pone el pago del trabajo en garantía y lo pasa a "en curso". |
+| `refund-job-payment` | Devuelve el pago de un trabajo cancelado (si sigue en garantía). |
+| `create-admin` | No es de pagos: da de alta admins del backoffice. |
 
-### Cliente Supabase en el código
+**Pago de un trabajo, paso a paso:** `pending` → MercadoPago lo aprueba → `approved` (en garantía, trabajo en curso y chat abierto) → el cliente confirma o pasan 3 días → `released` (disponible en "Mis ganancias") → el profesional pide el retiro y el equipo lo transfiere desde el backoffice. Si se cancela antes, el pago pasa a `refunded`.
 
-`src/lib/supabase.ts` crea el cliente con `createClient(url, anonKey)` y `persistSession: true` (la sesión se guarda en `localStorage`). El backoffice hace lo mismo pero con un `storageKey` propio (`zapp-admin-auth`) para no compartir sesión con la app en localhost.
+MercadoPago vuelve a la misma dirección desde la que se pagó (`return_origin`), así cada uno vuelve con su sesión. Los secretos, el despliegue y el detalle de cada función están en **[`supabase/functions/README.md`](supabase/functions/README.md)**.
+
+---
+
+## 🗄️ Supabase
+
+Todo el backend vive en un único proyecto de Supabase (ref `gsdloypnhwsagdkkiwwo`). `src/lib/supabase.ts` crea el cliente con la sesión guardada en `localStorage`.
+
+### Cambios de base de datos
+
+Los cambios hechos desde que arrancó el proyecto están en **`supabase/sql/`**, numerados del 01 al 22, cada uno con su rollback. Se corren **a mano y en orden** desde el SQL Editor. Qué hace cada uno, de qué depende y si ya está aplicado está en **[`supabase/sql/README.md`](supabase/sql/README.md)**.
+
+`supabase-setup.sql`, en la raíz, es lo primero que se corrió: las policies de RLS de las tablas originales, la columna `dni`, el Realtime de los mensajes y el bucket `avatars`.
 
 ### Tablas (schema `public`)
 
-> Los tipos TypeScript de todas estas tablas están en [`src/types/database.ts`](src/types/database.ts) (mantenidos a mano).
+> Los tipos TypeScript de las tablas que usa la app están en [`src/types/database.ts`](src/types/database.ts), escritos a mano.
 
-**Datos de la app:**
-
-| Tabla | Para qué |
-|---|---|
-| `profiles` | Datos de cada usuario (cliente o profesional). Su `id` = `auth.users.id`. Incluye rol, rating, ubicación, galería, flags premium/bloqueo. |
-| `service_categories` | Catálogo de rubros (electricista, plomero…). |
-| `jobs` | Trabajos publicados por clientes. Incluye estado, ubicación, fotos, profesional seleccionado, fotos de finalización. |
-| `job_quotes` | Presupuestos que los profesionales envían a un trabajo. |
-| `conversations` | Una conversación de chat por (trabajo + cliente + profesional). |
-| `messages` | Mensajes individuales del chat. **Realtime activado.** |
-| `reviews` | Calificaciones (estrellas + comentario) entre cliente y profesional. |
-| `professional_services` | Relación N:N entre profesionales y los rubros que ofrecen. |
-| `portfolio_items` | Galería "antes/después" de trabajos del profesional. |
-| `plans` | Catálogo de planes (Free/Premium) con sus límites. |
-| `user_subscriptions` | Suscripción de un usuario a un plan. |
-| `platform_settings` | Configuración global (ej. `platform_fee_percent`). |
-
-**Tablas que usa el backoffice (moderación):**
+**De la app:**
 
 | Tabla | Para qué |
 |---|---|
-| `roles` | Catálogo de roles administrativos (`admin`, `super_admin`). |
-| `user_roles` | Qué usuario tiene qué rol administrativo. **Es lo que da acceso al backoffice.** |
-| `reports` | Denuncias entre usuarios (denunciante, denunciado, motivo, evidencia). |
-| `notification_queue` | Avisos a los usuarios (denuncia resuelta, retiro transferido o rechazado…). Se ven en la campana de la app (`supabase/sql/17`); el envío push está pendiente. |
-| `admin_audit_log` | Registro de acciones de los administradores. |
-| `push_tokens` | Tokens de dispositivos para notificaciones push *(pendiente de uso real)*. |
+| `profiles` | Datos de cada usuario. Su `id` es el de `auth.users`. Incluye tipo de cuenta, calificación, ubicación, Premium, verificación y bloqueo. |
+| `service_categories` | Rubros (12). |
+| `professional_services` | Qué rubros ofrece cada profesional. |
+| `jobs` | Trabajos: estado, ubicación, fotos, profesional elegido, fotos y mensaje de cierre. |
+| `job_quotes` | Presupuestos, con fecha y hora estimadas. |
+| `conversations` / `messages` | Chat: una conversación por trabajo y sus mensajes (en tiempo real). |
+| `reviews` | Calificaciones entre cliente y profesional. |
+| `portfolio_items` | Galería de antes y después del profesional. |
+| `certifications` | Acreditaciones del profesional (matrícula, certificación, etc.) y su revisión. |
+| `favorite_professionals` | Favoritos del cliente. |
+| `job_payments` | Pagos de trabajos: monto, comisión, neto del profesional y estado (garantía, liberado, devuelto). |
+| `withdrawal_requests` | Pedidos de retiro de los profesionales. |
+| `plans` / `user_subscriptions` / `subscription_payments` | Planes, suscripciones Premium y sus pagos. |
+| `referral_codes` / `referrals` / `user_benefits` | Códigos de referidos, invitaciones y beneficios. |
+| `platform_settings` | Comisión de Zapp (plan gratis y Premium). |
 
-> ⚠️ **Dependencia circular conocida**: `jobs.accepted_quote_id` apunta a `job_quotes`, y `job_quotes.job_id` apunta a `jobs`. Por eso, para borrar presupuestos primero hay que poner en NULL `jobs.accepted_quote_id` (ver `db/cleanup_keep_admins.sql`).
+**Del backoffice** (la app lee algunas):
+
+| Tabla | Para qué |
+|---|---|
+| `roles` / `user_roles` | Roles del equipo (`admin`, `super_admin`). **Es lo que da acceso al backoffice.** |
+| `reports` | Denuncias: quién, a quién, sobre qué trabajo, motivo y evidencia. |
+| `notification_queue` | Avisos a los usuarios. Se ven en la campana de la app (`supabase/sql/17`); el envío push está pendiente. |
+| `admin_audit_log` | Registro de lo que hacen los admins. |
+| `push_tokens` | Tokens para notificaciones push *(todavía sin uso)*. |
+
+> ⚠️ **Referencia circular**: `jobs.accepted_quote_id` apunta a `job_quotes` y `job_quotes.job_id` apunta a `jobs`. Para borrar presupuestos, primero hay que poner en NULL `jobs.accepted_quote_id`.
 
 ### Storage (buckets)
 
 | Bucket | Contenido |
 |---|---|
 | `avatars` | Fotos de perfil. |
-| `job-photos` | Fotos de los trabajos (problema + finalización). |
-| `reports` | Evidencia adjunta a denuncias. |
-| `licenses` | Matrículas/licencias de profesionales. |
+| `job-photos` | Fotos de los trabajos (del pedido y del cierre). |
+| `reports` | Evidencia de las denuncias. |
+| `licenses` | Fotos de las acreditaciones. |
 
-> Supabase **bloquea el borrado directo** de `storage.objects` por SQL (trigger `protect_delete`). Para vaciar un bucket: usar **Storage → Empty bucket** en el dashboard, o la Storage API.
+> Supabase **no deja borrar** `storage.objects` por SQL (trigger `protect_delete`). Para vaciar un bucket: **Storage → Empty bucket** en el panel, o la Storage API.
 
 ### Auth
+- Email y contraseña. Cada usuario de `auth.users` tiene su fila en `public.profiles` con el mismo `id`.
+- **Nunca crear usuarios de auth con SQL**: rompe las identidades y el ingreso. Crearlos desde el panel o por la API.
+- **Borrarlos** por SQL sí es seguro (la cascada limpia identidades y sesiones), pero lo más prolijo es desde Authentication → Users.
 
-- Login/registro con **email + password**.
-- Cada usuario de `auth.users` tiene su fila espejo en `public.profiles` (mismo `id`).
-- **Nunca crear usuarios de auth por SQL crudo** → rompe identities/logins. Crearlos siempre desde el dashboard o por la API.
-- **Borrar** usuarios por SQL sí es seguro (cascada limpia identities/sesiones), pero lo más prolijo es desde Authentication → Users.
+### RLS
+La seguridad está en las policies de cada tabla. Algo a tener en cuenta: **un UPDATE que la RLS no deja pasar responde 204 con 0 filas, sin error.** Por eso el código pide `.select()` después de actualizar y controla que haya vuelto la fila.
 
-### RLS (Row Level Security)
-
-La seguridad real está en las policies de cada tabla. Detalle importante ya detectado:
-- **UPDATE bloqueado por RLS devuelve 204 + 0 filas (falla silenciosa).** Pasó con cancelar/finalizar trabajo cuando el profesional asignado no tenía permiso de UPDATE sobre `jobs`. Se mitiga con la policy `jobs: profesional asignado actualiza` (`USING/WITH CHECK auth.uid() = selected_professional_id`) y, en el código, validando el row-count con `.select()`.
-
-### Script de limpieza incluido
-
-`db/cleanup_keep_admins.sql` vacía todos los datos transaccionales y deja **solo a los administradores**. Es idempotente, transaccional y resistente a tablas inexistentes (usa `to_regclass`). Útil para resetear el entorno antes de una demo.
-
-### Generar tipos TS reales (opcional, pendiente)
+### Tipos generados (opcional)
 ```bash
 npx supabase gen types typescript --project-id gsdloypnhwsagdkkiwwo > src/types/supabase.ts
 ```
 
 ---
 
-## 🛡️ El backoffice (zapp-admin) y cómo se usa
+## 🛡️ El backoffice
 
-El backoffice es una **web aparte** (no PWA) para que los administradores moderen la plataforma. Vive en `c:\Users\Bruno\Desktop\davinci\zapp-admin`, corre en `http://localhost:5174` y usa **la misma base Supabase** que la app.
+Es una **web aparte** (`zapp-backoffice`, no es PWA) para el equipo de Zapp. Usa la misma base y corre en `http://localhost:5174`. El detalle de cada pantalla está en su README.
 
-### Cómo funciona el acceso (importante)
+### Acceso
+El ingreso del backoffice controla **dos cosas**, y `profiles` no es una de ellas:
 
-El login del backoffice valida **dos cosas**, y `profiles` **no** es una de ellas:
+1. **`auth.users`**: la contraseña (el mismo Auth que la app).
+2. **`user_roles`**: que tenga el rol `admin` o `super_admin` vigente. Si no lo tiene, lo rechaza y cierra la sesión.
 
-1. **`auth.users`** → la contraseña (mismo sistema de auth que la app).
-2. **`user_roles`** → que el usuario tenga rol `admin` o `super_admin`. Si no lo tiene, lo **rechaza y desloguea**.
+Por eso un admin puede **no tener fila en `profiles`** y entrar igual: `profiles` solo se usa para mostrar su nombre.
 
-> Por eso un administrador puede **no tener fila en `profiles`** y aun así entrar: `profiles` se usa solo para mostrar su nombre, con fallback al email. Borrar el perfil de app de un admin **no** le quita el acceso al backoffice, siempre que se conserven sus filas en `auth.users` y `user_roles`.
+### Alta de admins
+- Los admins **no se registran desde la app**. Un **super_admin** los da de alta por email desde la pantalla **Administradores**, con la Edge Function **`create-admin`**:
+  - si el email ya tiene cuenta, le agrega el rol `admin` (o se lo renueva si estaba vencido);
+  - si no, le manda una **invitación** con un link a **Creá tu contraseña** (`/set-password` del backoffice);
+  - si la cuenta nunca entró, la vuelve a mandar.
+- La dirección `…/set-password` del backoffice tiene que estar en **Authentication → URL Configuration → Redirect URLs**.
+- Con `supabase/sql/22`, desde la API ningún admin puede darse ni cambiar roles: darlo lo hace solo `create-admin` y sacarlo, solo un super_admin (y solo el rol `admin`).
 
-### Cómo se crean los admins
-
-- Los admins **no se registran desde la PWA**.
-- Un **super_admin** otorga el rol `admin` a un usuario ya existente desde la pantalla **Admins** (por email).
-- Crear un admin nuevo desde cero requiere una **Edge Function con `service_role`** → **pendiente**.
-
-### Qué se puede hacer en el backoffice
+### Qué se hace en el backoffice
 
 | Pantalla | Función |
 |---|---|
-| **Resumen** | Clientes, profesionales, bloqueados, denuncias pendientes, retiros por transferir, reembolsos pendientes, lo ganado por Zapp en el mes, Premium activos y acreditaciones. |
-| **Usuarios** | Lista con filtros (rol, estado, última conexión y búsqueda). Detalle con **bloquear/desbloquear**: se escribe un motivo que el usuario ve, y la app lo saca en el momento. |
-| **Validación de perfil y certificaciones** | Aprobar o rechazar acreditaciones y perfiles; las vencidas se marcan y, al aprobar la renovada, el perfil se vuelve a verificar. |
-| **Denuncias** | Una fila por trabajo, con la denuncia del cliente y la versión del profesional. Con el pago en garantía se decide **liberarlo** al profesional o **devolverlo** al cliente (bloqueo opcional); sin pago, **desestimar** o **bloquear**. |
-| **Retiros** | Pedidos de retiro de los profesionales: copiar el CVU o alias, marcar como transferido o rechazar con motivo. |
-| **Pagos y comisiones** | Pagos de trabajos y lo que gana Zapp por período, **reembolsos pendientes** con botón para reintentar, y cambio de la comisión (plan gratis y Premium). |
+| **Resumen** | Usuarios, bloqueados, denuncias pendientes, retiros por transferir, reembolsos pendientes, lo ganado en el mes, Premium activos y acreditaciones por revisar. |
+| **Usuarios** | Lista con filtros y detalle con **bloquear o desbloquear** con motivo (la app saca al usuario en el momento). |
+| **Validación de perfil y certificaciones** | Aprobar o rechazar acreditaciones y perfiles. |
+| **Denuncias** | Por trabajo, con la denuncia del cliente y la versión del profesional. Con el pago en garantía se **libera** al profesional o se **devuelve** al cliente; sin pago, se **desestima** o se **bloquea**. |
+| **Retiros** | Copiar el CVU o alias y marcar como transferido, o rechazar con motivo. |
+| **Pagos y comisiones** | Pagos de trabajos, lo que gana Zapp, **reembolsos pendientes** (con botón para reintentar) y cambio de la comisión. |
 | **Premium** | Suscripciones activas, canceladas y vencidas, y lo cobrado. |
-| **Administradores** *(solo super_admin)* | Otorgar/revocar el rol admin a usuarios. |
-
-### Relación app ↔ backoffice
+| **Administradores** *(solo super_admin)* | Dar de alta admins por email y sacarles el rol. |
 
 ```
             ┌─────────────────────┐
-            │   Supabase (único)  │
-            │  Auth · DB · Storage│
+            │  Supabase (único)   │
+            │ Auth · DB · Storage │
+            │  Edge Functions     │
             └──────────┬──────────┘
-                       │  (misma base de datos)
+                       │  misma base
           ┌────────────┴────────────┐
           │                         │
-   ┌──────▼──────┐           ┌──────▼───────┐
-   │  zapp-app   │           │  zapp-admin  │
-   │   (PWA)     │           │ (backoffice) │
-   │   :5173     │           │   :5174      │
-   │ clientes y  │           │ admins       │
-   │ profesionales│          │ moderación   │
-   └─────────────┘           └──────────────┘
+   ┌──────▼───────┐          ┌──────▼──────────┐
+   │   zapp-pwa   │          │ zapp-backoffice │
+   │  (app, PWA)  │          │   (equipo)      │
+   │    :5173     │          │     :5174       │
+   └──────────────┘          └─────────────────┘
 ```
-
-El backoffice **modera lo que pasa en la app**: ve los usuarios/denuncias que genera la app, bloquea cuentas (la app debería desloguear y mostrar el motivo cuando `is_blocked = true`) y encola notificaciones.
 
 ---
 
-## 📊 Estado del proyecto: lo que está y lo que falta
+## 📊 Estado del proyecto
 
 ### ✅ Lo que está
-- App PWA completa: registro por rol, login, guards, instalable.
-- Flujo cliente: publicar trabajo, ver presupuestos, **aceptar + pagar (simulado)**, chat, calificar, cancelar, denunciar.
-- Flujo profesional: feed, presupuestos, finalizar trabajo, calificar, perfil con galería.
-- Chat en tiempo real con banner de presupuesto acordado.
-- Planes Free/Premium con límite de 2 trabajos activos en Free y gate Premium.
-- Backoffice: resumen, usuarios (bloqueo), acreditaciones, denuncias con decisión sobre el pago, retiros, pagos y comisiones, Premium y gestión de admins.
-- Build sin errores de tipos (`vue-tsc` + `vite build`).
+- App completa para clientes y profesionales: registro por tipo de cuenta, ingreso, instalable como PWA y como APK.
+- Flujo del cliente: publicar, pedido directo, recibir presupuestos, **pagar con MercadoPago** (pago en garantía), chat, confirmar, calificar, cancelar con devolución y denunciar.
+- Flujo del profesional: trabajos de sus rubros, presupuestos con fecha y hora, finalizar, calificar, contar su versión, ganancias y retiros.
+- Premium (pase de 30 días), referidos, favoritos, acreditaciones con vencimiento y avisos en la campana.
+- Backoffice: resumen, usuarios y bloqueo, acreditaciones, denuncias con decisión sobre el pago, retiros, pagos y comisiones, Premium y administradores.
+- Íconos como archivos, encabezados en orden y sin errores en la consola; build sin errores de tipos (`vue-tsc` + `vite build`).
 
-### ⚠️ Lo que falta o está pendiente / simulado
-- **Pago real**: hoy el pago es **simulado** (genera un número de operación tipo `#MP-…`). Falta integrar MercadoPago de verdad + webhook que actualice `user_subscriptions` y el espejo `is_premium`.
-- **Columna `dni`** en `profiles`: el código la usa, conviene confirmar que exista en el schema.
-- **RLS**: revisar/cerrar policies de todas las tablas (especialmente la de `jobs` para el profesional asignado, y las tablas nuevas del backoffice).
-- **Políticas de Storage** para los buckets `job-photos`, `reports`, `licenses`.
-- **Columnas de finalización** en `jobs` (`completion_photos`, `completion_message`) — confirmar que estén creadas.
-- **Notificaciones push reales**: los avisos de `notification_queue` se ven en la campana de la app, pero todavía no se mandan como push.
+### ⚠️ Lo que falta
+- **Notificaciones push**: los avisos se ven en la campana, pero todavía no llegan como push al celular.
+- **Comprobante descargable** del pago: "Ver mi comprobante" avisa que estará disponible próximamente.
+- **Lo que promete la tabla de planes y todavía no existe**: publicidad en el plan gratis, y alertas de trabajo y métricas para el profesional Premium.
+- **Para producción**: credenciales reales de MercadoPago (hoy es una cuenta de prueba), la dirección publicada en `RETURN_ORIGINS`, y las direcciones publicadas de la app y del `/set-password` del backoffice en las *Redirect URLs* de Supabase.
+- Revisar las policies de Storage de los buckets `job-photos`, `reports` y `licenses`.
+- Lo que falta para Google Play (ver [App Android](#-app-android-apk)).
+
+### Promesas para la tesis
+- [x] Integración con MercadoPago
+- [x] Sistema de referidos
+- [x] Chequeo de matrículas de profesionales
+- [ ] Notificaciones push (los avisos ya se ven en la campana; falta el envío push)
+
+### Pendientes
+- [ ] Pulir el sistema de publicidad (no hay anuncios en la app)
+- [x] Revisión de la experiencia de usuario
+- [x] Pantalla de notificaciones (campana con mensajes y avisos)
+- [ ] Pantalla de comprobante y descarga del archivo
 
 ---
 
 ## 📁 Estructura de carpetas
 
 ```
-zapp-app/
-├── db/
-│   └── cleanup_keep_admins.sql     # reset de datos conservando admins
+zapp-pwa/
+├── android/                        # proyecto Android de Capacitor
+├── assets/                         # ícono y splash del APK (fuente de capacitor-assets)
 ├── public/
-│   └── icons/                      # íconos PWA
+│   ├── favicon.svg
+│   └── icons/                      # íconos de la PWA
+├── supabase/
+│   ├── functions/                  # Edge Functions (MercadoPago y create-admin) + README
+│   └── sql/                        # cambios de base 01–22 con rollback + README
+├── supabase-setup.sql              # policies RLS iniciales, columna dni y bucket avatars
 ├── src/
-│   ├── lib/
-│   │   └── supabase.ts             # cliente Supabase
-│   ├── types/
-│   │   └── database.ts             # tipos de todas las tablas (a mano)
-│   ├── router/                     # rutas + guards de auth/rol
+│   ├── assets/
+│   │   ├── iconos/                 # un .svg por ícono (toman el color del texto)
+│   │   ├── marca/                  # patrón de Z, puntos, esquinas y pantalla de carga
+│   │   └── logo.svg
+│   ├── iconos.css                  # una clase por ícono: icono-<nombre>
+│   ├── style.css                   # Tailwind v4 + tokens @theme
+│   ├── lib/                        # cliente Supabase, Edge Functions, mensajes de error, web vs APK
+│   ├── router/                     # rutas y control de sesión y tipo de cuenta
 │   ├── layouts/                    # AuthLayout, ClientLayout, ProfessionalLayout
-│   ├── shared/                     # components, composables, utils reutilizables
-│   ├── style.css                   # Tailwind v4 + tokens @theme (paleta)
+│   ├── shared/                     # componentes, composables y utilidades comunes
+│   ├── types/
+│   │   └── database.ts             # tipos de las tablas (a mano)
 │   └── modules/
-│       ├── auth/                   # login, registro por rol, reset password
-│       ├── jobs/                   # trabajos: cliente (publicar, pagar) y profesional (feed, finalizar)
+│       ├── auth/                   # ingreso, registro, recuperar contraseña, instalar
+│       ├── jobs/                   # trabajos del cliente y del profesional, pagos
 │       ├── quotes/                 # presupuestos del profesional
-│       ├── chat/                   # conversaciones realtime
-│       ├── profiles/               # perfiles cliente/profesional, búsqueda, portfolio
-│       └── plans/                  # planes Free/Premium
-├── index.html                      # fonts (Arvo/Montserrat), meta PWA
-├── vite.config.ts                  # Vite + Tailwind + PWA
-└── .env                            # VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY (no se commitea)
+│       ├── chat/                   # chat, campana y avisos
+│       ├── profiles/               # perfiles, búsqueda, galería y acreditaciones
+│       ├── favorites/              # favoritos
+│       ├── plans/                  # planes y resultado del pago de Premium
+│       ├── referrals/              # referidos
+│       └── earnings/               # ganancias y retiros
+├── capacitor.config.ts             # configuración del APK
+├── index.html                      # fuentes y meta de la PWA
+├── vercel.json                     # SPA en Vercel
+├── vite.config.ts                  # Vite + Tailwind + PWA (y modo android)
+├── .env / .env.android             # URL y clave pública de Supabase (web y APK)
+└── .env.example                    # plantilla con todas las variables
 ```
 
-## [x] Lista de Promesas para la tesis
-[x] Integración con mercadopago
-[x] Sistema de refereidos
-[x] Chequeo de matrículas de profesionales
-[x] Notificaciones push
+## Íconos
 
-## [x] Lista de Pendientes
-[x] Pulir sistema ads on
-[x] Revisión experiencia de usuario
-[x] Pantalla de notificaciones
-[x] Pantalla de comprobante y descarga de archivo.
+Los íconos son archivos `.svg` en `src/assets/iconos` y se muestran con `<AppIcon name="..." :size="16" />`. El color lo toman del texto (`text-*`), así que cambian solos con los estados (activo, hover, deshabilitado). Si el ícono dice algo que no está escrito al lado, se le pasa `label` para el lector de pantalla. Para sumar uno:
+
+1. Guardar el archivo en `src/assets/iconos/<nombre>.svg` (trazo negro, `viewBox="0 0 24 24"`).
+2. Agregar su clase en `src/iconos.css`: `.icono-<nombre> { -webkit-mask-image: url(...); mask-image: url(...); }`.
+3. Sumar el nombre al tipo `IconName` de `src/shared/utils/icons.ts`.
+
+Los que llevan varios colores (logo, puntos, esquinas, pantalla de carga) van como `<img>` desde `src/assets` y `src/assets/marca`.
+
+## Créditos
+
+- Íconos basados en [Lucide](https://lucide.dev) (licencia ISC).
+- Tipografías Montserrat y Arvo, de Google Fonts (licencia SIL Open Font License).
 
 ---
 
-*Proyecto académico — Da Vinci. Marketplace Zapp (app PWA + backoffice). Bruno de Renzis - Axel Ian Cuz*
+*Proyecto académico — Da Vinci. Marketplace Zapp (app, backoffice y landing). Bruno de Renzis - Axel Ian Cuz*

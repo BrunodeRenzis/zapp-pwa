@@ -63,39 +63,6 @@ export function urgencyLabel(urgency: string): string {
   return map[urgency] ?? urgency
 }
 
-export function urgencyColor(urgency: string): string {
-  const map: Record<string, string> = {
-    urgente: 'text-red-600 bg-red-50',
-    esta_semana: 'text-terracota bg-orange-50',
-    flexible: 'text-azul-gris bg-crema-dark'
-  }
-  return map[urgency] ?? ''
-}
-
-export function jobStatusLabel(status: string): string {
-  const map: Record<string, string> = {
-    open: 'Abierto',
-    quoted: 'Con presupuestos',
-    accepted: 'Presupuesto aceptado',
-    in_progress: 'En curso',
-    completed: 'Completado',
-    cancelled: 'Cancelado'
-  }
-  return map[status] ?? status
-}
-
-export function jobStatusColor(status: string): string {
-  const map: Record<string, string> = {
-    open: 'text-azul-gris bg-slate-100',
-    quoted: 'text-amarillo-dark bg-yellow-50',
-    accepted: 'text-green-700 bg-green-50',
-    in_progress: 'text-azul-acero bg-blue-50',
-    completed: 'text-green-700 bg-green-50',
-    cancelled: 'text-red-600 bg-red-50'
-  }
-  return map[status] ?? ''
-}
-
 export function urgencyTextColor(urgency: string): string {
   const map: Record<string, string> = {
     urgente: 'text-terracota',
@@ -103,14 +70,4 @@ export function urgencyTextColor(urgency: string): string {
     flexible: 'text-green-600'
   }
   return map[urgency] ?? 'text-azul-medio'
-}
-
-export function quoteStatusLabel(status: string): string {
-  const map: Record<string, string> = {
-    pending: 'Pendiente',
-    accepted: 'Aceptado',
-    rejected: 'Rechazado',
-    withdrawn: 'Retirado'
-  }
-  return map[status] ?? status
 }
