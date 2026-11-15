@@ -105,7 +105,7 @@ El repo ya trae **`.env`** (web) y **`.env.android`** (APK) con la URL y la clav
 | `VITE_APP_URL` | Solo el APK: dirección HTTPS de la web publicada. De ahí salen los links de referidos y de recuperación de contraseña, y la dirección a la que vuelve MercadoPago. |
 | `VITE_MAX_UNPUBLISHED_JOBS` | Opcional, solo desarrollo (en `.env.local`): trabajos finalizados sin publicar que se toleran antes de bloquear nuevos presupuestos. Por defecto 0. |
 
-> La clave pública está pensada para el navegador: la seguridad la ponen las **policies de RLS**. Los secretos (el Access Token de MercadoPago y la service role) viven en Supabase, nunca en un `.env` del frontend (ver `supabase/functions/README.md`).
+> La clave pública está pensada para el navegador: la seguridad la ponen las **policies de RLS**. Los secretos (el Access Token de MercadoPago y la service role) viven en Supabase, nunca en un `.env` del frontend.
 
 ### 2) Comandos
 
@@ -202,14 +202,14 @@ cd android; .\gradlew assembleDebug
 
 ### 💎 Planes y referidos (`plans`, `referrals`)
 - **Premium** es un pase de **30 días** que se paga con MercadoPago. Se puede cancelar y sigue activo hasta que vence; el vencimiento lo hace la base sola (`pg_cron`). Da más rubros, trabajos ilimitados, pedido directo y una comisión menor; al profesional, además, le suma un plus en el orden de la búsqueda y de los presupuestos.
-- `profiles.is_premium` lo mantiene la base cuando se acredita el pago: el usuario no puede cambiárselo desde la app (`supabase/sql/07`).
+- `profiles.is_premium` lo mantiene la base cuando se acredita el pago: el usuario no puede cambiárselo desde la app (script SQL 07).
 - **Referidos**: cada usuario tiene su código y su link. Quien se registra con él recibe un 10 % de descuento en un trabajo (cliente) o un trabajo sin comisión (profesional), y quien invitó gana su beneficio cuando el invitado completa su primer trabajo. Los beneficios se aplican solos en el próximo pago.
 
 ---
 
 ## 💳 Pagos con MercadoPago
 
-La integración es **Checkout Pro** y la parte con el Access Token secreto vive en **Edge Functions** de Supabase (`supabase/functions/`):
+La integración es **Checkout Pro** y la parte con el Access Token secreto vive en **Edge Functions** de Supabase:
 
 | Function | Qué hace |
 |---|---|
@@ -221,7 +221,7 @@ La integración es **Checkout Pro** y la parte con el Access Token secreto vive 
 
 **Pago de un trabajo, paso a paso:** `pending` → MercadoPago lo aprueba → `approved` (en garantía, trabajo en curso y chat abierto) → el cliente confirma o pasan 3 días → `released` (disponible en "Mis ganancias") → el profesional pide el retiro y el equipo lo transfiere desde el backoffice. Si se cancela antes, el pago pasa a `refunded`.
 
-MercadoPago vuelve a la misma dirección desde la que se pagó (`return_origin`), así cada uno vuelve con su sesión. Los secretos, el despliegue y el detalle de cada función están en **[`supabase/functions/README.md`](supabase/functions/README.md)**.
+MercadoPago vuelve a la misma dirección desde la que se pagó (`return_origin`), así cada uno vuelve con su sesión. Las funciones usan como secretos de Supabase el Access Token de MercadoPago (`MERCADOPAGO_ACCESS_TOKEN`), `FRONTEND_URL` y, opcional, `RETURN_ORIGINS`.
 
 ---
 
@@ -231,13 +231,13 @@ Todo el backend vive en un único proyecto de Supabase (ref `gsdloypnhwsagdkkiww
 
 ### Cambios de base de datos
 
-Los cambios hechos desde que arrancó el proyecto están en **`supabase/sql/`**, numerados del 01 al 22, cada uno con su rollback. Se corren **a mano y en orden** desde el SQL Editor. Qué hace cada uno, de qué depende y si ya está aplicado está en **[`supabase/sql/README.md`](supabase/sql/README.md)**.
+Los cambios hechos desde que arrancó el proyecto se aplicaron con scripts SQL numerados del 01 al 22 (cada uno con su rollback), corridos a mano y en orden desde el SQL Editor. Todos están aplicados en la base.
 
 `supabase-setup.sql`, en la raíz, es lo primero que se corrió: las policies de RLS de las tablas originales, la columna `dni`, el Realtime de los mensajes y el bucket `avatars`.
 
-### Datos de demo (seed)
+### Fuera de este repo
 
-`npm run seed` vacía la base (conserva las cuentas del backoffice y los catálogos) y la carga con datos de demo: profesionales con foto, acreditaciones y galería, clientes y trabajos en todos los estados. Necesita la clave de servicio en un archivo local y pide confirmación antes de borrar. Cómo usarlo y qué carga: **[`supabase/seed/README.md`](supabase/seed/README.md)**. Las cuentas de la demo, con qué mostrar en cada una: **[`supabase/seed/CUENTAS.md`](supabase/seed/CUENTAS.md)**.
+El código de las Edge Functions, los scripts SQL 01–22 y el seed de datos de demo (con el cuadro de cuentas para presentar) se guardan aparte, en `zapp-supabase`. La app no los necesita para funcionar: usa el proyecto de Supabase, donde ya están la base y las funciones desplegadas. También quedan en el historial de git de este repo.
 
 ### Tablas (schema `public`)
 
@@ -269,7 +269,7 @@ Los cambios hechos desde que arrancó el proyecto están en **`supabase/sql/`**,
 |---|---|
 | `roles` / `user_roles` | Roles del equipo (`admin`, `super_admin`). **Es lo que da acceso al backoffice.** |
 | `reports` | Denuncias: quién, a quién, sobre qué trabajo, motivo y evidencia. |
-| `notification_queue` | Avisos a los usuarios. Se ven en la campana de la app (`supabase/sql/17`); el envío push está pendiente. |
+| `notification_queue` | Avisos a los usuarios. Se ven en la campana de la app (script SQL 17); el envío push está pendiente. |
 | `admin_audit_log` | Registro de lo que hacen los admins. |
 | `push_tokens` | Tokens para notificaciones push *(todavía sin uso)*. |
 
@@ -319,7 +319,7 @@ Por eso un admin puede **no tener fila en `profiles`** y entrar igual: `profiles
   - si no, le manda una **invitación** con un link a **Creá tu contraseña** (`/set-password` del backoffice);
   - si la cuenta nunca entró, la vuelve a mandar.
 - La dirección `…/set-password` del backoffice tiene que estar en **Authentication → URL Configuration → Redirect URLs**.
-- Con `supabase/sql/22`, desde la API ningún admin puede darse ni cambiar roles: darlo lo hace solo `create-admin` y sacarlo, solo un super_admin (y solo el rol `admin`).
+- Con el script SQL 22, desde la API ningún admin puede darse ni cambiar roles: darlo lo hace solo `create-admin` y sacarlo, solo un super_admin (y solo el rol `admin`).
 
 ### Qué se hace en el backoffice
 
@@ -392,10 +392,6 @@ zapp-pwa/
 ├── public/
 │   ├── favicon.svg
 │   └── icons/                      # íconos de la PWA
-├── supabase/
-│   ├── functions/                  # Edge Functions (MercadoPago y create-admin) + README
-│   ├── sql/                        # cambios de base 01–22 con rollback + README
-│   └── seed/                       # datos de demo: script, datos, fotos y README
 ├── supabase-setup.sql              # policies RLS iniciales, columna dni y bucket avatars
 ├── src/
 │   ├── assets/
