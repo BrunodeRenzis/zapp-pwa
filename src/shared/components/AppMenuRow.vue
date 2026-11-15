@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { RouteLocationRaw } from 'vue-router'
 import { TONE_SOFT, type Tone } from '@/shared/utils/tones'
+import AppIcon from './AppIcon.vue'
 
 withDefaults(defineProps<{
   to: RouteLocationRaw
@@ -24,13 +25,6 @@ withDefaults(defineProps<{
       <span class="block text-sm font-semibold text-dark">{{ title }}</span>
       <span v-if="subtitle" class="block text-xs text-azul-medio mt-0.5">{{ subtitle }}</span>
     </span>
-    <svg
-      aria-hidden="true"
-      width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-      stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
-      class="shrink-0 text-azul-medio/50"
-    >
-      <path d="M9 18l6-6-6-6" />
-    </svg>
+    <AppIcon name="chevron-right" :size="18" class="text-azul-medio/50" />
   </RouterLink>
 </template>

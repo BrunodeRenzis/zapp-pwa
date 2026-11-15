@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useRouter } from 'vue-router'
 import BrandDots from '@/shared/components/BrandDots.vue'
+import AppIcon from '@/shared/components/AppIcon.vue'
 
 const router = useRouter()
 </script>
@@ -10,9 +11,7 @@ const router = useRouter()
     <BrandDots position="bottom" />
 
     <div class="w-24 h-24 rounded-full bg-azul-acero flex items-center justify-center mb-6 shadow-[0_6px_20px_rgba(55,91,139,0.3)]">
-      <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M20 6L9 17l-5-5" />
-      </svg>
+      <AppIcon name="check-grueso" :size="44" class="text-white" />
     </div>
 
     <h1 class="text-xl font-bold text-dark mb-6">Denuncia enviada exitosamente</h1>

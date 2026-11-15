@@ -10,6 +10,7 @@ import StarRating from '@/shared/components/StarRating.vue'
 import AppSubHeader from '@/shared/components/AppSubHeader.vue'
 import AppTextarea from '@/shared/components/AppTextarea.vue'
 import { LIMITS } from '@/shared/utils/validation'
+import AppIcon from '@/shared/components/AppIcon.vue'
 
 const props = defineProps<{ id: string }>()
 const router = useRouter()
@@ -149,10 +150,7 @@ async function submit() {
         :disabled="!rating || submitting"
         @click="submit"
       >
-        <svg v-if="submitting" class="animate-spin h-4 w-4" viewBox="0 0 24 24" fill="none">
-          <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
-          <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-        </svg>
+        <AppIcon v-if="submitting" name="spinner" :size="16" class="animate-spin" />
         Enviar reseña
       </button>
     </div>

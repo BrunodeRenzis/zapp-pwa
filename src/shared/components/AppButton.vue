@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppIcon from './AppIcon.vue'
 type Variant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'danger-outline' | 'terracota'
 type Size = 'sm' | 'md' | 'lg'
 
@@ -37,10 +38,7 @@ const props = withDefaults(defineProps<{
       }
     ]"
   >
-    <svg v-if="loading" aria-hidden="true" class="animate-spin h-4 w-4 shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-      <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
-      <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-    </svg>
+    <AppIcon v-if="loading" name="spinner" :size="16" class="animate-spin" />
     <slot />
   </button>
 </template>

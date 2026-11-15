@@ -109,7 +109,7 @@ async function onCheckoutClosed() {
       <h2 class="text-base font-bold text-dark mb-3">Método de pago</h2>
       <div class="flex items-center gap-3 px-4 py-3 rounded-2xl border border-azul-acero bg-white">
         <span class="w-10 h-10 rounded-lg bg-azul-acero/10 flex items-center justify-center text-azul-acero shrink-0">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 5h20v14H2z M2 10h20" /></svg>
+          <AppIcon name="card-fino" :size="22" />
         </span>
         <div class="flex-1 min-w-0">
           <p class="font-semibold text-dark text-sm">MercadoPago</p>
@@ -127,10 +127,7 @@ async function onCheckoutClosed() {
         :disabled="paying"
         @click="pay"
       >
-        <svg v-if="paying" class="animate-spin h-4 w-4" viewBox="0 0 24 24" fill="none">
-          <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
-          <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-        </svg>
+        <AppIcon v-if="paying" name="spinner" :size="16" class="animate-spin" />
         {{ paying ? 'Redirigiendo a MercadoPago…' : 'Continuar con MercadoPago' }}
       </button>
     </div>

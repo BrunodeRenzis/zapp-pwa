@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useId } from 'vue'
+import AppIcon from './AppIcon.vue'
 
 defineProps<{
   title: string
@@ -26,15 +27,7 @@ const contentId = useId()
         <span class="block text-sm font-semibold text-dark">{{ title }}</span>
         <span v-if="subtitle" class="block text-xs text-azul-medio mt-0.5">{{ subtitle }}</span>
       </span>
-      <svg
-        aria-hidden="true"
-        width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-        stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
-        class="shrink-0 text-azul-medio transition-transform duration-200"
-        :class="open ? 'rotate-180' : ''"
-      >
-        <path d="M6 9l6 6 6-6" />
-      </svg>
+      <AppIcon name="chevron-down" :size="18" class="text-azul-medio transition-transform duration-200" :class="open ? 'rotate-180' : ''" />
     </button>
 
     <div

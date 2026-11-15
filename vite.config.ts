@@ -39,6 +39,9 @@ export default defineConfig(({ mode }) => {
     server: {
       allowedHosts: ['.ngrok-free.dev', '.ngrok-free.app']
     },
+    build: {
+      assetsInlineLimit: 0
+    },
     resolve: {
       alias: {
         '@': fileURLToPath(new URL('./src', import.meta.url))

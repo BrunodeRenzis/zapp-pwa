@@ -1,0 +1,94 @@
+@layer components {
+  .icono {
+    display: block;
+    flex-shrink: 0;
+    vertical-align: middle;
+    background-color: currentColor;
+    -webkit-mask-position: center;
+    mask-position: center;
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+    -webkit-mask-size: contain;
+    mask-size: contain;
+  }
+
+  .icono-alert-triangle { -webkit-mask-image: url("./assets/iconos/alert-triangle.svg"); mask-image: url("./assets/iconos/alert-triangle.svg"); }
+  .icono-arrow-left { -webkit-mask-image: url("./assets/iconos/arrow-left.svg"); mask-image: url("./assets/iconos/arrow-left.svg"); }
+  .icono-arrow-right { -webkit-mask-image: url("./assets/iconos/arrow-right.svg"); mask-image: url("./assets/iconos/arrow-right.svg"); }
+  .icono-arrows-up-down { -webkit-mask-image: url("./assets/iconos/arrows-up-down.svg"); mask-image: url("./assets/iconos/arrows-up-down.svg"); }
+  .icono-bell { -webkit-mask-image: url("./assets/iconos/bell.svg"); mask-image: url("./assets/iconos/bell.svg"); }
+  .icono-bolt { -webkit-mask-image: url("./assets/iconos/bolt.svg"); mask-image: url("./assets/iconos/bolt.svg"); }
+  .icono-camera { -webkit-mask-image: url("./assets/iconos/camera.svg"); mask-image: url("./assets/iconos/camera.svg"); }
+  .icono-camera-fino { -webkit-mask-image: url("./assets/iconos/camera-fino.svg"); mask-image: url("./assets/iconos/camera-fino.svg"); }
+  .icono-card-fino { -webkit-mask-image: url("./assets/iconos/card-fino.svg"); mask-image: url("./assets/iconos/card-fino.svg"); }
+  .icono-certification { -webkit-mask-image: url("./assets/iconos/certification.svg"); mask-image: url("./assets/iconos/certification.svg"); }
+  .icono-check { -webkit-mask-image: url("./assets/iconos/check.svg"); mask-image: url("./assets/iconos/check.svg"); }
+  .icono-check-circle { -webkit-mask-image: url("./assets/iconos/check-circle.svg"); mask-image: url("./assets/iconos/check-circle.svg"); }
+  .icono-check-grueso { -webkit-mask-image: url("./assets/iconos/check-grueso.svg"); mask-image: url("./assets/iconos/check-grueso.svg"); }
+  .icono-checks { -webkit-mask-image: url("./assets/iconos/checks.svg"); mask-image: url("./assets/iconos/checks.svg"); }
+  .icono-chevron-down { -webkit-mask-image: url("./assets/iconos/chevron-down.svg"); mask-image: url("./assets/iconos/chevron-down.svg"); }
+  .icono-chevron-right { -webkit-mask-image: url("./assets/iconos/chevron-right.svg"); mask-image: url("./assets/iconos/chevron-right.svg"); }
+  .icono-clipboard { -webkit-mask-image: url("./assets/iconos/clipboard.svg"); mask-image: url("./assets/iconos/clipboard.svg"); }
+  .icono-clipboard-list { -webkit-mask-image: url("./assets/iconos/clipboard-list.svg"); mask-image: url("./assets/iconos/clipboard-list.svg"); }
+  .icono-clock { -webkit-mask-image: url("./assets/iconos/clock.svg"); mask-image: url("./assets/iconos/clock.svg"); }
+  .icono-credit-card { -webkit-mask-image: url("./assets/iconos/credit-card.svg"); mask-image: url("./assets/iconos/credit-card.svg"); }
+  .icono-download { -webkit-mask-image: url("./assets/iconos/download.svg"); mask-image: url("./assets/iconos/download.svg"); }
+  .icono-external-link { -webkit-mask-image: url("./assets/iconos/external-link.svg"); mask-image: url("./assets/iconos/external-link.svg"); }
+  .icono-eye { -webkit-mask-image: url("./assets/iconos/eye.svg"); mask-image: url("./assets/iconos/eye.svg"); }
+  .icono-eye-off { -webkit-mask-image: url("./assets/iconos/eye-off.svg"); mask-image: url("./assets/iconos/eye-off.svg"); }
+  .icono-flag { -webkit-mask-image: url("./assets/iconos/flag.svg"); mask-image: url("./assets/iconos/flag.svg"); }
+  .icono-gift { -webkit-mask-image: url("./assets/iconos/gift.svg"); mask-image: url("./assets/iconos/gift.svg"); }
+  .icono-heart { -webkit-mask-image: url("./assets/iconos/heart.svg"); mask-image: url("./assets/iconos/heart.svg"); }
+  .icono-heart-relleno { -webkit-mask-image: url("./assets/iconos/heart-relleno.svg"); mask-image: url("./assets/iconos/heart-relleno.svg"); }
+  .icono-home { -webkit-mask-image: url("./assets/iconos/home.svg"); mask-image: url("./assets/iconos/home.svg"); }
+  .icono-home-fino { -webkit-mask-image: url("./assets/iconos/home-fino.svg"); mask-image: url("./assets/iconos/home-fino.svg"); }
+  .icono-hourglass { -webkit-mask-image: url("./assets/iconos/hourglass.svg"); mask-image: url("./assets/iconos/hourglass.svg"); }
+  .icono-image { -webkit-mask-image: url("./assets/iconos/image.svg"); mask-image: url("./assets/iconos/image.svg"); }
+  .icono-images { -webkit-mask-image: url("./assets/iconos/images.svg"); mask-image: url("./assets/iconos/images.svg"); }
+  .icono-info { -webkit-mask-image: url("./assets/iconos/info.svg"); mask-image: url("./assets/iconos/info.svg"); }
+  .icono-lock { -webkit-mask-image: url("./assets/iconos/lock.svg"); mask-image: url("./assets/iconos/lock.svg"); }
+  .icono-mail { -webkit-mask-image: url("./assets/iconos/mail.svg"); mask-image: url("./assets/iconos/mail.svg"); }
+  .icono-map-pin { -webkit-mask-image: url("./assets/iconos/map-pin.svg"); mask-image: url("./assets/iconos/map-pin.svg"); }
+  .icono-menu { -webkit-mask-image: url("./assets/iconos/menu.svg"); mask-image: url("./assets/iconos/menu.svg"); }
+  .icono-message { -webkit-mask-image: url("./assets/iconos/message.svg"); mask-image: url("./assets/iconos/message.svg"); }
+  .icono-more { -webkit-mask-image: url("./assets/iconos/more.svg"); mask-image: url("./assets/iconos/more.svg"); }
+  .icono-plus-grueso { -webkit-mask-image: url("./assets/iconos/plus-grueso.svg"); mask-image: url("./assets/iconos/plus-grueso.svg"); }
+  .icono-rubro-aire { -webkit-mask-image: url("./assets/iconos/rubro-aire.svg"); mask-image: url("./assets/iconos/rubro-aire.svg"); }
+  .icono-rubro-albanil { -webkit-mask-image: url("./assets/iconos/rubro-albanil.svg"); mask-image: url("./assets/iconos/rubro-albanil.svg"); }
+  .icono-rubro-carpintero { -webkit-mask-image: url("./assets/iconos/rubro-carpintero.svg"); mask-image: url("./assets/iconos/rubro-carpintero.svg"); }
+  .icono-rubro-cerrajero { -webkit-mask-image: url("./assets/iconos/rubro-cerrajero.svg"); mask-image: url("./assets/iconos/rubro-cerrajero.svg"); }
+  .icono-rubro-electricista { -webkit-mask-image: url("./assets/iconos/rubro-electricista.svg"); mask-image: url("./assets/iconos/rubro-electricista.svg"); }
+  .icono-rubro-fumigador { -webkit-mask-image: url("./assets/iconos/rubro-fumigador.svg"); mask-image: url("./assets/iconos/rubro-fumigador.svg"); }
+  .icono-rubro-gasista { -webkit-mask-image: url("./assets/iconos/rubro-gasista.svg"); mask-image: url("./assets/iconos/rubro-gasista.svg"); }
+  .icono-rubro-generico { -webkit-mask-image: url("./assets/iconos/rubro-generico.svg"); mask-image: url("./assets/iconos/rubro-generico.svg"); }
+  .icono-rubro-herrero { -webkit-mask-image: url("./assets/iconos/rubro-herrero.svg"); mask-image: url("./assets/iconos/rubro-herrero.svg"); }
+  .icono-rubro-jardinero { -webkit-mask-image: url("./assets/iconos/rubro-jardinero.svg"); mask-image: url("./assets/iconos/rubro-jardinero.svg"); }
+  .icono-rubro-pintor { -webkit-mask-image: url("./assets/iconos/rubro-pintor.svg"); mask-image: url("./assets/iconos/rubro-pintor.svg"); }
+  .icono-rubro-plomero { -webkit-mask-image: url("./assets/iconos/rubro-plomero.svg"); mask-image: url("./assets/iconos/rubro-plomero.svg"); }
+  .icono-rubro-techista { -webkit-mask-image: url("./assets/iconos/rubro-techista.svg"); mask-image: url("./assets/iconos/rubro-techista.svg"); }
+  .icono-rubro-todos { -webkit-mask-image: url("./assets/iconos/rubro-todos.svg"); mask-image: url("./assets/iconos/rubro-todos.svg"); }
+  .icono-search { -webkit-mask-image: url("./assets/iconos/search.svg"); mask-image: url("./assets/iconos/search.svg"); }
+  .icono-send { -webkit-mask-image: url("./assets/iconos/send.svg"); mask-image: url("./assets/iconos/send.svg"); }
+  .icono-settings { -webkit-mask-image: url("./assets/iconos/settings.svg"); mask-image: url("./assets/iconos/settings.svg"); }
+  .icono-share { -webkit-mask-image: url("./assets/iconos/share.svg"); mask-image: url("./assets/iconos/share.svg"); }
+  .icono-shield { -webkit-mask-image: url("./assets/iconos/shield.svg"); mask-image: url("./assets/iconos/shield.svg"); }
+  .icono-sliders { -webkit-mask-image: url("./assets/iconos/sliders.svg"); mask-image: url("./assets/iconos/sliders.svg"); }
+  .icono-spinner { -webkit-mask-image: url("./assets/iconos/spinner.svg"); mask-image: url("./assets/iconos/spinner.svg"); }
+  .icono-square-plus { -webkit-mask-image: url("./assets/iconos/square-plus.svg"); mask-image: url("./assets/iconos/square-plus.svg"); }
+  .icono-star { -webkit-mask-image: url("./assets/iconos/star.svg"); mask-image: url("./assets/iconos/star.svg"); }
+  .icono-star-exito { -webkit-mask-image: url("./assets/iconos/star-exito.svg"); mask-image: url("./assets/iconos/star-exito.svg"); }
+  .icono-star-relleno { -webkit-mask-image: url("./assets/iconos/star-relleno.svg"); mask-image: url("./assets/iconos/star-relleno.svg"); }
+  .icono-upload-fino { -webkit-mask-image: url("./assets/iconos/upload-fino.svg"); mask-image: url("./assets/iconos/upload-fino.svg"); }
+  .icono-user { -webkit-mask-image: url("./assets/iconos/user.svg"); mask-image: url("./assets/iconos/user.svg"); }
+  .icono-verified { -webkit-mask-image: url("./assets/iconos/verified.svg"); mask-image: url("./assets/iconos/verified.svg"); }
+  .icono-wallet { -webkit-mask-image: url("./assets/iconos/wallet.svg"); mask-image: url("./assets/iconos/wallet.svg"); }
+  .icono-wrench-fino { -webkit-mask-image: url("./assets/iconos/wrench-fino.svg"); mask-image: url("./assets/iconos/wrench-fino.svg"); }
+  .icono-x { -webkit-mask-image: url("./assets/iconos/x.svg"); mask-image: url("./assets/iconos/x.svg"); }
+  .icono-x-grueso { -webkit-mask-image: url("./assets/iconos/x-grueso.svg"); mask-image: url("./assets/iconos/x-grueso.svg"); }
+
+  .patron-z {
+    background-color: currentColor;
+    -webkit-mask: url("./assets/marca/patron-z.svg") 0 0 / 31px 36px repeat;
+    mask: url("./assets/marca/patron-z.svg") 0 0 / 31px 36px repeat;
+  }
+}

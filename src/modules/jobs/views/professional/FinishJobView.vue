@@ -146,10 +146,7 @@ async function markDone() {
           :disabled="submitting"
           @click="markDone"
         >
-          <svg v-if="submitting" class="animate-spin h-4 w-4" viewBox="0 0 24 24" fill="none">
-            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
-            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-          </svg>
+          <AppIcon v-if="submitting" name="spinner" :size="16" class="animate-spin" />
           <AppIcon v-if="!submitting" name="check" :size="18" class="stroke-[2.5]" />
           Marcar como terminado
         </button>

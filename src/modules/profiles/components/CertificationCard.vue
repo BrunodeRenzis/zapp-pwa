@@ -8,7 +8,6 @@ import {
 } from '@/modules/profiles/utils/certifications'
 import AppIcon from '@/shared/components/AppIcon.vue'
 import AppButton from '@/shared/components/AppButton.vue'
-import CertificationIcon from '@/assets/icons/CertificationIcon.vue'
 
 const props = defineProps<{ certification: Certifications; owner?: boolean }>()
 defineEmits<{ replace: [certification: Certifications] }>()
@@ -35,7 +34,7 @@ const until = computed(() => formatCertDate(props.certification.expiration_date)
         class="w-9 h-9 rounded-lg flex items-center justify-center shrink-0"
         :class="expired ? 'bg-red-500/10 text-red-600' : 'bg-azul-acero/10 text-azul-acero'"
       >
-        <CertificationIcon class="w-[18px] h-[18px]" />
+        <AppIcon name="certification" :size="18" />
       </span>
       <p class="flex-1 min-w-0 text-sm font-bold text-dark leading-snug">{{ certificationType(certification) }}</p>
       <span class="shrink-0 text-[11px] font-semibold px-2.5 py-0.5 rounded-full" :class="TONE_SOFT[status.tone]">

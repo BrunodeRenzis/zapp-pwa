@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import AppIcon from '@/shared/components/AppIcon.vue'
-import { ICONS } from '@/shared/utils/icons'
 import { ref, onUnmounted, watch } from 'vue'
 import type { CreateJobForm } from '@/modules/jobs/types'
 import { useGeolocation } from '@/shared/composables/useGeolocation'
@@ -46,7 +45,7 @@ async function initMap(lat: number, lng: number) {
   }).addTo(leafletMap)
 
   const icon = L.divIcon({
-    html: '<div class="w-8 h-8 bg-amarillo rounded-full border-2 border-dark flex items-center justify-center shadow-lg text-dark"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICONS['map-pin'] + '</svg></div>',
+    html: '<div class="w-8 h-8 bg-amarillo rounded-full border-2 border-dark flex items-center justify-center shadow-lg text-dark"><span class="icono icono-map-pin size-[16px]" aria-hidden="true"></span></div>',
     className: '',
     iconSize: [32, 32],
     iconAnchor: [16, 32]

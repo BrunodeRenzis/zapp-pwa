@@ -60,7 +60,7 @@ defineEmits<{ select: [conv: Conversation] }>()
                   <AppIcon
                     :name="conv.last_message.is_read ? 'checks' : 'check'"
                     :size="13"
-                    class="inline -mt-0.5"
+                    class="inline-block -mt-0.5"
                     :class="conv.last_message.is_read ? 'text-azul-acero' : ''"
                   />
                   Vos:

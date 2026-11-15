@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, useId } from 'vue'
 import CategoryIcon from '@/shared/components/CategoryIcon.vue'
+import AppIcon from '@/shared/components/AppIcon.vue'
 
 export interface JobFilters {
   estado: string
@@ -91,7 +92,7 @@ function sel(active: boolean) {
         <div class="flex items-center justify-between mb-5">
           <h2 :id="titleId" class="text-lg font-bold text-dark">Filtros</h2>
           <button type="button" class="text-terracota" aria-label="Cerrar" @click="emit('close')">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12" /></svg>
+            <AppIcon name="x" :size="22" />
           </button>
         </div>
 

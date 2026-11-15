@@ -96,21 +96,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onPointerdown)
         <span class="flex-1 min-w-0 truncate text-dark">{{ selected.name }}</span>
       </template>
       <span v-else class="flex-1 min-w-0 truncate text-azul-gris/40">{{ placeholder }}</span>
-      <svg
-        aria-hidden="true"
-        width="16"
-        height="16"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-        class="shrink-0 text-azul-gris/60 transition-transform"
-        :class="open ? 'rotate-180' : ''"
-      >
-        <path d="M6 9l6 6 6-6" />
-      </svg>
+      <AppIcon name="chevron-down" :size="16" class="text-azul-gris/60 transition-transform" :class="open ? 'rotate-180' : ''" />
     </button>
 
     <ul

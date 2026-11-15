@@ -215,7 +215,7 @@ function onReportSent() {
               <div class="flex items-center justify-between mb-3">
                 <h2 :id="titleId" class="text-lg font-bold text-dark">Cancelar trabajo</h2>
                 <button type="button" class="text-terracota" aria-label="Cerrar" @click="cancelTarget = null">
-                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12" /></svg>
+                  <AppIcon name="x" :size="22" />
                 </button>
               </div>
 
@@ -250,10 +250,7 @@ function onReportSent() {
                 :disabled="cancelling"
                 @click="confirmCancel"
               >
-                <svg v-if="cancelling" class="animate-spin h-4 w-4" viewBox="0 0 24 24" fill="none">
-                  <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
-                  <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-                </svg>
+                <AppIcon v-if="cancelling" name="spinner" :size="16" class="animate-spin" />
                 Cancelar trabajo
               </button>
             </div>

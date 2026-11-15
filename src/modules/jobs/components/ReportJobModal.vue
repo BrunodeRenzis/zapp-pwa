@@ -106,7 +106,7 @@ async function submit() {
         <div class="flex items-center justify-between mb-3">
           <h2 :id="titleId" class="text-lg font-bold text-dark">{{ response ? 'Contar tu versión' : 'Denunciar trabajo' }}</h2>
           <button type="button" class="text-terracota" aria-label="Cerrar" @click="emit('close')">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12" /></svg>
+            <AppIcon name="x" :size="22" />
           </button>
         </div>
 
@@ -158,10 +158,7 @@ async function submit() {
           :disabled="submitting"
           @click="submit"
         >
-          <svg v-if="submitting" class="animate-spin h-4 w-4" viewBox="0 0 24 24" fill="none">
-            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
-            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-          </svg>
+          <AppIcon v-if="submitting" name="spinner" :size="16" class="animate-spin" />
           <AppIcon v-if="!submitting" name="flag" :size="16" />
           {{ response ? 'Enviar mi versión' : 'Enviar denuncia' }}
         </button>

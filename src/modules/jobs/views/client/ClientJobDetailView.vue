@@ -338,10 +338,7 @@ async function submitReview(payload: { rating: number; comment: string }) {
           :disabled="confirming"
           @click="confirmarFinalizacion"
         >
-          <svg v-if="confirming" class="animate-spin h-4 w-4" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
-            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-          </svg>
+          <AppIcon v-if="confirming" name="spinner" :size="16" class="animate-spin" />
           <AppIcon v-else name="check-circle" :size="18" />
           Confirmar finalización del trabajo
         </button>
@@ -414,7 +411,7 @@ async function submitReview(payload: { rating: number; comment: string }) {
             @click="showSortModal = true"
           >
             Ordenar por
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v16M7 4l-3 3M7 4l3 3M17 20V4M17 20l-3-3M17 20l3-3" /></svg>
+            <AppIcon name="arrows-up-down" :size="13" />
           </button>
         </div>
 

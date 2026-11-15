@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { UserRole } from '@/types/database'
+import AppIcon from '@/shared/components/AppIcon.vue'
 
 defineProps<{ modelValue: UserRole | null }>()
 defineEmits<{ 'update:modelValue': [role: UserRole] }>()
@@ -23,9 +24,7 @@ defineEmits<{ 'update:modelValue': [role: UserRole] }>()
         ]"
         @click="$emit('update:modelValue', 'client')"
       >
-        <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M3 9.5L12 3l9 6.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1V9.5z" />
-        </svg>
+        <AppIcon name="home-fino" :size="30" />
         <span class="block text-center">
           <span class="block font-bold text-sm">Cliente</span>
           <span class="block text-[11px] mt-0.5" :class="modelValue === 'client' ? 'text-white/70' : 'text-azul-medio'">
@@ -46,9 +45,7 @@ defineEmits<{ 'update:modelValue': [role: UserRole] }>()
         ]"
         @click="$emit('update:modelValue', 'professional')"
       >
-        <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M14.7 6.3a4 4 0 0 0-5.4 5.4l-6 6a1.4 1.4 0 0 0 2 2l6-6a4 4 0 0 0 5.4-5.4l-2.3 2.3-2-2 2.3-2.3z" />
-        </svg>
+        <AppIcon name="wrench-fino" :size="30" />
         <span class="block text-center">
           <span class="block font-bold text-sm">Profesional</span>
           <span class="block text-[11px] mt-0.5" :class="modelValue === 'professional' ? 'text-white/70' : 'text-azul-medio'">

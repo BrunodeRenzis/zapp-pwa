@@ -5,7 +5,6 @@ import FavoriteButton from '@/modules/favorites/components/FavoriteButton.vue'
 import PremiumBadge from '@/shared/components/PremiumBadge.vue'
 import CategoryIcon from '@/shared/components/CategoryIcon.vue'
 import AppIcon from '@/shared/components/AppIcon.vue'
-import VerifiedIcon from '@/assets/icons/VerifiedIcon.vue'
 
 const props = withDefaults(defineProps<{
   professional: ProfessionalSummary
@@ -46,7 +45,7 @@ const location = computed(() => {
       <div class="flex-1 min-w-0">
         <div class="flex items-center gap-1.5 min-w-0">
           <component :is="headingTag" class="text-[15px] font-bold text-dark leading-snug truncate">{{ professional.full_name }}</component>
-          <VerifiedIcon v-if="professional.is_verified === true" class="w-4 h-4 shrink-0 text-azul-acero" aria-label="Profesional verificado" />
+          <AppIcon v-if="professional.is_verified === true" name="verified" :size="16" class="text-azul-acero" label="Profesional verificado" />
           <PremiumBadge v-if="professional.is_premium" label="PRO" sr-text="Profesional Premium" />
         </div>
         <p v-if="professional.professional_title" class="text-xs text-azul-medio truncate">

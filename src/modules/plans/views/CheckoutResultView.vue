@@ -65,7 +65,7 @@ function goToDashboard() {
   <div class="relative isolate min-h-full flex flex-col items-center justify-center px-6 py-8 text-center">
     <template v-if="processing">
       <AppSpinner />
-      <p class="mt-4 text-sm text-azul-medio">Confirmando tu pago…</p>
+      <h1 class="mt-4 font-sans text-sm text-azul-medio">Confirmando tu pago…</h1>
     </template>
 
     <template v-else-if="outcome === 'success' && stillConfirming">

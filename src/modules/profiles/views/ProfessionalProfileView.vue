@@ -25,7 +25,6 @@ import { useToast } from '@/shared/composables/useToast'
 import CategoryIcon from '@/shared/components/CategoryIcon.vue'
 import CategoryPicker from '@/shared/components/CategoryPicker.vue'
 import ProfileAvatar from '@/modules/profiles/components/ProfileAvatar.vue'
-import VerifiedIcon from '@/assets/icons/VerifiedIcon.vue'
 import CreateCertificationModal from '../components/CreateCertificationModal.vue'
 import CertificationsCarousel from '../components/CertificationsCarousel.vue'
 import { approvalsExpired } from '../utils/certifications'
@@ -343,7 +342,7 @@ function openReplaceModal(certification: Certifications) {
       <div class="flex-1 min-w-0">
         <div class="flex items-center gap-1.5 min-w-0">
           <h1 class="text-xl font-bold text-dark leading-tight line-clamp-2 break-words">{{ auth.profile?.full_name }}</h1>
-          <VerifiedIcon v-if="verificationState === 'verified'" class="w-4 h-4 shrink-0" />
+          <AppIcon v-if="verificationState === 'verified'" name="verified" :size="16" class="text-azul-acero" />
         </div>
         <p class="text-sm text-azul-medio truncate">{{ headerSubtitle }}</p>
         <span
@@ -387,7 +386,7 @@ function openReplaceModal(certification: Certifications) {
           subtitle="Saldo, pagos en garantía y retiros"
         >
           <template #icon>
-            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1" /><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4" /></svg>
+            <AppIcon name="wallet" :size="18" />
           </template>
         </AppMenuRow>
         <AppMenuRow
@@ -397,7 +396,7 @@ function openReplaceModal(certification: Certifications) {
           :subtitle="auth.isPremium ? 'Premium activo · Ver mi suscripción' : 'Gratuito · Pasate a Premium'"
         >
           <template #icon>
-            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z" /></svg>
+            <AppIcon name="bolt" :size="18" />
           </template>
         </AppMenuRow>
         <AppMenuRow
@@ -407,7 +406,7 @@ function openReplaceModal(certification: Certifications) {
           subtitle="Un trabajo sin comisión por cada invitado que complete un trabajo"
         >
           <template #icon>
-            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="4" rx="1" /><path d="M12 8v13" /><path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7" /><path d="M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5" /></svg>
+            <AppIcon name="gift" :size="18" />
           </template>
         </AppMenuRow>
       </AppCard>
@@ -471,7 +470,7 @@ function openReplaceModal(certification: Certifications) {
               v-if="verificationState === 'verified'"
               class="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-azul-acero/10 text-azul-acero"
             >
-              <VerifiedIcon class="w-4 h-4 shrink-0 text-azul-acero" /> Perfil verificado
+              <AppIcon name="verified" :size="16" class="text-azul-acero" /> Perfil verificado
             </span>
           </div>
           <AppSpinner v-if="loadingCats" size="sm" />
@@ -565,19 +564,9 @@ function openReplaceModal(certification: Certifications) {
                 ]"
                 @click="toggleVisibility(item)"
               >
-                <svg v-if="togglingId === item.id" class="w-4 h-4 animate-spin" viewBox="0 0 24 24" fill="none">
-                  <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/>
-                  <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z"/>
-                </svg>
-                <svg v-else-if="item.is_visible" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
-                  <circle cx="12" cy="12" r="3"/>
-                </svg>
-                <svg v-else class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/>
-                  <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/>
-                  <line x1="1" y1="1" x2="23" y2="23"/>
-                </svg>
+                <AppIcon v-if="togglingId === item.id" name="spinner" :size="16" class="animate-spin" />
+                <AppIcon v-else-if="item.is_visible" name="eye" :size="16" />
+                <AppIcon v-else name="eye-off" :size="16" />
                 <PremiumBadge v-if="!auth.isPremium" label="" class="absolute -top-0.5 -right-0.5" />
               </button>
 
@@ -595,7 +584,7 @@ function openReplaceModal(certification: Certifications) {
         subtitle="Nombre, título, teléfono, dirección y descripción"
       >
         <template #icon>
-          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="5" /><path d="M20 21a8 8 0 0 0-16 0" /></svg>
+          <AppIcon name="user" :size="18" />
         </template>
         <form novalidate @submit.prevent="save" class="flex flex-col gap-4">
           <AppInput

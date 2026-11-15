@@ -14,7 +14,6 @@ import AppSection from '@/shared/components/AppSection.vue'
 import AppCard from '@/shared/components/AppCard.vue'
 import AppButton from '@/shared/components/AppButton.vue'
 import AppIcon from '@/shared/components/AppIcon.vue'
-import VerifiedIcon from '@/assets/icons/VerifiedIcon.vue'
 import CertificationsCarousel from '@/modules/profiles/components/CertificationsCarousel.vue'
 import { usableServices } from '@/modules/profiles/utils/planCategories'
 import { approvalsExpired } from '@/modules/profiles/utils/certifications'
@@ -213,7 +212,7 @@ function contactDirect() {
           <div class="flex-1 min-w-0">
             <div class="flex items-center gap-1.5 min-w-0">
               <h1 class="text-xl font-bold text-dark leading-tight line-clamp-2 break-words">{{ profile.full_name }}</h1>
-              <VerifiedIcon v-if="showVerified" class="w-4 h-4 shrink-0 text-azul-acero" aria-label="Profesional verificado" />
+              <AppIcon v-if="showVerified" name="verified" :size="16" class="text-azul-acero" label="Profesional verificado" />
             </div>
             <p class="text-sm text-azul-medio leading-snug line-clamp-2 break-words">{{ headerSubtitle }}</p>
             <PremiumBadge v-if="profile.is_premium" label="PRO" sr-text="Profesional Premium" class="mt-1" />

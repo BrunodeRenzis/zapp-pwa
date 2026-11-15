@@ -98,7 +98,7 @@ const filtroTab = computed({
           class="inline-flex items-center gap-2 bg-azul-acero hover:bg-azul-acero-dark text-white font-semibold px-5 py-3 rounded-button transition-colors active:scale-95"
           @click="router.push('/client/jobs/create')"
         >
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14" /></svg>
+          <AppIcon name="plus-grueso" :size="18" />
           Publicar un trabajo
         </button>
       </AppEmptyState>
@@ -143,7 +143,7 @@ const filtroTab = computed({
         aria-label="Publicar trabajo"
         @click="goToCreate"
       >
-        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#1E2A35" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14" /></svg>
+        <AppIcon name="plus-grueso" :size="26" class="text-dark" />
         <PremiumBadge v-if="jobLimitReached && !auth.isPremium" label="" inverted class="absolute -top-0.5 -right-0.5 ring-2 ring-crema" />
       </button>
     </div>

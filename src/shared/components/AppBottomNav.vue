@@ -1,9 +1,12 @@
 <script setup lang="ts">
+import AppIcon from './AppIcon.vue'
+import type { IconName } from '@/shared/utils/icons'
+
 interface NavItem {
   name: string
   to: string
   label: string
-  path: string
+  icon: IconName
   badge?: number
 }
 
@@ -32,9 +35,7 @@ defineProps<{ items: NavItem[]; active: string }>()
             {{ item.badge > 9 ? '9+' : item.badge }}
             <span class="sr-only">sin leer</span>
           </span>
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path :d="item.path" />
-          </svg>
+          <AppIcon :name="item.icon" :size="22" />
         </span>
         <span class="text-[10px]" :class="active === item.name ? 'font-bold' : 'font-semibold'">{{ item.label }}</span>
       </RouterLink>

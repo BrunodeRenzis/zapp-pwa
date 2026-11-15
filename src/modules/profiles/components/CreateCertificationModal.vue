@@ -457,9 +457,7 @@ async function submit() {
             </p>
             <input ref="licenseInput" type="file" accept="application/pdf,image/*" class="hidden" @change="onLicense" />
             <button v-if="!licensePreview" type="button" class="w-full text-left border-2 border-dashed border-azul-medio/30 rounded-xl p-4 flex items-center gap-3 active:scale-[0.99] transition-transform" @click="pickLicense">
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="text-azul-medio shrink-0" aria-hidden="true">
-                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><path d="M17 8l-5-5-5 5" /><path d="M12 3v12" />
-              </svg>
+              <AppIcon name="upload-fino" :size="24" class="text-azul-medio" />
               <span>
                 <span class="block text-sm font-medium text-dark">Subí tu matrícula</span>
                 <span class="block text-xs text-azul-medio">

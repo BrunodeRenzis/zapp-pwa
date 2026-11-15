@@ -92,7 +92,7 @@ function send() {
         <template v-else>{{ other?.full_name?.charAt(0)?.toUpperCase() ?? '?' }}</template>
       </div>
       <div class="min-w-0">
-        <h1 class="font-semibold text-dark text-[15px] leading-tight truncate" style="font-family: var(--font-sans)">{{ other?.full_name }}</h1>
+        <h1 class="font-sans font-semibold text-dark text-[15px] leading-tight truncate">{{ other?.full_name }}</h1>
         <p class="text-xs text-azul-medio leading-tight truncate">
           {{ otherIsPro ? (other?.professional_title || 'Profesional') : 'Cliente' }}
         </p>

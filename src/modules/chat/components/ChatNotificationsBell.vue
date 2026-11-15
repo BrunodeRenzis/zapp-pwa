@@ -90,10 +90,7 @@ function go(conversationId?: string) {
       :aria-controls="panelId"
       @click="open = !open"
     >
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
-        <path d="M13.73 21a2 2 0 0 1-3.46 0" />
-      </svg>
+      <AppIcon name="bell" :size="22" />
       <span
         v-if="count"
         class="absolute -top-1.5 -right-2 min-w-[18px] h-[18px] px-1 rounded-full bg-amarillo text-dark text-[11px] font-bold leading-none flex items-center justify-center ring-2 ring-azul-acero"

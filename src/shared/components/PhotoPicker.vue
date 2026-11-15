@@ -3,6 +3,7 @@ import { ref, watch } from 'vue'
 import BrandCorners from './BrandCorners.vue'
 import { useToast } from '@/shared/composables/useToast'
 import { imageFileError, PHOTO_MAX_MB } from '@/shared/utils/validation'
+import AppIcon from './AppIcon.vue'
 
 const props = withDefaults(defineProps<{ max?: number }>(), { max: 3 })
 const files = defineModel<File[]>({ required: true })
@@ -50,7 +51,7 @@ function remove(i: number) {
           aria-label="Quitar foto"
           @click="remove(i)"
         >
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12" /></svg>
+          <AppIcon name="x-grueso" :size="12" />
         </button>
       </div>
 
@@ -61,9 +62,7 @@ function remove(i: number) {
         @click="input?.click()"
       >
         <BrandCorners />
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z" /><circle cx="12" cy="13" r="3" />
-        </svg>
+        <AppIcon name="camera-fino" :size="22" />
         <span class="text-[10px] font-medium">Agregar foto</span>
       </button>
     </div>
