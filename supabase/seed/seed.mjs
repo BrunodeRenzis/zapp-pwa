@@ -323,7 +323,7 @@ async function cargar(supa, base, password, dominio) {
     if (!x.premium) continue
     const plan = x.rol === 'professional' ? base.planPro : base.planCliente
     suscripciones.push({ user_id: id[clave], plan_id: plan.id, status: x.premium.vencida ? 'expired' : x.premium.cancelada ? 'cancelled' : 'active', starts_at: iso(hace(x.premium.desde)), ends_at: iso(hace(-x.premium.hasta)), created_at: iso(hace(x.premium.desde)) })
-    x.premium.pagos.forEach((d, i) => pagosPremium.push({ mp_payment_id: `seed-premium-${clave}-${i + 1}`, user_id: id[clave], plan_id: plan.id, amount: plan.price, created_at: iso(hace(d)) }))
+    x.premium.pagos.forEach((d, i) => pagosPremium.push({ mp_payment_id: String(9720000000 + pagosPremium.length * 2111 + numero(`${clave}-${i}`, 1000)), user_id: id[clave], plan_id: plan.id, amount: plan.price, created_at: iso(hace(d)) }))
   }
   await insertar(supa, 'user_subscriptions', suscripciones)
   await insertar(supa, 'subscription_payments', pagosPremium)
@@ -402,7 +402,7 @@ async function cargar(supa, base, password, dominio) {
       pagos.push({
         id: randomUUID(), job_id: jid, quote_id: quoteElegido.id, client_id: cliente, professional_id: elegido, amount: quoteElegido.monto,
         discount_amount: descuento, amount_paid: quoteElegido.monto - descuento, platform_fee: comision, professional_net: quoteElegido.monto - comision,
-        status: t.cancelado ? 'refunded' : t.confirmado ? 'released' : 'approved', mp_preference_id: `seed-pref-${t.clave}`, mp_payment_id: `seed-${t.clave}`,
+        status: t.cancelado ? 'refunded' : t.confirmado ? 'released' : 'approved', mp_preference_id: `seed-pref-${t.clave}`, mp_payment_id: String(9810000000 + pagos.length * 1373 + numero(t.clave, 1000)),
         mp_payment_type: t.pago.tipo, created_at: iso(hace(t.pago.hace + 0.01)), approved_at: iso(hace(t.pago.hace)),
         released_at: t.confirmado ? iso(hace(t.confirmado.hace)) : null, refunded_at: t.cancelado ? iso(hace(t.cancelado.hace)) : null,
         client_benefit_id: ben?.id ?? null, pro_benefit_id: null, _pro: t.elegido, _hace: t.pago.hace

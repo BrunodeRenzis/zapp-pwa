@@ -27,11 +27,11 @@ Si algo falla a la mitad, se corrige y se vuelve a correr: siempre empieza borra
 ## Qué carga
 
 - **27 cuentas:** 15 profesionales (al menos uno por rubro) y 12 clientes. Los emails son `nombre.apellido@zapp.test` y todas usan la contraseña de `SEED_PASSWORD`.
-- **61 trabajos:** abiertos, con presupuestos, pedidos directos, en curso, terminados esperando confirmación, uno con denuncia pendiente, completados con reseñas y galería, y cancelados (con y sin reembolso). "Urgente" solo aparece en trabajos de clientes con Premium, como en la app.
+- **63 trabajos:** abiertos (entre ellos uno de plomería y uno de gas sin presupuestos, para mostrar en vivo cómo presupuestan Laura o Carlos), con presupuestos, pedidos directos, en curso, terminados esperando confirmación, uno con denuncia pendiente, completados con reseñas y galería, y cancelados (con y sin reembolso). "Urgente" solo aparece en trabajos de clientes con Premium, como en la app.
 - **Reseñas y favoritos:** 10 profesionales con 3 reseñas o más (la app los marca como "Recomendado") y otros con una sola; 21 favoritos repartidos entre 8 clientes.
 - **Casos para el backoffice:** acreditaciones en revisión, rechazada y vencida; un profesional sin verificar; denuncias pendiente y resueltas; retiros pedidos, transferidos y rechazado; un cliente bloqueado; Premium activo, cancelado y vencido (con un rubro pausado).
 
-Cuentas útiles para probar:
+Todas las cuentas, con sus rubros, plan, zona, trabajos y qué mostrar con cada una, están en **[`CUENTAS.md`](CUENTAS.md)**. Las más útiles para probar:
 
 | Email | Qué es |
 |---|---|
@@ -43,13 +43,14 @@ Cuentas útiles para probar:
 
 ## A tener en cuenta
 
-- **Los pagos del seed no existen en MercadoPago.** Un trabajo cargado "en garantía" no se puede reembolsar de verdad: si se cancela, el backoffice lo muestra como reembolso pendiente. Para mostrar un pago, hacé uno nuevo con la cuenta de prueba.
+- **Los pagos del seed no existen en MercadoPago**, aunque sus números de operación tengan el mismo formato (empiezan con 98 o 97). Un trabajo cargado "en garantía" no se puede reembolsar de verdad: si se cancela, el backoffice lo muestra como reembolso pendiente. Para mostrar un pago, hacé uno nuevo con la cuenta de prueba.
 - **Las fechas son relativas al momento en que se corre** (por ejemplo, "publicado hace 3 horas"). Conviene correrlo cerca de la demo. Las credenciales de ejemplo tienen sus fechas impresas y no cambian.
 - Las tareas programadas siguen corriendo: los trabajos terminados se confirman solos a los 3 días y los Premium vencen en su fecha.
 
 ## Archivos
 
 - `datos.mjs`: personas, trabajos y sus historias. Para cambiar la demo, se edita acá y se corre `--validar`.
+- `CUENTAS.md`: cuadro con todas las cuentas y un guion de qué mostrar en la presentación. Si se cambian los datos, hay que actualizarlo.
 - `seed.mjs`: el script.
 - `imagenes/perfiles` y `imagenes/trabajos`: fotos de [Pexels](https://www.pexels.com/license/), de uso libre (detalle en `imagenes/CREDITOS.txt`).
-- `imagenes/acreditaciones`: credenciales ficticias con la marca "EJEMPLO · SIN VALIDEZ".
+- `imagenes/acreditaciones`: credenciales ficticias, marcadas como "Documento de ejemplo" y "No es una credencial real".

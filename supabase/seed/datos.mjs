@@ -208,6 +208,10 @@ export const TRABAJOS = [
     titulo: 'Instalar aire split de 3000 frigorías', descripcion: 'Compré un split de 3000 frigorías para el escritorio. La unidad exterior iría en el balcón, a unos 3 metros de la interior.' },
   { clave: 'D1', cliente: 'juan-perez', rubro: 'Electricista', urgencia: 'esta_semana', publicado: 0.35, fotos: [], directo: 'martin-gomez',
     titulo: 'Agregar dos tomacorrientes en la cocina', descripcion: 'Martín, ¿podrías agregar dos tomas sobre la mesada de la cocina? Me quedé corto de enchufes para la pava y el microondas.' },
+  { clave: 'O7', cliente: 'florencia-luna', rubro: 'Plomero', urgencia: 'esta_semana', publicado: 0.5, fotos: ['plomero-antes-1'],
+    titulo: 'Gotea la conexión del inodoro', descripcion: 'Desde hace unos días gotea la conexión del depósito del inodoro y se forma un charco en el piso del baño. Cierro la llave de paso a la noche.' },
+  { clave: 'O8', cliente: 'camila-rossi', rubro: 'Gasista', urgencia: 'urgente', publicado: 0.3, fotos: [],
+    titulo: 'El calefón se apaga solo', descripcion: 'El calefón se apaga a los pocos minutos de abrir el agua caliente y vuelve a prender solo. Es un calefón de 14 litros con unos 8 años.' },
 
   { clave: 'Q1', cliente: 'graciela-ortiz', rubro: 'Plomero', urgencia: 'esta_semana', publicado: 1, fotos: ['plomero-antes-1', 'plomero-antes-2'],
     titulo: 'Pérdida de agua debajo de la pileta', descripcion: 'Gotea agua por debajo de la pileta de la cocina y se está mojando el mueble. Cerré la llave de paso de la cocina por ahora.',

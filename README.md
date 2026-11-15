@@ -179,6 +179,7 @@ cd android; .\gradlew assembleDebug
 - **Mis solicitudes** y **En curso**, con filtros por estado y cantidad de presupuestos.
 - **Presupuestos recibidos**: calificación, distancia, precio, mensaje y fecha y hora estimadas. Se ordenan por relevancia (puntuación con un plus para los profesionales con Premium, que llevan la insignia "Destacado"), precio, distancia o puntuación. "Recomendado" aparece con 3 reseñas o más y promedio de 4,5 o más.
 - **Aceptar y pagar**: confirmar el presupuesto, ver el resumen (comisión y descuento por referidos) y pagar con MercadoPago. Hay pantallas de pago aprobado, pendiente y rechazado.
+- **Comprobante de pago** (`ReceiptView`): desde "Ver mi comprobante" y desde el detalle de cualquier trabajo pagado. Muestra el trabajo, las partes, el medio y el número de operación de MercadoPago, el estado (en garantía, liberado o reembolsado) y el detalle del monto. El profesional ve además la comisión y lo que cobra. Aclara que no es válido como factura. No se descarga: con verlo en la app alcanza.
 - **Pedido directo** a un profesional, sin publicarlo para todos (Premium).
 - **Buscar profesionales** por oficio o nombre y guardarlos en **favoritos**. Aparecen solo los verificados, ordenados por puntuación con un plus para los que tienen Premium (o por cercanía, si se elige).
 - **Puntuación para ordenar** (`src/shared/utils/rating.ts`): pesa la cantidad de reseñas, como si cada profesional arrancara con 3 reseñas de 4 estrellas. Así, una sola reseña de 5 (4,25) no queda arriba de 30 reseñas de 4,9 (4,82). El Premium suma 0,3: ayuda, pero un Premium mal puntuado no pasa adelante de uno bien puntuado. Las estrellas que se muestran siguen siendo el promedio real.
@@ -192,7 +193,7 @@ cd android; .\gradlew assembleDebug
 - **Mis presupuestos**: enviados y trabajos asignados, con su estado.
 - **Finalizar el trabajo** con fotos y mensaje, **calificar al cliente** y **contar su versión** si lo denuncian.
 - **Perfil**: datos y foto, rubros (1 en el plan gratis y hasta 10 con Premium; los de más se pausan si vence el Premium), galería y **acreditaciones** (cargarlas, ver si están en revisión, aprobadas, rechazadas o vencidas, y volver a subir una rechazada).
-- **Mis ganancias**: lo que está en garantía, lo disponible y los **retiros** a CVU, CBU (con dígitos verificadores) o alias.
+- **Mis ganancias**: lo que está en garantía, lo disponible y los **retiros** a CVU, CBU (con dígitos verificadores) o alias. Cada trabajo cobrado abre su comprobante.
 
 ### 💬 Chat y avisos (`chat`)
 - **Chat en tiempo real** por trabajo, desde que se confirma el pago: leído y no leído, y el estado del trabajo en la lista de conversaciones.
@@ -236,7 +237,7 @@ Los cambios hechos desde que arrancó el proyecto están en **`supabase/sql/`**,
 
 ### Datos de demo (seed)
 
-`npm run seed` vacía la base (conserva las cuentas del backoffice y los catálogos) y la carga con datos de demo: profesionales con foto, acreditaciones y galería, clientes y trabajos en todos los estados. Necesita la clave de servicio en un archivo local y pide confirmación antes de borrar. Cómo usarlo y qué carga: **[`supabase/seed/README.md`](supabase/seed/README.md)**.
+`npm run seed` vacía la base (conserva las cuentas del backoffice y los catálogos) y la carga con datos de demo: profesionales con foto, acreditaciones y galería, clientes y trabajos en todos los estados. Necesita la clave de servicio en un archivo local y pide confirmación antes de borrar. Cómo usarlo y qué carga: **[`supabase/seed/README.md`](supabase/seed/README.md)**. Las cuentas de la demo, con qué mostrar en cada una: **[`supabase/seed/CUENTAS.md`](supabase/seed/CUENTAS.md)**.
 
 ### Tablas (schema `public`)
 
@@ -363,7 +364,6 @@ Por eso un admin puede **no tener fila en `profiles`** y entrar igual: `profiles
 
 ### ⚠️ Lo que falta
 - **Notificaciones push**: los avisos se ven en la campana, pero todavía no llegan como push al celular.
-- **Comprobante descargable** del pago: "Ver mi comprobante" avisa que estará disponible próximamente.
 - **Lo que promete la tabla de planes y todavía no existe**: publicidad en el plan gratis, y alertas de trabajo y métricas para el profesional Premium.
 - **Para producción**: credenciales reales de MercadoPago (hoy es una cuenta de prueba), la dirección publicada en `RETURN_ORIGINS`, y las direcciones publicadas de la app y del `/set-password` del backoffice en las *Redirect URLs* de Supabase.
 - Revisar las policies de Storage de los buckets `job-photos`, `reports` y `licenses`.
@@ -379,7 +379,7 @@ Por eso un admin puede **no tener fila en `profiles`** y entrar igual: `profiles
 - [ ] Pulir el sistema de publicidad (no hay anuncios en la app)
 - [x] Revisión de la experiencia de usuario
 - [x] Pantalla de notificaciones (campana con mensajes y avisos)
-- [ ] Pantalla de comprobante y descarga del archivo
+- [x] Pantalla de comprobante (la descarga del archivo quedó afuera: se decidió que no hacía falta)
 
 ---
 
