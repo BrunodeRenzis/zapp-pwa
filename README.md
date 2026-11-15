@@ -177,10 +177,11 @@ cd android; .\gradlew assembleDebug
 ### 👤 Cliente (`jobs`, `profiles`, `favorites`)
 - **Publicar un trabajo**: título, descripción, rubro, urgencia (urgente, esta semana o sin urgencia), ubicación y hasta 3 fotos.
 - **Mis solicitudes** y **En curso**, con filtros por estado y cantidad de presupuestos.
-- **Presupuestos recibidos**: calificación, distancia, precio, mensaje y fecha y hora estimadas; se ordenan por relevancia, precio, distancia o calificación.
+- **Presupuestos recibidos**: calificación, distancia, precio, mensaje y fecha y hora estimadas. Se ordenan por relevancia (puntuación con un plus para los profesionales con Premium, que llevan la insignia "Destacado"), precio, distancia o puntuación. "Recomendado" aparece con 3 reseñas o más y promedio de 4,5 o más.
 - **Aceptar y pagar**: confirmar el presupuesto, ver el resumen (comisión y descuento por referidos) y pagar con MercadoPago. Hay pantallas de pago aprobado, pendiente y rechazado.
 - **Pedido directo** a un profesional, sin publicarlo para todos (Premium).
-- **Buscar profesionales** por oficio o nombre y guardarlos en **favoritos**.
+- **Buscar profesionales** por oficio o nombre y guardarlos en **favoritos**. Aparecen solo los verificados, ordenados por puntuación con un plus para los que tienen Premium (o por cercanía, si se elige).
+- **Puntuación para ordenar** (`src/shared/utils/rating.ts`): pesa la cantidad de reseñas, como si cada profesional arrancara con 3 reseñas de 4 estrellas. Así, una sola reseña de 5 (4,25) no queda arriba de 30 reseñas de 4,9 (4,82). El Premium suma 0,3: ayuda, pero un Premium mal puntuado no pasa adelante de uno bien puntuado. Las estrellas que se muestran siguen siendo el promedio real.
 - **Perfil público del profesional**: rubros, calificación, galería de antes y después, y acreditaciones.
 - **Confirmar** que el trabajo terminó, **calificar**, **cancelar** (con devolución) y **denunciar**.
 - **Plan gratis**: hasta 2 trabajos publicados a la vez; al llegar al límite aparece la invitación a Premium.
@@ -199,7 +200,7 @@ cd android; .\gradlew assembleDebug
 - Los estados de trabajos, presupuestos, pagos y Premium se actualizan **sin recargar** (Supabase Realtime, `useLiveRefresh`).
 
 ### 💎 Planes y referidos (`plans`, `referrals`)
-- **Premium** es un pase de **30 días** que se paga con MercadoPago. Se puede cancelar y sigue activo hasta que vence; el vencimiento lo hace la base sola (`pg_cron`). Da más rubros, trabajos ilimitados, pedido directo y una comisión menor.
+- **Premium** es un pase de **30 días** que se paga con MercadoPago. Se puede cancelar y sigue activo hasta que vence; el vencimiento lo hace la base sola (`pg_cron`). Da más rubros, trabajos ilimitados, pedido directo y una comisión menor; al profesional, además, le suma un plus en el orden de la búsqueda y de los presupuestos.
 - `profiles.is_premium` lo mantiene la base cuando se acredita el pago: el usuario no puede cambiárselo desde la app (`supabase/sql/07`).
 - **Referidos**: cada usuario tiene su código y su link. Quien se registra con él recibe un 10 % de descuento en un trabajo (cliente) o un trabajo sin comisión (profesional), y quien invitó gana su beneficio cuando el invitado completa su primer trabajo. Los beneficios se aplican solos en el próximo pago.
 
@@ -232,6 +233,10 @@ Todo el backend vive en un único proyecto de Supabase (ref `gsdloypnhwsagdkkiww
 Los cambios hechos desde que arrancó el proyecto están en **`supabase/sql/`**, numerados del 01 al 22, cada uno con su rollback. Se corren **a mano y en orden** desde el SQL Editor. Qué hace cada uno, de qué depende y si ya está aplicado está en **[`supabase/sql/README.md`](supabase/sql/README.md)**.
 
 `supabase-setup.sql`, en la raíz, es lo primero que se corrió: las policies de RLS de las tablas originales, la columna `dni`, el Realtime de los mensajes y el bucket `avatars`.
+
+### Datos de demo (seed)
+
+`npm run seed` vacía la base (conserva las cuentas del backoffice y los catálogos) y la carga con datos de demo: profesionales con foto, acreditaciones y galería, clientes y trabajos en todos los estados. Necesita la clave de servicio en un archivo local y pide confirmación antes de borrar. Cómo usarlo y qué carga: **[`supabase/seed/README.md`](supabase/seed/README.md)**.
 
 ### Tablas (schema `public`)
 
@@ -389,7 +394,8 @@ zapp-pwa/
 │   └── icons/                      # íconos de la PWA
 ├── supabase/
 │   ├── functions/                  # Edge Functions (MercadoPago y create-admin) + README
-│   └── sql/                        # cambios de base 01–22 con rollback + README
+│   ├── sql/                        # cambios de base 01–22 con rollback + README
+│   └── seed/                       # datos de demo: script, datos, fotos y README
 ├── supabase-setup.sql              # policies RLS iniciales, columna dni y bucket avatars
 ├── src/
 │   ├── assets/
