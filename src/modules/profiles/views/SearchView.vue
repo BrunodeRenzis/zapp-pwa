@@ -14,6 +14,7 @@ import FavoritesPanel from '@/modules/favorites/components/FavoritesPanel.vue'
 import CategoryIcon from '@/shared/components/CategoryIcon.vue'
 import AppToggleChip from '@/shared/components/AppToggleChip.vue'
 import { usableServices } from '@/modules/profiles/utils/planCategories'
+import { relevanceScore } from '@/shared/utils/rating'
 
 interface ProRow extends Profile {
   services?: { created_at?: string | null; category?: { id: string; name: string } }[]
@@ -191,14 +192,7 @@ const filtered = computed(() => {
       }
     }
 
-    const pa = a.is_premium ? 1 : 0
-    const pb = b.is_premium ? 1 : 0
-
-    if (pb !== pa) {
-      return pb - pa
-    }
-
-    return (b.rating_avg ?? 0) - (a.rating_avg ?? 0)
+    return relevanceScore(b.rating_avg, b.rating_count, b.is_premium) - relevanceScore(a.rating_avg, a.rating_count, a.is_premium)
   })
 
   return list

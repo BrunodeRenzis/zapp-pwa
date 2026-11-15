@@ -7,6 +7,7 @@ import { useAuthStore } from '@/modules/auth/store/auth.store'
 import { useToast } from '@/shared/composables/useToast'
 import { supabase } from '@/lib/supabase'
 import { formatCurrency, timeAgoShort } from '@/shared/utils/formatters'
+import { rankingScore, relevanceScore } from '@/shared/utils/rating'
 import { clientJobProgress, type JobPersonInfo } from '@/modules/jobs/utils/jobProgress'
 import { autoConfirmLabel } from '@/modules/jobs/utils/autoConfirm'
 import { fetchJobReports, type JobReport } from '@/modules/jobs/services/jobReports'
@@ -147,14 +148,9 @@ const pendingQuotes = computed(() => {
     return list.sort((a, b) => (distanceOf(a) ?? Infinity) - (distanceOf(b) ?? Infinity))
   }
   if (sortBy.value === 'rating') {
-    return list.sort((a, b) => ((b.professional as any)?.rating_avg ?? 0) - ((a.professional as any)?.rating_avg ?? 0))
+    return list.sort((a, b) => scoreOf(b) - scoreOf(a))
   }
-  return list.sort((a, b) => {
-    const aBoost = isBoosted(a) ? 1 : 0
-    const bBoost = isBoosted(b) ? 1 : 0
-    if (bBoost !== aBoost) return bBoost - aBoost
-    return ((b.professional as any)?.rating_avg ?? 0) - ((a.professional as any)?.rating_avg ?? 0)
-  })
+  return list.sort((a, b) => relevanceOf(b) - relevanceOf(a))
 })
 
 const acceptedQuote = computed(() =>
@@ -198,8 +194,13 @@ function elegirPresupuesto(quoteId: string) {
 }
 
 function isBoosted(quote: any): boolean {
-  const until = quote.professional?.boosted_until
-  return !!until && new Date(until) > new Date()
+  return quote.professional?.is_premium === true
+}
+function scoreOf(quote: any): number {
+  return rankingScore(quote.professional?.rating_avg, quote.professional?.rating_count)
+}
+function relevanceOf(quote: any): number {
+  return relevanceScore(quote.professional?.rating_avg, quote.professional?.rating_count, quote.professional?.is_premium)
 }
 function isRecommended(quote: any): boolean {
   return (quote.professional?.rating_avg ?? 0) >= 4.5 && (quote.professional?.rating_count ?? 0) >= 3

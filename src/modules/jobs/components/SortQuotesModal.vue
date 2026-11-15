@@ -11,10 +11,10 @@ const titleId = useId()
 const sort = ref<QuoteSort>(props.initial)
 
 const opts: { value: QuoteSort; label: string; hint: string }[] = [
-  { value: 'relevancia', label: 'Relevancia', hint: 'Destacados y mejor puntuados primero' },
+  { value: 'relevancia', label: 'Relevancia', hint: 'Puntuación y cantidad de reseñas, con un plus para los destacados (Premium)' },
   { value: 'precio', label: 'Menor precio', hint: 'Del más barato al más caro' },
   { value: 'distancia', label: 'Más cercanos', hint: 'Por distancia a tu ubicación' },
-  { value: 'rating', label: 'Mejor puntuados', hint: 'Por calificación del profesional' }
+  { value: 'rating', label: 'Mejor puntuados', hint: 'Por calificación y cantidad de reseñas' }
 ]
 </script>
 
