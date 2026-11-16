@@ -23,12 +23,8 @@ export interface Profile {
   longitude: number | null
   rating_avg: number
   rating_count: number
-  cancelled_jobs_count: number
   professional_title: string | null
-  professional_gallery: string[] | null
   license_url: string | null
-  has_ads: boolean | null
-  boosted_until: string | null
   is_active: boolean
   is_premium: boolean
   is_blocked: boolean
@@ -121,11 +117,8 @@ export interface Plan {
   name: string
   description: string | null
   price: number
-  max_client_conversations: number
   max_professional_categories: number
   max_active_jobs: number
-  removes_ads: boolean
-  includes_boost: boolean
   allows_urgency: boolean
   is_active: boolean
   features: string[]

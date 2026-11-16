@@ -233,11 +233,11 @@ Todo el backend vive en un único proyecto de Supabase (ref `gsdloypnhwsagdkkiww
 
 Los cambios hechos desde que arrancó el proyecto se aplicaron con scripts SQL numerados del 01 al 22 (cada uno con su rollback), corridos a mano y en orden desde el SQL Editor. Todos están aplicados en la base.
 
-`supabase-setup.sql`, en la raíz, es lo primero que se corrió: las policies de RLS de las tablas originales, la columna `dni`, el Realtime de los mensajes y el bucket `avatars`.
+Antes de esos scripts se corrió uno inicial (`supabase-setup.sql`), con las policies de RLS de las tablas originales, la columna `dni`, el Realtime de los mensajes y el bucket `avatars`.
 
 ### Fuera de este repo
 
-El código de las Edge Functions, los scripts SQL 01–22 y el seed de datos de demo (con el cuadro de cuentas para presentar) se guardan aparte, en `zapp-supabase`. La app no los necesita para funcionar: usa el proyecto de Supabase, donde ya están la base y las funciones desplegadas. También quedan en el historial de git de este repo.
+El código de las Edge Functions, los scripts SQL (el inicial y del 01 al 22) y el seed de datos de demo (con el cuadro de cuentas para presentar) se guardan aparte, en `zapp-supabase`. La app no los necesita para funcionar: usa el proyecto de Supabase, donde ya están la base y las funciones desplegadas. También quedan en el historial de git de este repo.
 
 ### Tablas (schema `public`)
 
@@ -392,7 +392,6 @@ zapp-pwa/
 ├── public/
 │   ├── favicon.svg
 │   └── icons/                      # íconos de la PWA
-├── supabase-setup.sql              # policies RLS iniciales, columna dni y bucket avatars
 ├── src/
 │   ├── assets/
 │   │   ├── iconos/                 # un .svg por ícono (toman el color del texto)

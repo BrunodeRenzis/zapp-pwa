@@ -11,24 +11,18 @@ function isSubscriptionValid(sub: SubscriptionWithPlan | null): boolean {
     !!sub.ends_at && new Date(sub.ends_at) > new Date()
 }
 
-type PlanLimits = Pick<Plan, 'max_active_jobs' | 'max_professional_categories' | 'removes_ads' | 'includes_boost' | 'allows_urgency' | 'max_client_conversations'>
+type PlanLimits = Pick<Plan, 'max_active_jobs' | 'max_professional_categories' | 'allows_urgency'>
 
 export const FREE_PLAN: PlanLimits = {
   max_active_jobs: 2,
   max_professional_categories: 1,
-  removes_ads: false,
-  includes_boost: false,
-  allows_urgency: false,
-  max_client_conversations: 5
+  allows_urgency: false
 }
 
 const PREMIUM_PLAN: PlanLimits = {
   max_active_jobs: 9999,
   max_professional_categories: 10,
-  removes_ads: true,
-  includes_boost: true,
-  allows_urgency: true,
-  max_client_conversations: 9999
+  allows_urgency: true
 }
 
 export const useAuthStore = defineStore('auth', () => {
@@ -52,10 +46,7 @@ export const useAuthStore = defineStore('auth', () => {
       return {
         max_active_jobs: currentPlan.value.max_active_jobs,
         max_professional_categories: currentPlan.value.max_professional_categories,
-        removes_ads: currentPlan.value.removes_ads,
-        includes_boost: currentPlan.value.includes_boost,
-        allows_urgency: currentPlan.value.allows_urgency,
-        max_client_conversations: currentPlan.value.max_client_conversations
+        allows_urgency: currentPlan.value.allows_urgency
       }
     }
     if (isPremium.value) return { ...PREMIUM_PLAN }

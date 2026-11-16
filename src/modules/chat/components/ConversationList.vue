@@ -8,7 +8,6 @@ import AppIcon from '@/shared/components/AppIcon.vue'
 
 defineProps<{
   conversations: Conversation[]
-  selectedId?: string
   userId: string
 }>()
 
@@ -27,8 +26,7 @@ defineEmits<{ select: [conv: Conversation] }>()
     <li v-for="conv in conversations" :key="conv.id">
       <button
         type="button"
-        class="w-full flex items-center gap-3 px-4 py-3 text-left transition-colors"
-        :class="selectedId === conv.id ? 'bg-amarillo/10' : 'hover:bg-crema/60'"
+        class="w-full flex items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-crema/60"
         @click="$emit('select', conv)"
       >
         <span class="w-11 h-11 rounded-full bg-terracota/15 text-terracota flex items-center justify-center font-bold overflow-hidden shrink-0">

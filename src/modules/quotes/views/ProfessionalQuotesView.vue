@@ -21,7 +21,7 @@ const loading = ref(true)
 
 type Filtro = 'todos' | 'pendiente' | 'aceptado' | 'en_proceso' | 'finalizado' | 'cancelado'
 const showFilters = ref(false)
-const filters = ref<JobFilters>({ estado: 'todos', urgencias: [], rubros: [], maxDistance: null })
+const filters = ref<JobFilters>({ urgencias: [], rubros: [], maxDistance: null })
 const activeFilterCount = computed(() =>
   filters.value.urgencias.length + filters.value.rubros.length + (filters.value.maxDistance != null ? 1 : 0)
 )

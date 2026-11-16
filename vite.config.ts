@@ -13,7 +13,7 @@ export default defineConfig(({ mode }) => {
       tailwindcss(),
       ...(native ? [nativeHtml()] : [VitePWA({
         registerType: 'autoUpdate',
-        includeAssets: ['favicon.ico', 'icons/*.png'],
+        includeAssets: ['favicon.svg', 'icons/*.png'],
         manifest: {
           name: 'Zapp',
           short_name: 'Zapp',

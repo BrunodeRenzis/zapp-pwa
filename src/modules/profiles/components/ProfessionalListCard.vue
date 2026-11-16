@@ -9,9 +9,8 @@ import AppIcon from '@/shared/components/AppIcon.vue'
 const props = withDefaults(defineProps<{
   professional: ProfessionalSummary
   distanceKm?: number | null
-  showFavorite?: boolean
   headingTag?: 'h2' | 'h3'
-}>(), { distanceKm: null, showFavorite: true, headingTag: 'h3' })
+}>(), { distanceKm: null, headingTag: 'h3' })
 
 const MAX_RUBROS = 3
 
@@ -59,7 +58,6 @@ const location = computed(() => {
         <p v-else class="text-xs text-azul-medio mt-0.5">Sin reseñas todavía</p>
       </div>
       <FavoriteButton
-        v-if="showFavorite"
         :professional-id="professional.id"
         class="relative z-10 -mt-2 -mr-2"
       />

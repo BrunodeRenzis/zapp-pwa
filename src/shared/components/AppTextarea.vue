@@ -8,9 +8,7 @@ const props = withDefaults(defineProps<{
   rows?: number
   maxlength?: number
   error?: string
-  hint?: string
   required?: boolean
-  disabled?: boolean
   id?: string
   labelledby?: string
 }>(), { rows: 3 })
@@ -21,11 +19,7 @@ const autoId = useId()
 const id = computed(() => props.id ?? autoId)
 const length = computed(() => props.modelValue?.length ?? 0)
 const showCount = computed(() => !!props.maxlength && length.value >= props.maxlength * 0.8)
-const describedBy = computed(() => {
-  if (props.error) return `${id.value}-error`
-  if (props.hint) return `${id.value}-hint`
-  return undefined
-})
+const describedBy = computed(() => (props.error ? `${id.value}-error` : undefined))
 </script>
 
 <template>
@@ -40,21 +34,19 @@ const describedBy = computed(() => {
       :rows="rows"
       :placeholder="placeholder"
       :maxlength="maxlength"
-      :disabled="disabled"
       :required="required"
       :aria-invalid="error ? true : undefined"
       :aria-describedby="describedBy"
       :aria-labelledby="labelledby"
       :class="[
-        'w-full rounded-md border bg-white px-3 py-2.5 text-sm text-dark placeholder:text-azul-gris/40 transition focus:outline-none focus:ring-2 resize-none disabled:bg-crema-dark disabled:cursor-not-allowed',
+        'w-full rounded-md border bg-white px-3 py-2.5 text-sm text-dark placeholder:text-azul-gris/40 transition focus:outline-none focus:ring-2 resize-none',
         error ? 'border-red-400 focus:ring-red-400' : 'border-azul-gris/25 hover:border-azul-gris/40 focus:ring-azul-acero'
       ]"
       @input="$emit('update:modelValue', ($event.target as HTMLTextAreaElement).value)"
       @blur="$emit('blur')"
     />
-    <div v-if="error || hint || showCount" class="flex items-start gap-3">
+    <div v-if="error || showCount" class="flex items-start gap-3">
       <p v-if="error" :id="`${id}-error`" class="text-xs text-red-500" role="alert">{{ error }}</p>
-      <p v-else-if="hint" :id="`${id}-hint`" class="text-xs text-azul-gris/60">{{ hint }}</p>
       <span
         v-if="showCount"
         class="ml-auto shrink-0 text-xs tabular-nums"

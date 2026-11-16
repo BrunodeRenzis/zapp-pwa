@@ -4,7 +4,6 @@ import CategoryIcon from '@/shared/components/CategoryIcon.vue'
 import AppIcon from '@/shared/components/AppIcon.vue'
 
 export interface JobFilters {
-  estado: string
   urgencias: string[]
   rubros: string[]
   maxDistance: number | null
@@ -12,7 +11,6 @@ export interface JobFilters {
 
 const props = defineProps<{
   categories: { id: string; name: string }[]
-  showEstado?: boolean
   initial: JobFilters
   countFor?: (filters: JobFilters) => number
   noun?: { singular: string; plural: string }
@@ -21,19 +19,10 @@ const props = defineProps<{
 const emit = defineEmits<{ close: []; apply: [filters: JobFilters] }>()
 const titleId = useId()
 
-const estado = ref(props.initial.estado)
 const urgencias = ref<string[]>([...props.initial.urgencias])
 const rubros = ref<string[]>([...props.initial.rubros])
 const maxDistance = ref<number | null>(props.initial.maxDistance)
 
-const estadoOpts = [
-  { value: 'todos', label: 'Todos' },
-  { value: 'pendiente', label: 'Pendientes' },
-  { value: 'aceptado', label: 'Aceptados' },
-  { value: 'en_proceso', label: 'En proceso' },
-  { value: 'finalizado', label: 'Finalizados' },
-  { value: 'cancelado', label: 'Cancelados' }
-]
 const urgenciaOpts = [
   { value: 'urgente', label: 'Urgente' },
   { value: 'esta_semana', label: 'Esta semana' },
@@ -55,14 +44,12 @@ function toggleRubro(v: string) {
 }
 
 function clear() {
-  estado.value = 'todos'
   urgencias.value = []
   rubros.value = []
   maxDistance.value = null
 }
 
 const draft = computed<JobFilters>(() => ({
-  estado: estado.value,
   urgencias: [...urgencias.value],
   rubros: [...rubros.value],
   maxDistance: maxDistance.value
@@ -95,22 +82,6 @@ function sel(active: boolean) {
             <AppIcon name="x" :size="22" />
           </button>
         </div>
-
-        <template v-if="showEstado">
-          <p class="text-sm font-semibold text-dark mb-2">Estado del trabajo</p>
-          <div class="flex flex-wrap gap-2 mb-5" role="group" aria-label="Estado del trabajo">
-            <button
-              v-for="o in estadoOpts"
-              :key="o.value"
-              type="button"
-              :aria-pressed="estado === o.value"
-              :class="[pillBase, sel(estado === o.value)]"
-              @click="estado = o.value"
-            >
-              {{ o.label }}
-            </button>
-          </div>
-        </template>
 
         <p class="text-sm font-semibold text-dark mb-2">Urgencia del trabajo</p>
         <div class="flex flex-wrap gap-2 mb-5" role="group" aria-label="Urgencia del trabajo">
