@@ -100,16 +100,16 @@ const rows = computed<Row[]>(() => isPro.value
       { label: 'Trabajos simultáneos', free: String(FREE_PLAN.max_active_jobs), premium: limitLabel(premiumPlan.value?.max_active_jobs, 'Ilimitados') },
       { label: 'Visibilidad y alcance', free: 'Estándar', premium: 'Mayor' },
       { label: 'Comisión', free: `${rates.value.base}%`, premium: `${rates.value.premium}%` },
-      { label: 'Alertas de trabajo', free: 'No', premium: 'Sí' },
-      { label: 'Métricas', free: 'No', premium: 'Sí' }
+      { label: 'Métricas', free: 'No', premium: 'Sí' },
+      { label: 'Ocultar trabajos de la galería', free: 'No', premium: 'Sí' }
     ]
   : [
       { label: 'Precio', free: formatCurrency(0), premium: premiumPriceLabel.value },
       { label: 'Trabajos publicados a la vez', free: String(FREE_PLAN.max_active_jobs), premium: limitLabel(premiumPlan.value?.max_active_jobs, 'Ilimitados') },
       { label: 'Contactar profesional directo', free: 'No', premium: 'Sí' },
+      { label: 'Marcar trabajo como urgente', free: 'No', premium: 'Sí' },
       { label: 'Publicidad', free: 'Sí', premium: 'No' },
-      { label: 'Soporte', free: 'Estándar', premium: 'Prioritario' },
-      { label: 'Seguro de garantía', free: 'No', premium: 'Sí' }
+      { label: 'Soporte', free: 'Estándar', premium: 'Prioritario' }
     ]
 )
 </script>

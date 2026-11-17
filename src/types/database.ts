@@ -121,7 +121,6 @@ export interface Plan {
   max_active_jobs: number
   allows_urgency: boolean
   is_active: boolean
-  features: string[]
 }
 
 export interface UserSubscription {
