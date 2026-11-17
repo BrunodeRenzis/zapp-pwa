@@ -125,7 +125,7 @@ async function submit() {
     <AppSpinner v-if="loading" class="py-16" />
 
     <template v-else>
-      <form novalidate class="flex-1 min-h-0 overflow-y-auto px-4 py-5 flex flex-col gap-5" @submit.prevent="submit">
+      <form novalidate class="relative flex-1 min-h-0 overflow-y-auto px-4 py-5 flex flex-col gap-5" @submit.prevent="submit">
         <div v-if="pro" class="flex items-center gap-3 bg-white rounded-2xl border border-azul-medio/10 p-3.5">
           <div class="w-11 h-11 rounded-full bg-azul-medio/10 flex items-center justify-center overflow-hidden shrink-0">
             <img v-if="pro.avatar_url" :src="pro.avatar_url" class="w-full h-full object-cover" alt="" />

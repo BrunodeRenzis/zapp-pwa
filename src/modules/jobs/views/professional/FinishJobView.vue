@@ -108,7 +108,7 @@ async function markDone() {
 
     <AppSpinner v-if="loading" class="py-16" />
 
-    <div v-else-if="job" class="flex-1 min-h-0 overflow-y-auto px-4 py-5">
+    <div v-else-if="job" class="relative flex-1 min-h-0 overflow-y-auto px-4 py-5">
       <div class="bg-white rounded-xl shadow-sm border border-azul-gris/10 p-4">
         <JobCardHeader
           :title="job.title"

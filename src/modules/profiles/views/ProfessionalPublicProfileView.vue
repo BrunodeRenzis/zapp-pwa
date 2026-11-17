@@ -203,7 +203,7 @@ function contactDirect() {
     />
 
     <template v-else-if="profile">
-      <div class="flex-1 min-h-0 overflow-y-auto px-4 py-6 flex flex-col gap-6">
+      <div class="relative flex-1 min-h-0 overflow-y-auto px-4 py-6 flex flex-col gap-6">
         <div class="flex items-center gap-3">
           <div class="w-16 h-16 rounded-full bg-terracota/20 text-terracota flex items-center justify-center text-2xl font-bold overflow-hidden shrink-0">
             <img v-if="profile.avatar_url" :src="profile.avatar_url" class="w-full h-full object-cover" alt="" />

@@ -80,7 +80,7 @@ async function onCheckoutClosed() {
 
     <AppSpinner v-if="loading" class="py-16" />
 
-    <div v-else-if="job && quote" class="flex-1 min-h-0 overflow-y-auto px-4 py-5">
+    <div v-else-if="job && quote" class="relative flex-1 min-h-0 overflow-y-auto px-4 py-5">
       <div class="bg-white rounded-2xl border border-azul-medio/10 p-4 shadow-[0_1px_3px_rgba(30,42,53,0.06)] mb-5">
         <div class="flex justify-between text-sm py-1">
           <span class="text-azul-medio">Trabajo</span>

@@ -133,7 +133,7 @@ async function submit() {
   <div class="h-full flex flex-col">
     <AppSubHeader title="Publicar trabajo" fallback="/client/jobs" />
 
-    <form novalidate class="flex-1 min-h-0 overflow-y-auto px-4 py-5 flex flex-col gap-5" @submit.prevent="submit">
+    <form novalidate class="relative flex-1 min-h-0 overflow-y-auto px-4 py-5 flex flex-col gap-5" @submit.prevent="submit">
       <div v-if="jobLimitReached" class="p-4 bg-amarillo/10 border border-amarillo/30 rounded-xl">
         <p class="font-semibold text-dark text-sm">Límite de trabajos alcanzado</p>
         <p class="text-xs text-azul-medio mt-1">

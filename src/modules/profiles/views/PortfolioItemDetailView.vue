@@ -78,7 +78,7 @@ const stars = computed(() => {
   <div class="h-full flex flex-col">
     <AppSubHeader title-tag="p" title="Trabajo realizado" :fallback="profileRoute" />
 
-    <div class="flex-1 min-h-0 overflow-y-auto pt-5 pb-8">
+    <div class="relative flex-1 min-h-0 overflow-y-auto pt-5 pb-8">
     <AppSpinner v-if="loading" class="py-16" />
 
     <template v-else-if="item">

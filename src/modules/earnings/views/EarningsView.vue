@@ -101,7 +101,7 @@ async function submitWithdrawal() {
 
     <AppSpinner v-if="loading" class="py-16" />
 
-    <div v-else class="flex-1 min-h-0 overflow-y-auto px-4 py-5 flex flex-col gap-6">
+    <div v-else class="relative flex-1 min-h-0 overflow-y-auto px-4 py-5 flex flex-col gap-6">
       <p class="text-sm text-azul-medio -mb-2">Lo que cobraste por tus trabajos en Zapp</p>
       <div class="bg-white rounded-xl shadow-sm border border-azul-gris/10 p-5">
         <p class="text-sm text-azul-medio">Disponible para retirar</p>

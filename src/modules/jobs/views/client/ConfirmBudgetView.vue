@@ -46,7 +46,7 @@ const distance = computed(() => {
 
     <AppSpinner v-if="loading" class="py-16" />
 
-    <div v-else-if="job && quote" class="flex-1 min-h-0 overflow-y-auto px-4 py-5">
+    <div v-else-if="job && quote" class="relative flex-1 min-h-0 overflow-y-auto px-4 py-5">
       <div class="flex items-center gap-3 mb-4">
         <div class="w-12 h-12 rounded-full bg-terracota/15 flex items-center justify-center font-bold text-terracota shrink-0">
           {{ pro?.full_name?.charAt(0) }}

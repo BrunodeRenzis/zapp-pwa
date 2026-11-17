@@ -118,7 +118,7 @@ const rows = computed<Row[]>(() => isPro.value
   <div class="h-full flex flex-col">
     <AppSubHeader title="Planes" :fallback="profileRoute" />
 
-    <div class="flex-1 min-h-0 overflow-y-auto px-4 py-5">
+    <div class="relative flex-1 min-h-0 overflow-y-auto px-4 py-5">
       <p class="text-sm text-azul-medio mb-4">Potenciá tu experiencia en Zapp</p>
       <div class="bg-white rounded-xl shadow-sm border border-azul-gris/10 px-4">
         <div class="grid grid-cols-[1.5fr_1fr_1fr] py-3.5 border-b border-azul-gris/10">

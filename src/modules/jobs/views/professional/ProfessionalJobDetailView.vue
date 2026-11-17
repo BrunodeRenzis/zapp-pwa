@@ -235,7 +235,7 @@ async function requestCancel() {
   <div class="h-full flex flex-col">
     <AppSubHeader title-tag="p" title="Detalle del trabajo" fallback="/professional/feed" />
 
-    <div class="flex-1 min-h-0 overflow-y-auto px-4 py-5">
+    <div class="relative flex-1 min-h-0 overflow-y-auto px-4 py-5">
 
     <AppSpinner v-if="jobsStore.loading && !job" class="py-16" />
 
