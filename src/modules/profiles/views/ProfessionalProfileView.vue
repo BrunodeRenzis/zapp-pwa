@@ -285,6 +285,12 @@ function goToDetail(item: PortfolioItem) {
   router.push(`/professional/professionals/${auth.user!.id}/portfolio/${item.id}`)
 }
 
+function openMetrics() {
+  if (!auth.isPremium) {
+    gate('Mirá cuántos presupuestos te aceptan, cuánto tardás en responder y cuánto cobraste. Las métricas son una función Premium.')
+  }
+}
+
 async function toggleVisibility(item: PortfolioItem) {
   if (!auth.isPremium) {
     gate('Ocultá los trabajos que no querés mostrar o sus comentarios. Esta función está disponible en el plan Premium.')
@@ -387,6 +393,20 @@ function openReplaceModal(certification: Certifications) {
         >
           <template #icon>
             <AppIcon name="wallet" :size="18" />
+          </template>
+        </AppMenuRow>
+        <AppMenuRow
+          :to="auth.isPremium ? '/professional/metrics' : undefined"
+          tone="azul"
+          title="Mis métricas"
+          subtitle="Presupuestos, trabajos y cobros"
+          @click="openMetrics"
+        >
+          <template #icon>
+            <AppIcon name="chart" :size="18" />
+          </template>
+          <template #badge>
+            <PremiumBadge v-if="!auth.isPremium" />
           </template>
         </AppMenuRow>
         <AppMenuRow

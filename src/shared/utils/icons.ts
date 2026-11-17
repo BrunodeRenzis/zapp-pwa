@@ -9,6 +9,7 @@ export type IconName =
   | 'camera-fino'
   | 'card-fino'
   | 'certification'
+  | 'chart'
   | 'check'
   | 'check-circle'
   | 'check-grueso'
