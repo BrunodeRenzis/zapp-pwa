@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import AppIcon from '@/shared/components/AppIcon.vue'
-import { ref, watch, onMounted } from 'vue'
+import { ref, watch, onUnmounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { useAuth } from '@/modules/auth/composables/useAuth'
 import { useAuthStore } from '@/modules/auth/store/auth.store'
@@ -13,13 +13,6 @@ const { login, requestPasswordReset } = useAuth()
 const auth = useAuthStore()
 const toast = useToast()
 const route = useRoute()
-
-onMounted(() => {
-  if (auth.blockedMessage) {
-    toast.error(auth.blockedMessage)
-    auth.blockedMessage = null
-  }
-})
 
 const email = ref('')
 const password = ref('')
@@ -43,6 +36,10 @@ function closeResetForm() {
   resetSent.value = false
   resetForm.reset()
 }
+
+onUnmounted(() => {
+  auth.blockedAccount = null
+})
 
 async function submit() {
   if (!(await loginForm.validate())) return
@@ -68,6 +65,19 @@ async function handlePasswordReset() {
     <template v-if="!showResetForm">
       <h1 class="text-2xl font-bold text-dark text-center mb-1">¡Bienvenido!</h1>
       <p class="text-sm text-azul-medio text-center mb-8">Ingresá a tu cuenta para continuar</p>
+
+      <div v-if="auth.blockedAccount" role="alert" class="mb-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3.5">
+        <p class="flex items-center gap-2 text-sm font-bold text-red-700">
+          <AppIcon name="lock" :size="16" />
+          Tu cuenta está suspendida
+        </p>
+        <p class="text-sm text-dark leading-snug mt-1.5">
+          El equipo de Zapp suspendió tu cuenta, así que por ahora no podés ingresar ni usar la app.
+        </p>
+        <p v-if="auth.blockedAccount.reason" class="text-sm text-dark leading-snug mt-1.5">
+          <span class="font-semibold">Motivo:</span> {{ auth.blockedAccount.reason }}
+        </p>
+      </div>
 
       <form novalidate @submit.prevent="submit" class="flex flex-col gap-4">
         <AppInput

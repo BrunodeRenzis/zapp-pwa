@@ -32,7 +32,7 @@ export const useAuthStore = defineStore('auth', () => {
   const currentPlan = ref<Plan | null>(null)
   const initialized = ref(false)
   const loading = ref(false)
-  const blockedMessage = ref<string | null>(null)
+  const blockedAccount = ref<{ reason: string | null } | null>(null)
 
   const isAuthenticated = computed(() => !!user.value)
   const isClient = computed(() => profile.value?.role === 'client')
@@ -118,8 +118,9 @@ export const useAuthStore = defineStore('auth', () => {
     currentPlan.value = isSubscriptionValid(subscription.value) ? subscription.value!.plan : null
   }
 
-  async function login(email: string, password: string) {
+  async function login(email: string, password: string): Promise<boolean> {
     loading.value = true
+    blockedAccount.value = null
     try {
       const { data, error } = await supabase.auth.signInWithPassword({ email, password })
       if (error) throw error
@@ -133,15 +134,8 @@ export const useAuthStore = defineStore('auth', () => {
           .maybeSingle()
 
         if (prof?.is_blocked) {
-          await supabase.auth.signOut()
-          user.value = null
-          profile.value = null
-          subscription.value = null
-          currentPlan.value = null
-          throw new Error(
-            prof.block_reason ||
-            'Tu cuenta fue suspendida. Contactá al soporte para más información.'
-          )
+          await expelBlocked(prof.block_reason)
+          return false
         }
 
         await supabase
@@ -149,13 +143,14 @@ export const useAuthStore = defineStore('auth', () => {
           .update({ last_seen_at: new Date().toISOString() })
           .eq('id', userId)
       }
+      return true
     } finally {
       loading.value = false
     }
   }
 
   async function expelBlocked(reason?: string | null) {
-    blockedMessage.value = reason || 'Tu cuenta fue suspendida. Contactá al soporte para más información.'
+    blockedAccount.value = { reason: reason?.trim() || null }
     await logout()
   }
 
@@ -168,7 +163,7 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   return {
-    user, profile, subscription, currentPlan, initialized, loading, blockedMessage, expelBlocked,
+    user, profile, subscription, currentPlan, initialized, loading, blockedAccount, expelBlocked,
     isAuthenticated, isClient, isProfessional, dashboardRoute,
     planLimits, isPremium,
     init, login, logout, fetchProfile, fetchPlan

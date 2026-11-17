@@ -20,7 +20,7 @@ export function useAuth() {
 
   async function login(email: string, password: string) {
     try {
-      await auth.login(email, password)
+      if (!(await auth.login(email, password))) return
       router.push(safeRedirect(route.query.redirect) ?? auth.dashboardRoute)
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Error al iniciar sesión'
