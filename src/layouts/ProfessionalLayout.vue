@@ -60,7 +60,7 @@ const activeNav = useActiveSection(
   name => (baseNavItems.some(item => item.name === name) ? name : null),
   r => {
     const name = String(r.name ?? '')
-    if (['plans', 'checkout', 'referrals', 'earnings', 'metrics', 'public', 'portfolio'].some(k => name.includes(k))) return 'professional-profile'
+    if (['plans', 'checkout', 'referrals', 'earnings', 'metrics', 'my-reports', 'public', 'portfolio'].some(k => name.includes(k))) return 'professional-profile'
     if (['job', 'review', 'report'].some(k => name.includes(k))) return 'professional-quotes'
     return 'professional-feed'
   }

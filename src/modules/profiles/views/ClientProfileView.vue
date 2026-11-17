@@ -129,6 +129,16 @@ async function save() {
             <AppIcon name="gift" :size="18" />
           </template>
         </AppMenuRow>
+        <AppMenuRow
+          to="/client/reports"
+          tone="neutral"
+          title="Mis denuncias"
+          subtitle="El estado de lo que reportaste"
+        >
+          <template #icon>
+            <AppIcon name="flag" :size="18" />
+          </template>
+        </AppMenuRow>
       </AppCard>
     </AppSection>
 

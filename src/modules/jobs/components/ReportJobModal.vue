@@ -9,14 +9,13 @@ import PhotoPicker from '@/shared/components/PhotoPicker.vue'
 import AppTextarea from '@/shared/components/AppTextarea.vue'
 import { useFormErrors } from '@/shared/composables/useFormErrors'
 import { LIMITS, textError } from '@/shared/utils/validation'
+import { RESPUESTA_PROFESIONAL } from '@/modules/jobs/services/jobReports'
 
 const props = withDefaults(defineProps<{
   job: Job
   target?: 'professional' | 'client'
   response?: boolean
 }>(), { target: 'professional', response: false })
-
-const RESPUESTA = 'Respuesta a la denuncia del cliente'
 
 const emit = defineEmits<{ close: []; sent: [] }>()
 
@@ -82,7 +81,7 @@ async function submit() {
       reporter_id: auth.user.id,
       reported_id: reportedId.value,
       type: props.response ? 'other' : selected?.type ?? 'other',
-      reason: props.response ? RESPUESTA : motivo.value,
+      reason: props.response ? RESPUESTA_PROFESIONAL : motivo.value,
       description: descripcion.value.trim(),
       evidence_urls: evidence
     }

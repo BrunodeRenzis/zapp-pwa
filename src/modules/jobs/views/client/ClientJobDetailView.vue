@@ -10,7 +10,7 @@ import { formatCurrency, timeAgoShort } from '@/shared/utils/formatters'
 import { rankingScore, relevanceScore } from '@/shared/utils/rating'
 import { clientJobProgress, type JobPersonInfo } from '@/modules/jobs/utils/jobProgress'
 import { autoConfirmLabel } from '@/modules/jobs/utils/autoConfirm'
-import { fetchJobReports, type JobReport } from '@/modules/jobs/services/jobReports'
+import { fetchJobReports, fetchMyReports, type JobReport, type MyReport } from '@/modules/jobs/services/jobReports'
 import AppSpinner from '@/shared/components/AppSpinner.vue'
 import AppButton from '@/shared/components/AppButton.vue'
 import AppCard from '@/shared/components/AppCard.vue'
@@ -25,6 +25,7 @@ import SortQuotesModal from '@/modules/jobs/components/SortQuotesModal.vue'
 import CancelJobModal from '@/modules/jobs/components/CancelJobModal.vue'
 import type { QuoteSort } from '@/modules/jobs/components/SortQuotesModal.vue'
 import ReportJobModal from '@/modules/jobs/components/ReportJobModal.vue'
+import ReportStatusCard from '@/modules/jobs/components/ReportStatusCard.vue'
 import AppIcon from '@/shared/components/AppIcon.vue'
 import { useLiveRefresh } from '@/shared/composables/useLiveRefresh'
 import JobOptionsSheet from '@/modules/jobs/components/JobOptionsSheet.vue'
@@ -48,7 +49,7 @@ async function onCancelled() {
 const showReportModal = ref(false)
 function onReported() {
   showReportModal.value = false
-  router.replace('/client/report-sent')
+  router.replace({ path: '/client/report-sent', query: { trabajo: props.id } })
 }
 
 const confirming = ref(false)
@@ -94,8 +95,14 @@ const proFinalized = computed(() => (job.value?.completion_photos?.length ?? 0) 
 const autoConfirmDay = computed(() => autoConfirmLabel(job.value?.finished_at))
 const reports = ref<JobReport[]>([])
 const reportedAfterFinish = computed(() => proFinalized.value && reports.value.some(r => r.mine))
+const myReport = ref<MyReport | null>(null)
 async function loadReports() {
-  reports.value = await fetchJobReports(props.id)
+  const [all, mine] = await Promise.all([
+    fetchJobReports(props.id),
+    auth.user?.id ? fetchMyReports(auth.user.id, props.id).catch(() => []) : []
+  ])
+  reports.value = all
+  myReport.value = mine[0] ?? null
 }
 
 function haversineKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
@@ -346,6 +353,8 @@ async function submitReview(payload: { rating: number; comment: string }) {
           </div>
         </template>
       </div>
+
+      <ReportStatusCard v-if="myReport" :report="myReport" role="client" class="mb-5" />
 
       <template v-if="job.status === 'in_progress'">
         <button

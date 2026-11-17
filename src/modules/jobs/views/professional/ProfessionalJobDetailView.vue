@@ -9,7 +9,7 @@ import { usePremiumGate } from '@/shared/composables/usePremiumGate'
 import { formatCurrency, timeAgoShort } from '@/shared/utils/formatters'
 import { proJobProgress, feedJobProgress, type JobPersonInfo } from '@/modules/jobs/utils/jobProgress'
 import { autoConfirmLabel } from '@/modules/jobs/utils/autoConfirm'
-import { fetchJobReports, type JobReport } from '@/modules/jobs/services/jobReports'
+import { fetchJobReports, fetchMyReports, type JobReport, type MyReport } from '@/modules/jobs/services/jobReports'
 import AppSpinner from '@/shared/components/AppSpinner.vue'
 import AppButton from '@/shared/components/AppButton.vue'
 import SendQuoteModal from '@/modules/jobs/components/SendQuoteModal.vue'
@@ -18,6 +18,7 @@ import JobPerson from '@/modules/jobs/components/JobPerson.vue'
 import JobProgressBar from '@/modules/jobs/components/JobProgressBar.vue'
 import CancelJobModal from '@/modules/jobs/components/CancelJobModal.vue'
 import ReportJobModal from '@/modules/jobs/components/ReportJobModal.vue'
+import ReportStatusCard from '@/modules/jobs/components/ReportStatusCard.vue'
 import PremiumBadge from '@/shared/components/PremiumBadge.vue'
 import AppIcon from '@/shared/components/AppIcon.vue'
 import { useLiveRefresh } from '@/shared/composables/useLiveRefresh'
@@ -121,8 +122,19 @@ async function loadMyReview() {
   reviewChecked.value = true
 }
 
+const myReport = ref<MyReport | null>(null)
 async function loadReports() {
-  reports.value = isSelectedPro.value ? await fetchJobReports(props.id) : []
+  if (!isSelectedPro.value || !auth.user?.id) {
+    reports.value = []
+    myReport.value = null
+    return
+  }
+  const [all, mine] = await Promise.all([
+    fetchJobReports(props.id),
+    fetchMyReports(auth.user.id, props.id).catch(() => [])
+  ])
+  reports.value = all
+  myReport.value = mine[0] ?? null
 }
 async function onResponseSent() {
   showResponseModal.value = false
@@ -213,7 +225,7 @@ function onCancelled() {
 }
 function onReported() {
   showReportModal.value = false
-  router.replace('/professional/report-sent')
+  router.replace({ path: '/professional/report-sent', query: { trabajo: props.id } })
 }
 
 async function requestCancel() {
@@ -304,6 +316,8 @@ async function requestCancel() {
           <p class="text-xs text-azul-medio mt-2">Estado: {{ myQuoteLabel }}</p>
         </div>
       </div>
+
+      <ReportStatusCard v-if="myReport" :report="myReport" role="professional" class="mt-4" />
 
       <template v-if="!myQuote && canQuote">
         <button

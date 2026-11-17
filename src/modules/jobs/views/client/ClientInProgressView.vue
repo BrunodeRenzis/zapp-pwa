@@ -165,8 +165,9 @@ function denunciar(job: Job) {
   reportTarget.value = job
 }
 function onReportSent() {
+  const jobId = reportTarget.value?.id
   reportTarget.value = null
-  router.replace('/client/report-sent')
+  router.replace({ path: '/client/report-sent', query: jobId ? { trabajo: jobId } : {} })
 }
 </script>
 
