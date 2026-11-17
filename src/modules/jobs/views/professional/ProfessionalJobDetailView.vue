@@ -19,6 +19,8 @@ import JobProgressBar from '@/modules/jobs/components/JobProgressBar.vue'
 import CancelJobModal from '@/modules/jobs/components/CancelJobModal.vue'
 import ReportJobModal from '@/modules/jobs/components/ReportJobModal.vue'
 import ReportStatusCard from '@/modules/jobs/components/ReportStatusCard.vue'
+import { useMyCertifications } from '@/modules/profiles/composables/useMyCertifications'
+import { verificationBlock, QUOTE_BLOCK_MESSAGE } from '@/modules/profiles/utils/certifications'
 import PremiumBadge from '@/shared/components/PremiumBadge.vue'
 import AppIcon from '@/shared/components/AppIcon.vue'
 import { useLiveRefresh } from '@/shared/composables/useLiveRefresh'
@@ -79,7 +81,12 @@ const job = computed(() => jobsStore.currentJob)
 const myQuote = computed(() => job.value?.quotes?.find(q => q.professional_id === auth.user?.id))
 const canQuote = computed(() => job.value?.status === 'open' || job.value?.status === 'quoted')
 const isVerified = computed(() => auth.profile?.is_verified === true)
-const verificationRejected = computed(() => auth.profile?.is_verified === false)
+const { certs: myCerts } = useMyCertifications()
+const quoteBlock = computed(() => {
+  if (isVerified.value) return null
+  const block = verificationBlock(auth.profile?.is_verified, myCerts.value) ?? 'revision'
+  return { ...QUOTE_BLOCK_MESSAGE[block], block }
+})
 const isSelectedPro = computed(() => job.value?.selected_professional_id === auth.user?.id)
 const isActiveWork = computed(() => isSelectedPro.value && job.value?.status === 'in_progress')
 const hasPayment = computed(() =>
@@ -330,22 +337,16 @@ async function requestCancel() {
         </button>
         <div v-else class="mt-4 rounded-xl border border-azul-medio/20 bg-azul-medio/10 px-3.5 py-3">
           <p class="flex items-center gap-2 text-sm font-bold text-dark">
-            <AppIcon name="shield" :size="16" class="text-azul-acero" />
-            Todavía no podés presupuestar
+            <AppIcon :name="quoteBlock?.block === 'revision' ? 'clock' : 'shield'" :size="16" class="text-azul-acero" />
+            {{ quoteBlock?.title }}
           </p>
-          <p class="mt-1.5 text-xs leading-snug text-azul-medio-dark">
-            <template v-if="verificationRejected">
-              No pudimos verificar tu perfil. Subí una matrícula o certificado vigente para que lo volvamos a revisar.
-            </template>
-            <template v-else>
-              Primero el equipo de Zapp tiene que verificar tu perfil. Si todavía no subiste tu matrícula o certificado, subilo desde tus acreditaciones.
-            </template>
-          </p>
+          <p class="mt-1.5 text-xs leading-snug text-azul-medio-dark">{{ quoteBlock?.text }}</p>
           <RouterLink
+            v-if="quoteBlock?.action"
             to="/professional/profile?seccion=acreditaciones"
             class="mt-2 inline-flex items-center gap-1 text-sm font-semibold text-azul-acero hover:underline"
           >
-            Ver mis acreditaciones
+            {{ quoteBlock.action }}
             <AppIcon name="chevron-right" :size="14" />
           </RouterLink>
         </div>

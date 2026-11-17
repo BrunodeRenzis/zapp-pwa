@@ -163,17 +163,23 @@ export function proJobProgress(
   }
 }
 
-export function feedJobProgress(job: Pick<Job, 'id'>, quotesCount: number): JobProgress {
+export function feedJobProgress(job: Pick<Job, 'id'>, quotesCount: number, canQuote = true): JobProgress {
   return {
     statusLabel: quotesCount ? `${quotesCount} presupuesto${quotesCount === 1 ? '' : 's'}` : 'Nuevo',
     statusTone: quotesCount ? 'neutral' : 'azul',
     step: null,
     stepLabel: '',
-    next: {
-      text: quotesCount ? 'Mandá tu presupuesto y diferenciate' : 'Sé el primero en presupuestar',
-      tone: 'azul', icon: 'send',
-      action: { label: 'Presupuestar', to: `/professional/jobs/${job.id}` }
-    }
+    next: canQuote
+      ? {
+          text: quotesCount ? 'Mandá tu presupuesto y diferenciate' : 'Sé el primero en presupuestar',
+          tone: 'azul', icon: 'send',
+          action: { label: 'Presupuestar', to: `/professional/jobs/${job.id}` }
+        }
+      : {
+          text: 'Vas a poder presupuestar cuando aprobemos tu perfil',
+          tone: 'neutral', icon: 'clock',
+          action: { label: 'Ver trabajo', to: `/professional/jobs/${job.id}` }
+        }
   }
 }
 

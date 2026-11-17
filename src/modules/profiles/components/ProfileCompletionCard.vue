@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { computed, ref, onMounted } from 'vue'
-import { supabase } from '@/lib/supabase'
+import { computed, ref } from 'vue'
 import { useAuthStore } from '@/modules/auth/store/auth.store'
 import { TONE_SOFT, TONE_SOLID, type Tone } from '@/shared/utils/tones'
 import type { IconName } from '@/shared/utils/icons'
-import { approvalsExpired } from '@/modules/profiles/utils/certifications'
+import { verificationBlock } from '@/modules/profiles/utils/certifications'
+import { useMyCertifications } from '@/modules/profiles/composables/useMyCertifications'
 import AppIcon from '@/shared/components/AppIcon.vue'
 
 const auth = useAuthStore()
@@ -34,19 +34,7 @@ function dismiss(kind: NoticeKind) {
   try { sessionStorage.setItem(dismissKey(kind), '1') } catch {  }
 }
 
-type CertState = { is_checked: boolean; is_active: boolean; is_expired: boolean; expiration_date: string | null }
-const certs = ref<CertState[]>([])
-const loaded = ref(false)
-onMounted(async () => {
-  if (auth.user?.id) {
-    const { data } = await supabase
-      .from('certifications')
-      .select('is_checked, is_active, is_expired, expiration_date')
-      .eq('professional_id', auth.user.id)
-    certs.value = (data ?? []) as CertState[]
-  }
-  loaded.value = true
-})
+const { certs, loaded } = useMyCertifications()
 
 const missing = computed(() => {
   const p = auth.profile
@@ -68,30 +56,28 @@ const notices = computed<Notice[]>(() => {
   if (!p) return []
   const list: Notice[] = []
 
-  if (p.is_verified !== false && approvalsExpired(certs.value)) {
+  const block = verificationBlock(p.is_verified, certs.value)
+  if (block === 'vencido') {
     list.push({
       kind: 'vencido', icon: 'clock', tone: 'rojo',
       title: 'Tu acreditación venció',
       text: 'Subí la renovada para volver a presupuestar y a aparecer en las búsquedas de los clientes.',
       action: { label: 'Subir la renovada', to: ACREDITACIONES }
     })
-  } else if (p.is_verified !== true) {
-    const allRejected = certs.value.length > 0 && certs.value.every(c => c.is_checked && !c.is_active)
-    if (p.is_verified === false || allRejected) {
-      list.push({
-        kind: 'rechazado', icon: 'shield', tone: 'rojo',
-        title: 'Revisá tus acreditaciones',
-        text: 'No pudimos aprobar tu matrícula o certificado. Subí uno vigente para que volvamos a revisar tu perfil.',
-        action: { label: 'Ver acreditaciones', to: ACREDITACIONES }
-      })
-    } else if (!certs.value.length) {
-      list.push({
-        kind: 'verificar', icon: 'shield', tone: 'azul',
-        title: 'Verificá tu perfil',
-        text: 'Subí tu matrícula o certificado: hasta que lo aprobemos, no podés presupuestar ni aparecés en las búsquedas de los clientes.',
-        action: { label: 'Subir matrícula', to: ACREDITACIONES }
-      })
-    }
+  } else if (block === 'rechazado') {
+    list.push({
+      kind: 'rechazado', icon: 'shield', tone: 'rojo',
+      title: 'Revisá tus acreditaciones',
+      text: 'No pudimos aprobar tu matrícula o certificado. Subí uno vigente para que volvamos a revisar tu perfil.',
+      action: { label: 'Ver acreditaciones', to: ACREDITACIONES }
+    })
+  } else if (block === 'subir') {
+    list.push({
+      kind: 'verificar', icon: 'shield', tone: 'azul',
+      title: 'Verificá tu perfil',
+      text: 'Subí tu matrícula o certificado: hasta que lo aprobemos, no podés presupuestar ni aparecés en las búsquedas de los clientes.',
+      action: { label: 'Subir matrícula', to: ACREDITACIONES }
+    })
   }
 
   if (missing.value.length) {
@@ -103,11 +89,11 @@ const notices = computed<Notice[]>(() => {
     })
   }
 
-  if (p.is_verified !== true && !list.some(n => n.kind === 'rechazado' || n.kind === 'vencido' || n.kind === 'verificar')) {
+  if (block === 'revision') {
     list.push({
       kind: 'revision', icon: 'clock', tone: 'neutral',
-      title: 'Tu perfil está en revisión',
-      text: 'Estamos revisando tu acreditación. Cuando la aprobemos, vas a poder presupuestar y aparecer en las búsquedas de los clientes.'
+      title: 'Tu perfil está en proceso de verificación',
+      text: 'Ni bien lo aprobemos, se va a desbloquear el envío de presupuestos y vas a aparecer en las búsquedas de los clientes.'
     })
   }
 

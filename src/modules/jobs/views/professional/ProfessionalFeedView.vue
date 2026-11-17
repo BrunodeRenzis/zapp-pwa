@@ -178,7 +178,7 @@ const cercaDeMi = computed({
         :category-name="job.category?.name"
         :meta="[job.category?.name, job.city, distanceLabel(job), timeAgoShort(job.created_at)]"
         :urgency="job.urgency"
-        :progress="feedJobProgress(job, pendingCount(job))"
+        :progress="feedJobProgress(job, pendingCount(job), auth.profile?.is_verified === true)"
         :person="clientPerson(job)"
       />
 

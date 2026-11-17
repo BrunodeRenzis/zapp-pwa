@@ -50,6 +50,25 @@ export function approvalsExpired(certs: ReviewFields[]): boolean {
   return approved.length > 0 && approved.every(isCertificationExpired) && pending.length === 0
 }
 
+export type VerificationBlock = 'vencido' | 'rechazado' | 'subir' | 'revision'
+
+export function verificationBlock(isVerified: boolean | null | undefined, certs: ReviewFields[]): VerificationBlock | null {
+  if (isVerified !== false && approvalsExpired(certs)) return 'vencido'
+  if (isVerified === true) return null
+  if (isVerified === false || (certs.length > 0 && certs.every(c => c.is_checked && !c.is_active))) return 'rechazado'
+  if (!certs.length) return 'subir'
+  return 'revision'
+}
+
+const DESBLOQUEO = 'Ni bien lo aprobemos, se va a desbloquear el envío de presupuestos.'
+
+export const QUOTE_BLOCK_MESSAGE: Record<VerificationBlock, { title: string; text: string; action?: string }> = {
+  revision: { title: 'Tu perfil está en proceso de verificación', text: DESBLOQUEO },
+  subir: { title: 'Verificá tu perfil para presupuestar', text: `Subí tu matrícula o certificado. ${DESBLOQUEO}`, action: 'Subir matrícula' },
+  rechazado: { title: 'No pudimos verificar tu perfil', text: `Subí una matrícula o certificado vigente para que lo volvamos a revisar. ${DESBLOQUEO}`, action: 'Ver mis acreditaciones' },
+  vencido: { title: 'Tu acreditación venció', text: 'Subí la renovada. Ni bien la aprobemos, vas a poder volver a presupuestar.', action: 'Subir la renovada' }
+}
+
 export const REVIEW_LABEL: Record<ReviewState, { label: string; tone: Tone }> = {
   pending: { label: 'En revisión', tone: 'neutral' },
   approved: { label: 'Aprobada', tone: 'verde' },
