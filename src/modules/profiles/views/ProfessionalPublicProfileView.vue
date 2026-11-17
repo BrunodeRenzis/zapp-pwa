@@ -273,7 +273,7 @@ function contactDirect() {
               <li v-for="item in portfolioItems" :key="item.id">
                 <button
                   type="button"
-                  class="w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-crema/50 transition-colors"
+                  class="w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-azul-acero/5 transition-colors"
                   @click="goToDetail(item)"
                 >
                   <span class="w-14 h-14 overflow-hidden shrink-0 bg-crema text-azul-medio/40 flex items-center justify-center">

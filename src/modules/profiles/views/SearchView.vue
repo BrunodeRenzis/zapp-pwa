@@ -268,7 +268,7 @@ const filtered = computed(() => {
           <button
             type="button"
             class="w-full flex items-center gap-2 text-left px-3 py-2 text-sm rounded-lg transition-colors"
-            :class="!rubroFilter ? 'bg-terracota/10 text-terracota font-semibold' : 'text-dark hover:bg-crema'"
+            :class="!rubroFilter ? 'bg-terracota/10 text-terracota font-semibold' : 'text-dark hover:bg-azul-acero/5'"
             @click="selectRubro('')"
           >
             <CategoryIcon name="todos" :size="16" />
@@ -280,7 +280,7 @@ const filtered = computed(() => {
             :key="cat.id"
             type="button"
             class="w-full flex items-center gap-2 text-left px-3 py-2 text-sm rounded-lg transition-colors"
-            :class="rubroFilter === cat.id ? 'bg-terracota/10 text-terracota font-semibold' : 'text-dark hover:bg-crema'"
+            :class="rubroFilter === cat.id ? 'bg-terracota/10 text-terracota font-semibold' : 'text-dark hover:bg-azul-acero/5'"
             @click="selectRubro(cat.id)"
           >
             <CategoryIcon :name="cat.name" :size="16" />

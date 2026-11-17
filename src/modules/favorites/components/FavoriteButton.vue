@@ -38,7 +38,7 @@ async function onClick() {
     :disabled="busy"
     class="inline-flex items-center justify-center gap-2 shrink-0 transition-all active:scale-90 disabled:opacity-60"
     :class="name
-      ? 'px-3.5 py-2 rounded-button border text-sm font-semibold ' + (active ? 'border-terracota/40 bg-terracota/10 text-terracota' : 'border-azul-medio/25 text-dark hover:bg-crema')
+      ? 'px-3.5 py-2 rounded-button border text-sm font-semibold ' + (active ? 'border-terracota/40 bg-terracota/10 text-terracota' : 'border-azul-medio/25 text-dark hover:bg-azul-acero/5')
       : 'w-10 h-10 rounded-button hover:bg-terracota/10 ' + (active ? 'text-terracota' : 'text-azul-medio/60')"
     @click.stop="onClick"
   >

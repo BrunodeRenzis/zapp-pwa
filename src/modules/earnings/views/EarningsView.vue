@@ -165,7 +165,7 @@ async function submitWithdrawal() {
           <li v-for="p in payments" :key="p.id">
             <RouterLink
               :to="`/professional/jobs/${p.job_id}/receipt`"
-              class="bg-white rounded-xl shadow-sm border border-azul-gris/10 px-4 py-3 flex items-center justify-between gap-3 hover:bg-crema/40 transition-colors"
+              class="bg-white rounded-xl shadow-sm border border-azul-gris/10 px-4 py-3 flex items-center justify-between gap-3 hover:bg-azul-acero/5 transition-colors"
             >
               <span class="block min-w-0">
                 <span class="block text-sm font-medium text-dark truncate">{{ p.job?.title ?? 'Trabajo' }}</span>

@@ -20,7 +20,7 @@ defineEmits<{ click: [] }>()
     :is="to ? RouterLink : 'button'"
     :to="to"
     :type="to ? undefined : 'button'"
-    class="w-full text-left flex items-center gap-3 px-4 py-3 transition-colors hover:bg-crema/60 active:bg-crema"
+    class="w-full text-left flex items-center gap-3 px-4 py-3 transition-colors hover:bg-azul-acero/5 active:bg-azul-acero/10"
     @click="$emit('click')"
   >
     <span class="w-9 h-9 rounded-lg flex items-center justify-center shrink-0" :class="TONE_SOFT[tone]">

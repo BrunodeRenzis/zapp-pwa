@@ -127,7 +127,7 @@ function go(conversationId?: string) {
             <li v-for="n in items" :key="n.conversationId">
               <button
                 type="button"
-                class="w-full flex items-start gap-3 px-4 py-3 text-left hover:bg-crema/60 transition-colors"
+                class="w-full flex items-start gap-3 px-4 py-3 text-left hover:bg-azul-acero/5 transition-colors"
                 @click="go(n.conversationId)"
               >
                 <span class="w-9 h-9 rounded-full bg-terracota/15 text-terracota flex items-center justify-center text-sm font-bold overflow-hidden shrink-0">
@@ -174,7 +174,7 @@ function go(conversationId?: string) {
                 </span>
                 <button
                   type="button"
-                  class="w-7 h-7 -mt-0.5 rounded-full flex items-center justify-center text-azul-medio/70 hover:text-dark hover:bg-crema/80 transition-colors shrink-0"
+                  class="w-7 h-7 -mt-0.5 rounded-full flex items-center justify-center text-azul-medio/70 hover:text-dark hover:bg-azul-acero/5 transition-colors shrink-0"
                   :aria-label="`Borrar el aviso «${n.title}»`"
                   @click="dismiss(n.id)"
                 >
@@ -187,7 +187,7 @@ function go(conversationId?: string) {
 
         <button
           type="button"
-          class="w-full px-4 py-2.5 text-xs font-semibold text-azul-acero border-t border-azul-gris/10 hover:bg-crema/60 transition-colors"
+          class="w-full px-4 py-2.5 text-xs font-semibold text-azul-acero border-t border-azul-gris/10 hover:bg-azul-acero/5 transition-colors"
           @click="go()"
         >
           Ver todos los chats

@@ -39,7 +39,7 @@ async function onInstall() {
     <button
       type="button"
       aria-label="Cerrar el aviso de instalación"
-      class="w-8 h-8 -mr-1.5 rounded-full flex items-center justify-center text-azul-medio hover:bg-crema shrink-0"
+      class="w-8 h-8 -mr-1.5 rounded-full flex items-center justify-center text-azul-medio hover:bg-azul-acero/5 shrink-0"
       @click="hide"
     >
       <AppIcon name="x" :size="16" />
