@@ -41,7 +41,7 @@ const distance = computed(() => {
 
 <template>
   <div class="h-full flex flex-col">
-    <AppSubHeader title="Confirmar presupuesto" :fallback="`/client/jobs/${id}`" />
+    <AppSubHeader title="Aceptar presupuesto" :fallback="`/client/jobs/${id}`" />
 
 
     <AppSpinner v-if="loading" class="py-16" />
