@@ -177,7 +177,7 @@ export function feedJobProgress(job: Pick<Job, 'id'>, quotesCount: number, canQu
         }
       : {
           text: 'Vas a poder presupuestar cuando aprobemos tu perfil',
-          tone: 'neutral', icon: 'clock',
+          tone: 'azul', icon: 'clock',
           action: { label: 'Ver trabajo', to: `/professional/jobs/${job.id}` }
         }
   }
