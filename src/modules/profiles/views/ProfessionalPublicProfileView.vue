@@ -187,11 +187,7 @@ function contactDirect() {
 
 <template>
   <div class="h-full flex flex-col">
-    <AppSubHeader title-tag="p" title="Perfil del profesional" :fallback="backFallback">
-      <template v-if="profile && auth.isClient" #action>
-        <FavoriteButton :professional-id="profile.id" />
-      </template>
-    </AppSubHeader>
+    <AppSubHeader title-tag="p" title="Perfil del profesional" :fallback="backFallback" />
 
     <AppSpinner v-if="loading" class="py-16" />
 
@@ -229,6 +225,13 @@ function contactDirect() {
             <p v-else class="text-xs text-azul-medio">Sin reseñas<br />todavía</p>
           </div>
         </div>
+
+        <FavoriteButton
+          v-if="auth.isClient"
+          :professional-id="profile.id"
+          :name="firstName || 'este profesional'"
+          class="self-start -mt-2"
+        />
 
         <AppSection v-if="profile.description || categories.length" :title="`Sobre ${firstName || 'el profesional'}`">
           <AppCard class="flex flex-col gap-3">
