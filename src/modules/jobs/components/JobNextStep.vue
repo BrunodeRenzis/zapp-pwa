@@ -3,8 +3,6 @@ import type { NextStep } from '@/modules/jobs/utils/jobProgress'
 import { TONE_SOFT, TONE_SOLID } from '@/shared/utils/tones'
 import AppIcon from '@/shared/components/AppIcon.vue'
 
-// Recuadro "próximo paso": qué tiene que hacer ahora quien mira el trabajo,
-// con UNA acción principal (o ninguna, si le toca esperar a la otra parte).
 defineProps<{ next: NextStep }>()
 </script>
 

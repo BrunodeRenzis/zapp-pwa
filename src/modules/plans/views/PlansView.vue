@@ -19,7 +19,6 @@ const { rates, loadFee } = usePlatformFee()
 const isPro = computed(() => auth.isProfessional)
 const profileRoute = computed(() => isPro.value ? '/professional/profile' : '/client/profile')
 
-// Suscripción vigente (activa o cancelada pero todavía sin vencer)
 const activeSubscription = computed(() => auth.currentPlan ? auth.subscription : null)
 const isCancelled = computed(() => activeSubscription.value?.status === 'cancelled')
 const confirmingCancel = ref(false)
@@ -40,11 +39,9 @@ async function onCancel() {
   }
 }
 
-// Plan Premium según el rol (se busca al montar para tener su id y precio)
 const premiumPlan = ref<Plan | null>(null)
 const loading = ref(false)
 
-// Precio real del plan, con el mismo formato que el resto de los montos (ej. "$ 4.999/mes"). Cae al hardcodeado si aún no cargó.
 const premiumPriceLabel = computed(() =>
   premiumPlan.value
     ? `${formatCurrency(premiumPlan.value.price)}/mes`
@@ -56,11 +53,9 @@ onMounted(async () => {
   try {
     premiumPlan.value = await getPremiumPlan(isPro.value)
   } catch {
-    // silencioso: si falla, onSubscribe lo reintenta y avisa
   }
 })
 
-// Inicia el checkout: crea la preferencia (Edge Function) y redirige a MercadoPago
 async function onSubscribe() {
   if (loading.value) return
   loading.value = true
@@ -69,19 +64,16 @@ async function onSubscribe() {
     if (!premiumPlan.value) throw new Error('No encontramos el plan Premium.')
 
     const initPoint = await startPremiumCheckout(premiumPlan.value.id)
-    // Navegador: salimos hacia MercadoPago. App nativa: se abre aparte y acá volvemos al cerrarlo.
     if (await openCheckout(initPoint) === 'closed') {
       await onCheckoutClosed()
       loading.value = false
     }
   } catch (e) {
     toast.error(e instanceof Error ? e.message : 'No pudimos iniciar el pago.')
-    loading.value = false // en éxito no reseteamos porque ya navegamos afuera
+    loading.value = false
   }
 }
 
-// App nativa: el usuario cerró la pestaña de MercadoPago sin pasar por un link de
-// retorno. Si el webhook ya acreditó el Premium vamos a la pantalla de resultado.
 async function onCheckoutClosed() {
   for (let i = 0; i < 4; i++) {
     await Promise.all([auth.fetchProfile(), auth.fetchPlan()])
@@ -95,16 +87,12 @@ async function onCheckoutClosed() {
 
 interface Row { label: string; free: string; premium: string }
 
-// Los límites salen de los planes reales (gratuito: FREE_PLAN; Premium: el plan
-// de la base) para que el cuadro no se desincronice. 999 o más se muestra como
-// "Ilimitados"; mientras el plan no cargó, se usa el valor por defecto.
 const UNLIMITED_FROM = 999
 function limitLabel(value: number | null | undefined, fallback: string): string {
   if (value == null) return fallback
   return value >= UNLIMITED_FROM ? 'Ilimitados' : String(value)
 }
 
-// Filas del cuadro según el rol
 const rows = computed<Row[]>(() => isPro.value
   ? [
       { label: 'Precio', free: formatCurrency(0), premium: premiumPriceLabel.value },
@@ -112,16 +100,16 @@ const rows = computed<Row[]>(() => isPro.value
       { label: 'Trabajos simultáneos', free: String(FREE_PLAN.max_active_jobs), premium: limitLabel(premiumPlan.value?.max_active_jobs, 'Ilimitados') },
       { label: 'Visibilidad y alcance', free: 'Estándar', premium: 'Mayor' },
       { label: 'Comisión', free: `${rates.value.base}%`, premium: `${rates.value.premium}%` },
-      { label: 'Alertas de trabajo', free: 'No', premium: 'Sí' },
-      { label: 'Métricas', free: 'No', premium: 'Sí' }
+      { label: 'Métricas', free: 'No', premium: 'Sí' },
+      { label: 'Ocultar trabajos de la galería', free: 'No', premium: 'Sí' }
     ]
   : [
       { label: 'Precio', free: formatCurrency(0), premium: premiumPriceLabel.value },
       { label: 'Trabajos publicados a la vez', free: String(FREE_PLAN.max_active_jobs), premium: limitLabel(premiumPlan.value?.max_active_jobs, 'Ilimitados') },
       { label: 'Contactar profesional directo', free: 'No', premium: 'Sí' },
+      { label: 'Marcar trabajo como urgente', free: 'No', premium: 'Sí' },
       { label: 'Publicidad', free: 'Sí', premium: 'No' },
-      { label: 'Soporte', free: 'Estándar', premium: 'Prioritario' },
-      { label: 'Seguro de garantía', free: 'No', premium: 'Sí' }
+      { label: 'Soporte', free: 'Estándar', premium: 'Prioritario' }
     ]
 )
 </script>
@@ -130,18 +118,15 @@ const rows = computed<Row[]>(() => isPro.value
   <div class="h-full flex flex-col">
     <AppSubHeader title="Planes" :fallback="profileRoute" />
 
-    <div class="flex-1 min-h-0 overflow-y-auto px-4 py-5">
+    <div class="relative flex-1 min-h-0 overflow-y-auto px-4 py-5">
       <p class="text-sm text-azul-medio mb-4">Potenciá tu experiencia en Zapp</p>
-      <!-- Cuadro comparativo -->
       <div class="bg-white rounded-xl shadow-sm border border-azul-gris/10 px-4">
-        <!-- Encabezado -->
         <div class="grid grid-cols-[1.5fr_1fr_1fr] py-3.5 border-b border-azul-gris/10">
           <span class="text-sm font-bold text-terracota">{{ isPro ? 'Profesional' : 'Cliente' }}</span>
           <span class="text-center text-sm font-bold text-terracota">Gratis</span>
           <span class="flex items-center justify-center gap-1 text-sm font-bold text-terracota"><AppIcon name="bolt" :size="14" />Premium</span>
         </div>
 
-        <!-- Filas -->
         <div
           v-for="(row, i) in rows"
           :key="row.label"
@@ -154,7 +139,6 @@ const rows = computed<Row[]>(() => isPro.value
         </div>
       </div>
 
-      <!-- Mi suscripción (vigente) -->
       <section v-if="activeSubscription" class="mt-6 bg-white rounded-xl shadow-sm border border-azul-gris/10 p-4">
         <div class="flex items-center justify-between gap-2">
           <h2 class="flex items-center gap-1.5 text-sm font-bold text-dark"><AppIcon name="bolt" :size="14" />Mi suscripción · {{ activeSubscription.plan?.name ?? 'Premium' }}</h2>
@@ -216,7 +200,6 @@ const rows = computed<Row[]>(() => isPro.value
         </template>
       </section>
 
-      <!-- Premium otorgado sin suscripción -->
       <div
         v-else-if="auth.isPremium"
         class="mt-6 flex items-center justify-center gap-1.5 text-sm font-semibold text-azul-acero bg-azul-acero/10 rounded-xl py-3"

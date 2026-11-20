@@ -4,15 +4,11 @@ import { useRouter } from 'vue-router'
 import { useChatNotifications } from '@/modules/chat/composables/useChatNotifications'
 import AppIcon from '@/shared/components/AppIcon.vue'
 
-// Aviso emergente cuando llega el primer mensaje de una conversación (una sola
-// vez por conversación hasta que se entre al chat). Se va solo a los 6 segundos.
 const props = defineProps<{ base: '/client' | '/professional' }>()
 
 const router = useRouter()
 const { banner, dismissBanner } = useChatNotifications()
 
-// immediate: el layout se vuelve a montar al cambiar de sección y el aviso
-// pendiente tiene que seguir cerrándose solo
 let timer: ReturnType<typeof setTimeout> | undefined
 watch(banner, value => {
   clearTimeout(timer)

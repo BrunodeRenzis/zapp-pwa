@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, useId } from 'vue'
 import { useRouter } from 'vue-router'
 import { supabase } from '@/lib/supabase'
 import { useJobsStore } from '@/modules/jobs/store/jobs.store'
@@ -8,6 +8,9 @@ import { useToast } from '@/shared/composables/useToast'
 import AppSpinner from '@/shared/components/AppSpinner.vue'
 import StarRating from '@/shared/components/StarRating.vue'
 import AppSubHeader from '@/shared/components/AppSubHeader.vue'
+import AppTextarea from '@/shared/components/AppTextarea.vue'
+import { LIMITS } from '@/shared/utils/validation'
+import AppIcon from '@/shared/components/AppIcon.vue'
 
 const props = defineProps<{ id: string }>()
 const router = useRouter()
@@ -21,14 +24,30 @@ const rating = ref(5)
 const comment = ref('')
 const tags = ref<string[]>([])
 const allTags = ['Pago puntual', 'Buena comunicación', 'Flexible']
+const commentId = useId()
+
+const existingReview = ref<{ rating: number; comment: string | null } | null>(null)
+
+async function loadExistingReview() {
+  if (!auth.user?.id) return
+  const { data } = await supabase
+    .from('reviews')
+    .select('rating, comment')
+    .eq('job_id', props.id)
+    .eq('reviewer_id', auth.user.id)
+    .limit(1)
+    .maybeSingle()
+  existingReview.value = data
+}
 
 onMounted(async () => {
-  await jobsStore.fetchJob(props.id)
+  await Promise.all([jobsStore.fetchJob(props.id), loadExistingReview()])
   loading.value = false
 })
 
 const job = computed(() => jobsStore.currentJob)
 const clientName = computed(() => (job.value?.client as any)?.full_name ?? 'Cliente')
+const clientFirstName = computed(() => clientName.value.split(' ')[0])
 
 function toggleTag(t: string) {
   tags.value = tags.value.includes(t) ? tags.value.filter(x => x !== t) : [...tags.value, t]
@@ -46,6 +65,11 @@ async function submit() {
       rating: rating.value,
       comment: (tagsPrefix + comment.value.trim()).trim() || null
     })
+    if (error?.code === '23505') {
+      await loadExistingReview()
+      toast.info(`Ya habías calificado a ${clientFirstName.value} en este trabajo.`)
+      return
+    }
     if (error) throw new Error(error.message)
     router.replace('/professional/review-sent')
   } catch (err: unknown) {
@@ -64,17 +88,28 @@ async function submit() {
     <AppSpinner v-if="loading" class="py-16" />
 
     <div v-else-if="job" class="min-h-0 flex-1 overflow-y-auto px-5 py-6 flex flex-col items-center">
-      <!-- Cliente -->
       <div class="w-16 h-16 rounded-full bg-terracota flex items-center justify-center text-2xl font-bold text-white mb-3">
         {{ clientName.charAt(0)?.toUpperCase() }}
       </div>
       <h2 class="text-lg font-bold text-dark">{{ clientName }}</h2>
       <p class="text-xs text-azul-medio mb-6">{{ job.category?.name }} · {{ job.city }}</p>
 
+      <template v-if="existingReview">
+        <h3 class="text-base font-bold text-azul-acero mb-3">Ya calificaste a {{ clientFirstName }}</h3>
+        <StarRating :model-value="existingReview.rating" readonly size="lg" class="mb-5" />
+        <p
+          v-if="existingReview.comment"
+          class="w-full rounded-md border border-azul-medio/15 bg-white px-4 py-3 text-sm text-azul-gris"
+        >
+          {{ existingReview.comment }}
+        </p>
+        <p class="mt-4 text-center text-xs text-azul-medio">Cada trabajo se califica una sola vez.</p>
+      </template>
+
+      <template v-else>
       <h3 class="text-base font-bold text-azul-acero mb-3">¿Cómo fue trabajar con el cliente?</h3>
       <StarRating v-model="rating" size="lg" class="mb-6" />
 
-      <!-- Tags -->
       <div class="flex flex-wrap justify-center gap-2 mb-6">
         <button
           v-for="t in allTags"
@@ -88,29 +123,34 @@ async function submit() {
         </button>
       </div>
 
-      <!-- Comentario -->
       <div class="w-full">
-        <label class="text-sm font-medium text-azul-gris block mb-1">Comentario <span class="text-azul-medio/60 font-normal">(opcional)</span></label>
-        <textarea
+        <label :for="commentId" class="text-sm font-medium text-azul-gris block mb-1">Comentario <span class="text-azul-medio/60 font-normal">(opcional)</span></label>
+        <AppTextarea
+          :id="commentId"
           v-model="comment"
-          rows="4"
+          :rows="4"
           placeholder="Contá cómo fue la experiencia..."
-          class="w-full rounded-md border border-azul-gris/25 bg-white px-3 py-2.5 text-sm text-dark placeholder:text-azul-gris/40 transition focus:outline-none focus:ring-2 focus:ring-azul-acero hover:border-azul-gris/40 resize-none"
+          :maxlength="LIMITS.reviewComment"
         />
       </div>
+      </template>
     </div>
 
-    <!-- CTA -->
     <div v-if="!loading" class="shrink-0 px-5 py-4 bg-crema border-t border-azul-medio/10">
       <button
+        v-if="existingReview"
+        class="w-full bg-azul-acero hover:bg-azul-acero-dark text-white font-semibold py-3.5 rounded-button transition-colors active:scale-[0.99]"
+        @click="router.replace(`/professional/jobs/${props.id}`)"
+      >
+        Volver al trabajo
+      </button>
+      <button
+        v-else
         class="w-full bg-azul-acero hover:bg-azul-acero-dark disabled:opacity-50 text-white font-semibold py-3.5 rounded-button transition-colors active:scale-[0.99] flex items-center justify-center gap-2"
         :disabled="!rating || submitting"
         @click="submit"
       >
-        <svg v-if="submitting" class="animate-spin h-4 w-4" viewBox="0 0 24 24" fill="none">
-          <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
-          <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-        </svg>
+        <AppIcon v-if="submitting" name="spinner" :size="16" class="animate-spin" />
         Enviar reseña
       </button>
     </div>

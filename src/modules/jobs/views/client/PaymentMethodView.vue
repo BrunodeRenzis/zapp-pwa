@@ -23,7 +23,6 @@ const { rates, loadFee } = usePlatformFee()
 
 const loading = ref(true)
 const paying = ref(false)
-// Descuento por invitación disponible (se aplica solo en el servidor al crear la preferencia)
 const benefit = ref<UserBenefit | null>(null)
 
 onMounted(async () => {
@@ -38,8 +37,6 @@ onMounted(async () => {
 const job = computed(() => jobsStore.currentJob)
 const quote = computed(() => job.value?.quotes?.find(q => q.id === props.quoteId))
 const pro = computed(() => (quote.value as any)?.professional)
-// Comisión de este trabajo (menor si el profesional es Premium): el descuento
-// sale de ahí, así que nunca la supera
 const jobCommission = computed(() => {
   if (!quote.value) return 0
   const pct = pro.value?.is_premium ? rates.value.premium : rates.value.base
@@ -49,13 +46,10 @@ const discount = computed(() =>
   benefit.value && quote.value ? clientDiscountFor(quote.value.amount, benefit.value, jobCommission.value) : 0
 )
 
-// Crea la preferencia en el servidor y redirige a MercadoPago. El trabajo
-// arranca cuando mp-webhook confirma el pago (ya no se inicia desde acá).
 async function pay() {
   if (!job.value || !quote.value || paying.value) return
   paying.value = true
   try {
-    // Navegador: salimos hacia MercadoPago. App nativa: se abre aparte y acá volvemos al cerrarlo.
     const outcome = await openCheckout(await startJobCheckout(job.value.id, quote.value.id))
     if (outcome === 'closed') {
       await onCheckoutClosed()
@@ -63,12 +57,10 @@ async function pay() {
     }
   } catch (err: unknown) {
     toast.error(err instanceof Error ? err.message : 'Error al iniciar el pago')
-    paying.value = false // en éxito no reseteamos porque ya navegamos afuera
+    paying.value = false
   }
 }
 
-// App nativa: el usuario cerró la pestaña de MercadoPago sin pasar por un link de
-// retorno. Si el webhook ya confirmó el pago vamos a la pantalla de resultado.
 async function onCheckoutClosed() {
   for (let i = 0; i < 4; i++) {
     const payment = await getLatestJobPayment(props.id)
@@ -88,8 +80,7 @@ async function onCheckoutClosed() {
 
     <AppSpinner v-if="loading" class="py-16" />
 
-    <div v-else-if="job && quote" class="flex-1 min-h-0 overflow-y-auto px-4 py-5">
-      <!-- Resumen -->
+    <div v-else-if="job && quote" class="relative flex-1 min-h-0 overflow-y-auto px-4 py-5">
       <div class="bg-white rounded-2xl border border-azul-medio/10 p-4 shadow-[0_1px_3px_rgba(30,42,53,0.06)] mb-5">
         <div class="flex justify-between text-sm py-1">
           <span class="text-azul-medio">Trabajo</span>
@@ -99,7 +90,6 @@ async function onCheckoutClosed() {
           <span class="text-azul-medio">Profesional</span>
           <span class="font-medium text-dark text-right">{{ pro?.full_name }}</span>
         </div>
-        <!-- Beneficio por invitación: el monto final lo calcula el servidor con la misma fórmula -->
         <template v-if="discount > 0">
           <div class="flex justify-between text-sm py-1 mt-2">
             <span class="text-azul-medio">Presupuesto</span>
@@ -116,11 +106,10 @@ async function onCheckoutClosed() {
         </div>
       </div>
 
-      <!-- Método de pago: lo elige el cliente dentro de MercadoPago -->
       <h2 class="text-base font-bold text-dark mb-3">Método de pago</h2>
       <div class="flex items-center gap-3 px-4 py-3 rounded-2xl border border-azul-acero bg-white">
         <span class="w-10 h-10 rounded-lg bg-azul-acero/10 flex items-center justify-center text-azul-acero shrink-0">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 5h20v14H2z M2 10h20" /></svg>
+          <AppIcon name="card-fino" :size="22" />
         </span>
         <div class="flex-1 min-w-0">
           <p class="font-semibold text-dark text-sm">MercadoPago</p>
@@ -132,17 +121,13 @@ async function onCheckoutClosed() {
       </p>
     </div>
 
-    <!-- CTA -->
     <div v-if="!loading" class="shrink-0 px-4 py-4 bg-crema border-t border-azul-medio/10">
       <button
         class="w-full bg-azul-acero hover:bg-azul-acero-dark disabled:opacity-50 text-white font-semibold py-3.5 rounded-button transition-colors active:scale-[0.99] flex items-center justify-center gap-2"
         :disabled="paying"
         @click="pay"
       >
-        <svg v-if="paying" class="animate-spin h-4 w-4" viewBox="0 0 24 24" fill="none">
-          <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
-          <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-        </svg>
+        <AppIcon v-if="paying" name="spinner" :size="16" class="animate-spin" />
         {{ paying ? 'Redirigiendo a MercadoPago…' : 'Continuar con MercadoPago' }}
       </button>
     </div>

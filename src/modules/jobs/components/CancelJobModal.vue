@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import AppIcon from '@/shared/components/AppIcon.vue'
-import { ref } from 'vue'
+import { ref, useId } from 'vue'
 import { useJobsStore } from '@/modules/jobs/store/jobs.store'
 import { useAuthStore } from '@/modules/auth/store/auth.store'
 import { useToast } from '@/shared/composables/useToast'
@@ -21,6 +21,7 @@ const toast = useToast()
 
 const reason = ref(props.reasons[0])
 const cancelling = ref(false)
+const titleId = useId()
 
 async function confirm() {
   if (!auth.user?.id) return
@@ -39,12 +40,12 @@ async function confirm() {
 <template>
   <Teleport to="body">
     <div class="fixed inset-0 z-50 flex items-end justify-center bg-black/40 backdrop-blur-sm" @click.self="emit('close')">
-      <div class="w-full max-w-md bg-white rounded-t-2xl px-5 pt-5 pb-8">
+      <div role="dialog" aria-modal="true" :aria-labelledby="titleId" class="w-full max-w-md bg-white rounded-t-2xl px-5 pt-5 pb-8">
         <div class="w-10 h-1 bg-azul-medio/25 rounded-full mx-auto mb-4" aria-hidden="true" />
         <div class="flex items-center justify-between mb-3">
-          <h2 class="text-lg font-bold text-dark">Cancelar trabajo</h2>
+          <h2 :id="titleId" class="text-lg font-bold text-dark">Cancelar trabajo</h2>
           <button type="button" class="text-terracota" aria-label="Cerrar" @click="emit('close')">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12" /></svg>
+            <AppIcon name="x" :size="22" />
           </button>
         </div>
 
@@ -55,12 +56,14 @@ async function confirm() {
           </p>
         </div>
 
-        <p class="text-sm font-medium text-azul-gris mb-2">Motivo de la cancelación</p>
-        <div class="flex flex-col gap-2 mb-5">
+        <p :id="`${titleId}-motivo`" class="text-sm font-medium text-azul-gris mb-2">Motivo de la cancelación</p>
+        <div class="flex flex-col gap-2 mb-5" role="radiogroup" :aria-labelledby="`${titleId}-motivo`">
           <button
             v-for="r in reasons"
             :key="r"
             type="button"
+            role="radio"
+            :aria-checked="reason === r"
             class="flex items-center justify-between px-3.5 py-2.5 rounded-xl border text-sm text-left transition-colors"
             :class="reason === r ? 'border-terracota bg-terracota/5 text-dark font-medium' : 'border-azul-medio/20 text-azul-medio'"
             @click="reason = r"
@@ -77,10 +80,7 @@ async function confirm() {
           :disabled="cancelling"
           @click="confirm"
         >
-          <svg v-if="cancelling" class="animate-spin h-4 w-4" viewBox="0 0 24 24" fill="none">
-            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
-            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-          </svg>
+          <AppIcon v-if="cancelling" name="spinner" :size="16" class="animate-spin" />
           Cancelar trabajo
         </button>
       </div>

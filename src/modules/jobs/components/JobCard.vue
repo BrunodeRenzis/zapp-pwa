@@ -8,11 +8,7 @@ import JobPerson from './JobPerson.vue'
 import JobProgressBar from './JobProgressBar.vue'
 import JobNextStep from './JobNextStep.vue'
 
-// Tarjeta de trabajo de todo el proceso (Solicitudes, En curso, Inicio y Mis
-// presupuestos). Responde tres preguntas: qué es, con quién y qué hay que hacer
-// ahora. Toda la tarjeta lleva al detalle; adentro solo son tocables la acción
-// del próximo paso, el chat y "Más opciones".
-defineProps<{
+withDefaults(defineProps<{
   to: RouteLocationRaw
   title: string
   categoryName?: string | null
@@ -25,17 +21,18 @@ defineProps<{
   amountNoteIcon?: IconName
   chat?: { to: RouteLocationRaw; label: string } | null
   showMore?: boolean
-}>()
+  headingTag?: 'h2' | 'h3'
+}>(), { headingTag: 'h3' })
 
 defineEmits<{ more: [] }>()
 </script>
 
 <template>
   <article class="relative bg-white rounded-xl shadow-sm border border-azul-gris/10 p-4 flex flex-col gap-3 transition-colors hover:border-azul-acero/30">
-    <!-- Enlace que cubre toda la tarjeta (los botones de adentro van por encima, z-10) -->
     <RouterLink :to="to" class="absolute inset-0 rounded-xl" :aria-label="`Ver ${title}`" />
 
     <JobCardHeader
+      :heading-tag="headingTag"
       :title="title"
       :category-name="categoryName"
       :meta="meta"

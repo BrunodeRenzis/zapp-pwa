@@ -22,7 +22,11 @@ const colors: Record<string, string> = {
 
 <template>
   <Teleport to="body">
-    <div class="fixed top-4 right-4 left-4 sm:left-auto sm:w-80 z-50 flex flex-col gap-2 pointer-events-none">
+    <div
+      class="fixed top-4 right-4 left-4 sm:left-auto sm:w-80 z-[60] flex flex-col gap-2 pointer-events-none"
+      role="status"
+      aria-live="polite"
+    >
       <TransitionGroup
         enter-active-class="transition duration-300 ease-out"
         enter-from-class="opacity-0 translate-y-2 scale-95"
@@ -31,15 +35,17 @@ const colors: Record<string, string> = {
         leave-from-class="opacity-100"
         leave-to-class="opacity-0 scale-95"
       >
-        <div
+        <button
           v-for="toast in toasts"
           :key="toast.id"
-          :class="['flex items-start gap-3 rounded-xl px-4 py-3 shadow-lg pointer-events-auto cursor-pointer', colors[toast.type]]"
+          type="button"
+          :class="['w-full text-left flex items-start gap-3 rounded-xl px-4 py-3 shadow-lg pointer-events-auto cursor-pointer', colors[toast.type]]"
           @click="remove(toast.id)"
         >
           <AppIcon :name="icons[toast.type] ?? 'info'" :size="18" class="mt-px" />
-          <p class="text-sm leading-snug">{{ toast.message }}</p>
-        </div>
+          <span class="text-sm leading-snug">{{ toast.message }}</span>
+          <span class="sr-only">(tocá para cerrar)</span>
+        </button>
       </TransitionGroup>
     </div>
   </Teleport>

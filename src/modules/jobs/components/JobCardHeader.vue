@@ -4,17 +4,13 @@ import { urgencyLabel, urgencyTextColor } from '@/shared/utils/formatters'
 import { TONE_SOFT, type Tone } from '@/shared/utils/tones'
 import CategoryIcon from '@/shared/components/CategoryIcon.vue'
 
-// Cabecera de un trabajo: ícono del rubro, título, una línea de datos y UNA
-// etiqueta de estado. La usan las tarjetas de las listas y los detalles.
 const props = withDefaults(defineProps<{
   title: string
   categoryName?: string | null
   meta?: (string | null | undefined | false)[]
-  // Se muestra mientras el trabajo busca profesional; después ya no importa
   urgency?: string | null
   statusLabel: string
   statusTone: Tone
-  // Título más grande (detalle) y etiqueta del encabezado para accesibilidad
   large?: boolean
   headingTag?: 'h1' | 'h2' | 'h3'
 }>(), {

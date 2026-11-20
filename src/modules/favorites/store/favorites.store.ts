@@ -3,15 +3,11 @@ import { ref } from 'vue'
 import { supabase } from '@/lib/supabase'
 import { useAuthStore } from '@/modules/auth/store/auth.store'
 
-// IDs de los profesionales favoritos del cliente logueado. Lo comparten la
-// búsqueda, el perfil público y la pestaña Favoritos, así el ♥ queda igual en
-// todas las pantallas.
 export const useFavoritesStore = defineStore('favorites', () => {
   const ids = ref<Set<string>>(new Set())
   const loadedFor = ref<string | null>(null)
   let inflight: Promise<void> | null = null
 
-  /** Carga los favoritos una vez por usuario (varios ♥ montados comparten la misma consulta). */
   async function load(force = false) {
     const auth = useAuthStore()
     const uid = auth.user?.id
@@ -29,7 +25,7 @@ export const useFavoritesStore = defineStore('favorites', () => {
         .select('professional_id')
         .eq('client_id', uid)
       if (error) {
-        console.error('Error cargando favoritos:', error)
+        console.error('No se pudieron cargar los favoritos:', error)
         return
       }
       ids.value = new Set((data ?? []).map((r: { professional_id: string }) => r.professional_id))
@@ -43,10 +39,6 @@ export const useFavoritesStore = defineStore('favorites', () => {
     return ids.value.has(professionalId)
   }
 
-  /**
-   * Agrega o quita un favorito. Es optimista: el ♥ cambia al instante y se
-   * revierte si la base rechaza el cambio. Devuelve true si quedó guardado.
-   */
   async function toggle(professionalId: string): Promise<boolean> {
     const auth = useAuthStore()
     const uid = auth.user?.id
@@ -75,7 +67,6 @@ export const useFavoritesStore = defineStore('favorites', () => {
     return !wasFavorite
   }
 
-  // Se reemplaza el Set (en vez de mutarlo) para que todas las vistas reaccionen
   function setFavorite(professionalId: string, value: boolean) {
     const next = new Set(ids.value)
     if (value) next.add(professionalId)

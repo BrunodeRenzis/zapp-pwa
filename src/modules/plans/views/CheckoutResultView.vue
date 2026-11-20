@@ -9,7 +9,6 @@ import { isSubscriptionPaymentApplied } from '@/modules/plans/services/premium'
 import AppSpinner from '@/shared/components/AppSpinner.vue'
 import BrandDots from '@/shared/components/BrandDots.vue'
 
-// La ruta define el resultado (success/pending/failure) vía prop.
 const props = defineProps<{ outcome: 'success' | 'pending' | 'failure' }>()
 
 const router = useRouter()
@@ -18,11 +17,8 @@ const auth = useAuthStore()
 const toast = useToast()
 
 const processing = ref(props.outcome === 'success')
-// Pago aprobado en MP pero el webhook todavía no lo aplicó.
 const stillConfirming = ref(false)
 
-// MP agrega payment_id a la back_url. Con eso sabemos si el webhook aplicó ESTE
-// pago (en una renovación el usuario ya era Premium antes de pagar).
 const paymentId = typeof route.query.payment_id === 'string' ? route.query.payment_id : null
 const endsAt = computed(() => auth.subscription?.ends_at ?? null)
 
@@ -41,15 +37,12 @@ async function onConfirmed() {
 
 onMounted(async () => {
   if (props.outcome !== 'success') return
-  // El webhook (server-side) es la fuente de verdad: aplica el pago al
-  // confirmarlo con MercadoPago. Acá solo ESPERAMOS a que se refleje.
   const maxTries = 6
   const delayMs = 1500
   for (let i = 0; i < maxTries; i++) {
     if (await isConfirmed()) return onConfirmed()
     await new Promise((r) => setTimeout(r, delayMs))
   }
-  // Si tras ~9s el webhook aún no acreditó, mostramos "en proceso".
   processing.value = false
   stillConfirming.value = true
 })
@@ -69,15 +62,12 @@ function goToDashboard() {
 </script>
 
 <template>
-  <!-- Mismo formato que las demás pantallas de resultado (pago de un trabajo, cancelado, reseña) -->
   <div class="relative isolate min-h-full flex flex-col items-center justify-center px-6 py-8 text-center">
-    <!-- Esperando confirmación del webhook (solo en éxito) -->
     <template v-if="processing">
       <AppSpinner />
-      <p class="mt-4 text-sm text-azul-medio">Confirmando tu pago…</p>
+      <h1 class="mt-4 font-sans text-sm text-azul-medio">Confirmando tu pago…</h1>
     </template>
 
-    <!-- Pago aprobado pero el webhook todavía no acreditó -->
     <template v-else-if="outcome === 'success' && stillConfirming">
       <BrandDots position="bottom" />
 
@@ -89,7 +79,6 @@ function goToDashboard() {
       </button>
     </template>
 
-    <!-- Éxito (premium ya activo por el webhook) -->
     <template v-else-if="outcome === 'success'">
       <BrandDots />
 
@@ -106,7 +95,6 @@ function goToDashboard() {
       </button>
     </template>
 
-    <!-- Pendiente -->
     <template v-else-if="outcome === 'pending'">
       <BrandDots position="bottom" />
 
@@ -118,7 +106,6 @@ function goToDashboard() {
       </button>
     </template>
 
-    <!-- Fallo -->
     <template v-else>
       <BrandDots position="bottom" />
 

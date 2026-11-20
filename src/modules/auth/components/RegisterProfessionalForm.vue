@@ -8,6 +8,7 @@ import { supabase } from "@/lib/supabase";
 import AppInput from "@/shared/components/AppInput.vue";
 import AppSpinner from "@/shared/components/AppSpinner.vue";
 import CategoryPicker from "@/shared/components/CategoryPicker.vue";
+import { certificationFields, licenseFileError } from "@/modules/profiles/utils/certificationRules";
 
 const props = defineProps<{ modelValue: RegisterProfessionalForm }>();
 const emit = defineEmits<{
@@ -31,8 +32,6 @@ const isIssuingInstitutionOther = computed(
   () => props.modelValue.issuing_institution === "Otro",
 );
 
-// Al tocar "No", limpiamos el/los campo(s) asociados en el estado del form.
-// Así, cuando llegue el momento de mandar a Supabase, ya no queda data vieja "fantasma".
 watch(
   () => fieldVisibility.expiration_date,
   (visible) => {
@@ -90,8 +89,14 @@ const licenseInput = ref<HTMLInputElement | null>(null);
 function pickLicense() {
   licenseInput.value?.click();
 }
+const licenseError = ref("");
 function onLicense(e: Event) {
   const file = (e.target as HTMLInputElement).files?.[0] ?? null;
+  licenseError.value = file ? licenseFileError(file, false) ?? "" : "";
+  if (licenseError.value) {
+    (e.target as HTMLInputElement).value = "";
+    return;
+  }
   if (licensePreview.value) URL.revokeObjectURL(licensePreview.value);
   licensePreview.value = file ? URL.createObjectURL(file) : null;
   emit("update:modelValue", { ...props.modelValue, license_file: file });
@@ -107,82 +112,13 @@ function selectCategory(id: string) {
   update("category_ids", id ? [id] : []);
 }
 
-// Validaciones con Yup
 const certificationSchema = yup.object({
   category_ids: yup
     .array()
     .of(yup.string().required())
     .min(1, "Por favor, seleccione un rubro.")
     .required("Por favor, seleccione un rubro."),
-  accreditation_type: yup
-    .string()
-    .trim()
-    .required("Por favor, seleccione el tipo de acreditación."),
-  accreditation_type_other: yup
-    .string()
-    .optional()
-    .matches(
-      /^[a-zA-Z0-9 áéíóúÁÉÍÓÚñÑ]*$/,
-      "El tipo de acreditación no puede contener caracteres especiales.",
-    ),
-  issuing_institution: yup
-    .string()
-    .trim()
-    .required("Por favor, seleccione el organismo emisor."),
-  issuing_institution_other: yup
-    .string()
-    .optional()
-    .matches(
-      /^[a-zA-Z0-9 áéíóúÁÉÍÓÚñÑ]*$/,
-      "La institución emisora no puede contener caracteres especiales.",
-    ),
-  professional_title: yup
-    .string()
-    .required("Por favor, ingrese el título de la acreditación.")
-    .matches(
-      /^[a-zA-Z0-9 áéíóúÁÉÍÓÚñÑ]*$/,
-      "El título de la acreditación no puede contener caracteres especiales.",
-    ),
-  registration_number: yup
-    .string()
-    .trim()
-    .optional()
-    .matches(
-      /^[^a-zA-ZáéíóúÁÉÍÓÚÑñ]*$/,
-      "El número de la acreditación no puede contener letras.",
-    ),
-  professional_category_number: yup
-    .string()
-    .optional()
-    .matches(
-      /^[a-zA-Z0-9 áéíóúÁÉÍÓÚñÑ]*$/,
-      "La categoría profesional no puede contener caracteres especiales.",
-    ),
-  issuing_date: yup
-    .date()
-    .transform((value, originalValue) =>
-      originalValue === "" || originalValue === null ? null : value,
-    )
-    .typeError("Por favor, ingrese una fecha válida.")
-    .nullable()
-    .optional(),
-  expiration_date: yup
-    .date()
-    .transform((value, originalValue) =>
-      originalValue === "" || originalValue === null ? null : value,
-    )
-    .typeError("Por favor, ingrese una fecha válida.")
-    .nullable()
-    .optional(),
-  verification_link: yup.string().optional(),
-  description: yup
-    .string()
-    .optional()
-    .max(800, "La descripción no puede superar los 800 caracteres.")
-    .matches(
-      /^[a-zA-Z0-9áéíóúüÁÉÍÓÚÜñÑ\s.,;:¿?¡!()"'°%+/-]*$/,
-      "La descripción no puede contener caracteres especiales.",
-    ),
+  ...certificationFields,
 });
 
 const showErrors = ref(false);
@@ -210,7 +146,6 @@ const errors = computed<Record<string, string | undefined>>(() => {
   }
 });
 
-/** Lo llama el asistente de registro antes de crear la cuenta. */
 async function validate(): Promise<boolean> {
   showErrors.value = true;
   const ok = Object.keys(errors.value).length === 0;
@@ -242,14 +177,14 @@ const TOGGLE_OFF =
 
 <template>
   <div class="flex flex-col gap-4">
-    <h2 class="text-xl font-bold text-dark text-center">
+    <h1 class="text-xl font-bold text-dark text-center">
       Tu perfil profesional
-    </h2>
+    </h1>
 
     <div data-field>
-      <label class="text-sm font-medium text-azul-gris block mb-1">
+      <p class="text-sm font-medium text-azul-gris block mb-1">
         Rubro principal <span class="text-terracota ml-0.5">*</span>
-      </label>
+      </p>
       <p class="text-xs text-azul-medio mb-2">
         Elegí tu rubro principal. Con Premium vas a poder sumar hasta 10 rubros.
       </p>
@@ -563,6 +498,7 @@ const TOGGLE_OFF =
         class="hidden"
         @change="onLicense"
       />
+      <p v-if="licenseError" class="text-xs text-red-500 mb-1.5" role="alert">{{ licenseError }}</p>
 
       <button
         v-if="!licensePreview"
@@ -570,22 +506,7 @@ const TOGGLE_OFF =
         class="w-full text-left border-2 border-dashed border-azul-medio/30 rounded-xl p-4 flex items-center gap-3 active:scale-[0.99] transition-transform"
         @click="pickLicense"
       >
-        <svg
-          width="24"
-          height="24"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="1.8"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          class="text-azul-medio shrink-0"
-          aria-hidden="true"
-        >
-          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-          <path d="M17 8l-5-5-5 5" />
-          <path d="M12 3v12" />
-        </svg>
+        <AppIcon name="upload-fino" :size="24" class="text-azul-medio" />
         <span>
           <span class="block text-sm font-medium text-dark"
             >Subí la foto de tu matrícula</span
@@ -608,18 +529,7 @@ const TOGGLE_OFF =
           aria-label="Quitar foto"
           @click="removeLicense"
         >
-          <svg
-            width="14"
-            height="14"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2.5"
-            stroke-linecap="round"
-            aria-hidden="true"
-          >
-            <path d="M18 6L6 18M6 6l12 12" />
-          </svg>
+          <AppIcon name="x-grueso" :size="14" />
         </button>
       </div>
     </div>

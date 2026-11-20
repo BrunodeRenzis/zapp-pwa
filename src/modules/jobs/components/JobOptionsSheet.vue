@@ -3,9 +3,6 @@ import { useId } from 'vue'
 import type { IconName } from '@/shared/utils/icons'
 import AppIcon from '@/shared/components/AppIcon.vue'
 
-// Menú "Más opciones" de un trabajo (se abre desde abajo). Junta las acciones
-// secundarias o delicadas (denunciar, cancelar) para que no compitan con la
-// acción principal ni se toquen por error.
 interface JobOption {
   label: string
   icon: IconName

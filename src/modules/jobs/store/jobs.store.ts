@@ -19,14 +19,11 @@ export const useJobsStore = defineStore('jobs', () => {
     categories.value = data ?? []
   }
 
-  // Presupuestos sin responder de profesionales bloqueados por el backoffice: no se muestran
-  // (el cliente no puede elegirlos). Los aceptados o pagados quedan: son parte del historial.
   function withoutBlockedQuotes(job: Job): Job {
     if (!job.quotes) return job
     return { ...job, quotes: job.quotes.filter(q => !(q.status === 'pending' && q.professional?.is_blocked)) }
   }
 
-  // silent: recarga sin activar `loading` (actualización automática, sin spinner)
   interface FetchOptions { silent?: boolean }
 
   async function fetchClientJobs(clientId: string, { silent = false }: FetchOptions = {}) {
@@ -34,15 +31,13 @@ export const useJobsStore = defineStore('jobs', () => {
     try {
       const { data, error } = await supabase
         .from('jobs')
-        // Presupuestos con monto y profesional: la tarjeta muestra "desde $X" y,
-        // una vez elegido, quién hace el trabajo y cuánto se paga
         .select('*, category:service_categories(*), quotes:job_quotes!job_quotes_job_id_fkey(id, status, amount, professional_id, professional:profiles!job_quotes_professional_id_fkey(full_name, avatar_url, rating_avg, rating_count, is_blocked))')
         .eq('client_id', clientId)
         .order('created_at', { ascending: false })
       if (error) throw error
       jobs.value = ((data as Job[]) ?? []).map(withoutBlockedQuotes)
     } catch (err) {
-      console.error('Error cargando trabajos del cliente:', err)
+      console.error('No se pudieron cargar los trabajos del cliente:', err)
       if (!silent) jobs.value = []
     } finally {
       if (!silent) loading.value = false
@@ -55,7 +50,6 @@ export const useJobsStore = defineStore('jobs', () => {
     try {
       const { data, error } = await supabase
         .from('jobs')
-        // Sin los trabajos de clientes bloqueados por el backoffice
         .select('*, category:service_categories(*), client:profiles!jobs_client_id_fkey!inner(full_name, city, rating_avg, rating_count, avatar_url, is_blocked), quotes:job_quotes!job_quotes_job_id_fkey(id, status, professional_id)')
         .eq('client.is_blocked', false)
         .in('category_id', categoryIds)
@@ -65,15 +59,13 @@ export const useJobsStore = defineStore('jobs', () => {
       if (error) throw error
       jobs.value = (data as Job[]) ?? []
     } catch (err) {
-      console.error('Error cargando el feed de profesionales:', err)
+      console.error('No se pudieron cargar los trabajos disponibles para el profesional:', err)
       if (!silent) jobs.value = []
     } finally {
       if (!silent) loading.value = false
     }
   }
 
-  // Solicitudes directas asignadas a un profesional. Incluye sus presupuestos
-  // para que la vista pueda ocultar las que ya respondió.
   async function fetchDirectRequests(professionalId: string) {
     const { data } = await supabase
       .from('jobs')
@@ -86,7 +78,6 @@ export const useJobsStore = defineStore('jobs', () => {
     return (data as Job[]) ?? []
   }
 
-  // Crear solicitud directa (privada, pre-asignada a un profesional)
   async function createDirectRequest(payload: {
     client_id: string
     professional_id: string
@@ -129,15 +120,14 @@ export const useJobsStore = defineStore('jobs', () => {
         *,
         category:service_categories(*),
         client:profiles!jobs_client_id_fkey(id, full_name, city, rating_avg, rating_count, avatar_url),
-        quotes:job_quotes!job_quotes_job_id_fkey(*, professional:profiles!job_quotes_professional_id_fkey(id, full_name, rating_avg, rating_count, professional_title, avatar_url, boosted_until, latitude, longitude, is_premium, is_blocked))
+        quotes:job_quotes!job_quotes_job_id_fkey(*, professional:profiles!job_quotes_professional_id_fkey(id, full_name, rating_avg, rating_count, professional_title, avatar_url, latitude, longitude, is_premium, is_blocked))
       `)
         .eq('id', id)
         .single()
       if (error) throw error
       currentJob.value = withoutBlockedQuotes(data as Job)
     } catch (err) {
-      console.error('Error cargando el trabajo:', err)
-      // En una recarga silenciosa (ej. sin conexión) se conserva lo que ya se ve
+      console.error('No se pudo cargar el trabajo:', err)
       if (!silent) currentJob.value = null
     } finally {
       if (!silent) loading.value = false
@@ -159,26 +149,21 @@ export const useJobsStore = defineStore('jobs', () => {
       .eq('id', id)
       .select('id')
     if (error) throw new Error(error.message)
-    // Si RLS bloquea el update, no devuelve filas: avisamos en vez de simular éxito
     if (!data || data.length === 0) {
       throw new Error('No se pudo cancelar el trabajo. Verificá tus permisos o reintentá.')
     }
     if (currentJob.value?.id === id) currentJob.value.status = 'cancelled'
 
-    // Si el trabajo estaba pagado (plata en garantía), se reembolsa por MercadoPago.
-    // La cancelación ya quedó hecha: un fallo acá no la revierte, solo se registra.
     try {
       const payment = await getLatestJobPayment(id)
       if (payment?.status !== 'approved') return { refunded: false }
       return { refunded: await refundJobPayment(id) }
     } catch (e) {
-      console.error('[cancelJob] no se pudo reembolsar el pago:', e)
+      console.error('El trabajo se canceló, pero no se pudo reembolsar el pago:', e)
       return { refunded: false }
     }
   }
 
-  // Trabajos finalizados por el profesional que todavía NO están publicados en su galería.
-  // Mientras haya alguno, no puede tomar un trabajo nuevo.
   async function unpublishedCompletedCount(professionalId: string): Promise<number> {
     const { data: completed } = await supabase
       .from('jobs')
@@ -194,14 +179,11 @@ export const useJobsStore = defineStore('jobs', () => {
     return (completed as { id: string }[]).filter(c => !pub.has(c.id)).length
   }
 
-  // Presupuestos pendientes por trabajo, de TODOS los profesionales. Un profesional
-  // solo puede leer sus propios presupuestos (RLS), así que el conteo lo hace el
-  // servidor (función job_quote_counts). Si falla, devuelve {} y la vista usa lo visible.
   async function quoteCounts(jobIds: string[]): Promise<Record<string, number>> {
     if (!jobIds.length) return {}
     const { data, error } = await supabase.rpc('job_quote_counts', { p_job_ids: jobIds })
     if (error) {
-      console.error('Error contando presupuestos:', error)
+      console.error('No se pudieron contar los presupuestos:', error)
       return {}
     }
     const counts: Record<string, number> = {}
@@ -211,9 +193,6 @@ export const useJobsStore = defineStore('jobs', () => {
     return counts
   }
 
-  // Trabajos en curso de un profesional: cuentan para el límite de su plan.
-  // No cuenta los que ya finalizó (subió las fotos) y solo esperan que el
-  // cliente confirme: si el cliente tarda, no tiene por qué frenarlo.
   async function activeJobsCount(professionalId: string): Promise<number> {
     const { data } = await supabase
       .from('jobs')
@@ -225,7 +204,6 @@ export const useJobsStore = defineStore('jobs', () => {
       .length
   }
 
-  // ¿El usuario ya denunció a la contraparte? (causa requerida para cancelar en proceso)
   async function hasReportedCounterpart(reporterId: string, reportedId: string): Promise<boolean> {
     const { data } = await supabase
       .from('reports')

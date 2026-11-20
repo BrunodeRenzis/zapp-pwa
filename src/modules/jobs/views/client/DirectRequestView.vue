@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import AppIcon from '@/shared/components/AppIcon.vue'
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, useId } from 'vue'
 import { useRouter } from 'vue-router'
 import { supabase } from '@/lib/supabase'
 import { useJobsStore } from '@/modules/jobs/store/jobs.store'
@@ -12,6 +12,9 @@ import AppSpinner from '@/shared/components/AppSpinner.vue'
 import CategoryPicker from '@/shared/components/CategoryPicker.vue'
 import AppSubHeader from '@/shared/components/AppSubHeader.vue'
 import PhotoPicker from '@/shared/components/PhotoPicker.vue'
+import AppTextarea from '@/shared/components/AppTextarea.vue'
+import { useFormErrors } from '@/shared/composables/useFormErrors'
+import { LIMITS, textError } from '@/shared/utils/validation'
 
 const props = defineProps<{ id: string }>()
 const router = useRouter()
@@ -41,8 +44,6 @@ const urgencyPills = [
 ] as const
 
 onMounted(async () => {
-  // Guard: la solicitud directa es Premium para el cliente. El profesional puede
-  // tener cualquier plan.
   if (!auth.isPremium) {
     toast.error('El contacto directo es una función Premium.')
     router.back()
@@ -58,7 +59,6 @@ onMounted(async () => {
     router.back()
     return
   }
-  // Sin Premium el profesional trabaja solo en su rubro principal
   rubros.value = usableServices(services as any[], pro.value.is_premium).map(s => s.category).filter(Boolean)
   if (rubros.value.length) form.value.category_id = rubros.value[0].id
   loading.value = false
@@ -72,15 +72,23 @@ async function uploadPhotos(): Promise<string[]> {
     const ext = file.name.split('.').pop() ?? 'jpg'
     const path = `${auth.user.id}/${Date.now()}-${i}.${ext}`
     const { error } = await supabase.storage.from('job-photos').upload(path, file, { upsert: true })
-    if (error) { console.error(error); continue }
+    if (error) { console.error('No se pudo subir una foto de la solicitud (se envía sin ella):', error); continue }
     const { data } = supabase.storage.from('job-photos').getPublicUrl(path)
     urls.push(data.publicUrl)
   }
   return urls
 }
 
+const descriptionId = useId()
+
+const { errors, touch, validate } = useFormErrors({
+  category_id: () => (form.value.category_id ? undefined : 'Elegí el rubro.'),
+  description: () => textError(form.value.description, { required: 'Contale qué necesitás.', min: 10, max: LIMITS.jobDescription })
+})
+
 async function submit() {
-  if (!auth.user?.id || !pro.value || !form.value.category_id || !form.value.description.trim()) return
+  if (!auth.user?.id || !pro.value) return
+  if (!(await validate())) return
   submitting.value = true
   try {
     const photos = await uploadPhotos()
@@ -117,8 +125,7 @@ async function submit() {
     <AppSpinner v-if="loading" class="py-16" />
 
     <template v-else>
-      <form class="flex-1 min-h-0 overflow-y-auto px-4 py-5 flex flex-col gap-5" @submit.prevent="submit">
-        <!-- A quién -->
+      <form novalidate class="relative flex-1 min-h-0 overflow-y-auto px-4 py-5 flex flex-col gap-5" @submit.prevent="submit">
         <div v-if="pro" class="flex items-center gap-3 bg-white rounded-2xl border border-azul-medio/10 p-3.5">
           <div class="w-11 h-11 rounded-full bg-azul-medio/10 flex items-center justify-center overflow-hidden shrink-0">
             <img v-if="pro.avatar_url" :src="pro.avatar_url" class="w-full h-full object-cover" alt="" />
@@ -135,40 +142,41 @@ async function submit() {
 <span>Es un único mensaje. Describí bien el problema: el profesional responderá con un presupuesto y, si lo aceptás y abonás, se habilita el chat.</span>
         </p>
 
-        <!-- Rubro -->
         <div v-if="rubros.length > 1">
-          <label class="text-sm font-medium text-azul-gris block mb-1">Rubro</label>
-          <CategoryPicker v-model="form.category_id" :categories="rubros" />
+          <p class="text-sm font-medium text-azul-gris block mb-1">Rubro</p>
+          <CategoryPicker v-model="form.category_id" :categories="rubros" :invalid="!!errors.category_id" />
+          <p v-if="errors.category_id" class="text-xs text-red-500 mt-1" role="alert">{{ errors.category_id }}</p>
         </div>
 
-        <!-- Descripción -->
         <div>
-          <label class="text-sm font-medium text-azul-gris block mb-1">Descripción del problema</label>
-          <textarea
+          <label :for="descriptionId" class="text-sm font-medium text-azul-gris block mb-1">Descripción del problema</label>
+          <AppTextarea
+            :id="descriptionId"
             v-model="form.description"
-            rows="5"
+            :rows="5"
             placeholder="Contale con el mayor detalle posible qué necesitás..."
+            :maxlength="LIMITS.jobDescription"
+            :error="errors.description"
             required
-            class="w-full rounded-md border border-azul-gris/25 bg-white px-3 py-2.5 text-sm text-dark placeholder:text-azul-gris/40 transition focus:outline-none focus:ring-2 focus:ring-azul-acero hover:border-azul-gris/40 resize-none"
+            @blur="touch('description')"
           />
         </div>
 
-        <!-- Fotos -->
         <div>
-          <label class="text-sm font-medium text-azul-gris block mb-1">
+          <p class="text-sm font-medium text-azul-gris block mb-1">
             Fotos <span class="text-azul-medio/50 normal-case font-normal">(opcional · {{ photoFiles.length }} de {{ MAX_PHOTOS }})</span>
-          </label>
+          </p>
           <PhotoPicker v-model="photoFiles" :max="MAX_PHOTOS" />
         </div>
 
-        <!-- Urgencia -->
         <div>
-          <label class="text-sm font-medium text-azul-gris block mb-1">Urgencia</label>
-          <div class="flex gap-2">
+          <p class="text-sm font-medium text-azul-gris block mb-1">Urgencia</p>
+          <div class="flex gap-2" role="group" aria-label="Urgencia">
             <button
               v-for="opt in urgencyPills"
               :key="opt.value"
               type="button"
+              :aria-pressed="form.urgency === opt.value"
               class="px-4 py-2 rounded-button text-sm font-semibold border transition-all"
               :class="form.urgency === opt.value
                 ? (opt.value === 'urgente' ? 'bg-terracota border-terracota text-white' : 'bg-azul-acero border-azul-acero text-white')
@@ -184,13 +192,10 @@ async function submit() {
       <div class="shrink-0 px-4 py-4 bg-crema border-t border-azul-medio/10">
         <button
           class="w-full bg-azul-acero hover:bg-azul-acero-dark disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold py-3.5 rounded-button transition-colors active:scale-[0.99] flex items-center justify-center gap-2"
-          :disabled="!form.category_id || !form.description.trim() || submitting"
+          :disabled="submitting"
           @click="submit"
         >
-          <svg v-if="submitting" class="animate-spin h-4 w-4" viewBox="0 0 24 24" fill="none">
-            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
-            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-          </svg>
+          <AppIcon v-if="submitting" name="spinner" :size="16" class="animate-spin" />
           Enviar solicitud
         </button>
       </div>

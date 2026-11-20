@@ -26,7 +26,6 @@ const referrals = ref<Referral[]>([])
 const benefits = ref<UserBenefit[]>([])
 
 const shareUrl = computed(() => `${appOrigin() || window.location.origin}/auth/register?ref=${code.value}`)
-// Lo que gana quien invita depende de SU rol
 const profileRoute = computed(() => auth.isProfessional ? '/professional/profile' : '/client/profile')
 const myReward = computed(() => auth.isProfessional ? 'un trabajo sin comisión' : '10% de descuento en un trabajo')
 const rewardedCount = computed(() => benefits.value.filter(b => b.reason === 'referral_reward').length)
@@ -69,7 +68,6 @@ async function copyLink() {
   }
 }
 
-// En el celular abre el menú nativo (WhatsApp, etc.); si no hay, copia el link
 async function share() {
   try {
     const shared = await shareLink({
@@ -79,7 +77,6 @@ async function share() {
     })
     if (!shared) return copyLink()
   } catch {
-    // el usuario cerró el menú de compartir: no es un error
   }
 }
 </script>
@@ -90,9 +87,8 @@ async function share() {
 
     <AppSpinner v-if="loading" class="py-16" />
 
-    <div v-else class="flex-1 min-h-0 overflow-y-auto px-4 py-5 flex flex-col gap-6">
+    <div v-else class="relative flex-1 min-h-0 overflow-y-auto px-4 py-5 flex flex-col gap-6">
       <p class="text-sm text-azul-medio -mb-2">Sumá gente a Zapp y ganá {{ myReward }} por cada uno</p>
-      <!-- Código -->
       <div class="bg-white rounded-xl shadow-sm border border-azul-gris/10 p-5 text-center">
         <p class="text-sm text-azul-medio">Tu código de invitación</p>
         <p class="text-3xl font-bold tracking-widest text-azul-acero mt-1">{{ code }}</p>
@@ -106,7 +102,6 @@ async function share() {
         </div>
       </div>
 
-      <!-- Cómo funciona -->
       <section>
         <h2 class="text-base font-bold text-azul-acero px-1 mb-2">Cómo funciona</h2>
         <ol class="bg-white rounded-xl shadow-sm border border-azul-gris/10 p-4 flex flex-col gap-3 text-sm text-dark">
@@ -124,7 +119,6 @@ async function share() {
         </p>
       </section>
 
-      <!-- Beneficios -->
       <section>
         <h2 class="text-base font-bold text-azul-acero px-1 mb-2">Tus beneficios</h2>
         <AppEmptyState v-if="!benefits.length" class="bg-white rounded-xl shadow-sm border border-azul-gris/10" icon="gift" title="Todavía no tenés beneficios" compact />
@@ -144,7 +138,6 @@ async function share() {
         </ul>
       </section>
 
-      <!-- Invitados -->
       <section>
         <h2 class="text-base font-bold text-azul-acero px-1">Tus invitados</h2>
         <p class="text-xs text-azul-medio mb-2 px-1">{{ rewardedCount }} de {{ MAX_REWARDED_REFERRALS }} premiados</p>

@@ -1,28 +1,26 @@
 <script setup lang="ts">
 import AppIcon from '@/shared/components/AppIcon.vue'
-import { ref, computed } from 'vue'
+import { ref } from 'vue'
 import type { UserRole } from '@/types/database'
 import type { RegisterLocationForm } from '@/modules/auth/types'
 import { useGeolocation } from '@/shared/composables/useGeolocation'
 import AppInput from '@/shared/components/AppInput.vue'
 import AppButton from '@/shared/components/AppButton.vue'
+import { useFormErrors } from '@/shared/composables/useFormErrors'
+import { LIMITS, onlyLetters, placeError, addressError } from '@/shared/utils/validation'
 
 const props = defineProps<{ modelValue: RegisterLocationForm; role: UserRole }>()
 const emit = defineEmits<{ 'update:modelValue': [v: RegisterLocationForm] }>()
 
-// 2da capa de validación (ej: si el GPS autocompleta con números)
-const cityError = computed(() =>
-  /\d/.test(props.modelValue.city) ? 'La ciudad no puede contener números.' : undefined
-)
-const provinceError = computed(() =>
-  /\d/.test(props.modelValue.province) ? 'La provincia no puede contener números.' : undefined
-)
+const { errors, touch, validate } = useFormErrors({
+  city: () => placeError(props.modelValue.city, 'ciudad'),
+  province: () => placeError(props.modelValue.province, 'provincia'),
+  address: () => addressError(props.modelValue.address)
+})
+defineExpose({ validate })
 
 const { getCurrentPosition, reverseGeocode, loading: geoLoading } = useGeolocation()
 const geoError = ref('')
-
-// Solo letras, espacios y acentos (sin números ni símbolos)
-const onlyLetters = (v: string) => v.replace(/[^\p{L}\s'.-]/gu, '')
 
 function update(field: keyof RegisterLocationForm, value: string | number | null) {
   let clean = value
@@ -58,7 +56,7 @@ async function useGPS() {
 
 <template>
   <div class="flex flex-col gap-4">
-    <h2 class="text-xl font-bold text-dark text-center">Tu ubicación</h2>
+    <h1 class="text-xl font-bold text-dark text-center">Tu ubicación</h1>
     <p class="text-sm text-azul-medio text-center -mt-2">
       Usamos tu ubicación para mostrarte {{ role === 'professional' ? 'clientes' : 'profesionales' }} cercanos
     </p>
@@ -79,25 +77,35 @@ async function useGPS() {
         :model-value="modelValue.city"
         label="Ciudad"
         placeholder="Buenos Aires"
-        :error="cityError"
+        :error="errors.city"
+        :maxlength="LIMITS.place"
+        autocomplete="address-level2"
         required
         @update:model-value="update('city', $event)"
+        @blur="touch('city')"
       />
       <AppInput
         :model-value="modelValue.province"
         label="Provincia"
         placeholder="Buenos Aires"
-        :error="provinceError"
+        :error="errors.province"
+        :maxlength="LIMITS.place"
+        autocomplete="address-level1"
         required
         @update:model-value="update('province', $event)"
+        @blur="touch('province')"
       />
     </div>
     <AppInput
       :model-value="modelValue.address"
       label="Dirección"
       placeholder="Av. Corrientes 1234"
+      :error="errors.address"
+      :maxlength="LIMITS.address"
+      autocomplete="street-address"
       required
       @update:model-value="update('address', $event)"
+      @blur="touch('address')"
     />
   </div>
 </template>

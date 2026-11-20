@@ -14,7 +14,6 @@ import AppSection from '@/shared/components/AppSection.vue'
 import AppCard from '@/shared/components/AppCard.vue'
 import AppButton from '@/shared/components/AppButton.vue'
 import AppIcon from '@/shared/components/AppIcon.vue'
-import VerifiedIcon from '@/assets/icons/VerifiedIcon.vue'
 import CertificationsCarousel from '@/modules/profiles/components/CertificationsCarousel.vue'
 import { usableServices } from '@/modules/profiles/utils/planCategories'
 import { approvalsExpired } from '@/modules/profiles/utils/certifications'
@@ -51,16 +50,12 @@ const activeQuoteAmount = ref<number | null>(null)
 
 const isClientView = computed(() => router.currentRoute.value.path.startsWith('/client'))
 
-// "Volver" sin historial (se entró por un link): a Buscar o a Inicio según el rol
 const backFallback = computed(() => (isClientView.value ? '/client/search' : '/professional/feed'))
 
-// Verificado, salvo que se le hayan vencido todas las acreditaciones aprobadas
-// (la tarea diaria de la base le saca la verificación; acá se ve apenas vence)
 const showVerified = computed(() => profile.value?.is_verified === true && !approvalsExpired(certifications.value))
 
 const firstName = computed(() => profile.value?.full_name?.trim().split(/\s+/)[0] ?? '')
 
-// Debajo del nombre: título y ciudad; sin título, sus rubros
 const headerSubtitle = computed(() => {
   const p = profile.value
   if (!p) return ''
@@ -125,7 +120,6 @@ onMounted(async () => {
       .eq('reviewed_id', props.id)
       .order('created_at', { ascending: false })
       .limit(10),
-    // Solo certificaciones aprobadas: revisadas por el backoffice y activas
     supabase
       .from('certifications')
       .select('*')
@@ -138,7 +132,6 @@ onMounted(async () => {
 
   profile.value = profileRes.data as Profile
   portfolioItems.value = (portfolioRes.data ?? []) as PortfolioItem[]
-  // Sin Premium se muestra solo su rubro principal (y sus acreditaciones)
   const services = usableServices(catsRes.data as { created_at: string; category: { id: string; name: string } | null }[] | null, profile.value?.is_premium)
   categories.value = services.map(s => s.category?.name).filter(Boolean) as string[]
   const usableIds = new Set(
@@ -155,7 +148,6 @@ onMounted(async () => {
   usableCategoryIds.value = usableIds
   setCertifications((certsRes.data ?? []) as Certifications[])
 
-  // Si vengo desde un presupuesto, traigo el monto para el banner
   if (quoteId.value) {
     const { data: q } = await supabase.from('job_quotes').select('amount').eq('id', quoteId.value).maybeSingle()
     activeQuoteAmount.value = q?.amount ?? null
@@ -172,7 +164,6 @@ function continueToPayment() {
 function portfolioTitle(item: PortfolioItem): string {
   return item.job?.title || item.job?.category?.name || 'Trabajo'
 }
-// "Electricista · 4 fotos"
 function portfolioMeta(item: PortfolioItem): string {
   const photos = item.before_photos.length + item.after_photos.length
   return [item.job?.category?.name, `${photos} foto${photos === 1 ? '' : 's'}`].filter(Boolean).join(' · ')
@@ -195,18 +186,11 @@ function contactDirect() {
 </script>
 
 <template>
-  <!-- Mismo orden que Mi perfil del profesional (es lo que ven los clientes):
-       encabezado → Sobre … → Acreditaciones → Trabajos realizados → Reseñas -->
   <div class="h-full flex flex-col">
-    <AppSubHeader title="Perfil del profesional" :fallback="backFallback">
-      <template v-if="profile && auth.isClient" #action>
-        <FavoriteButton :professional-id="profile.id" />
-      </template>
-    </AppSubHeader>
+    <AppSubHeader title-tag="p" title="Perfil del profesional" :fallback="backFallback" />
 
     <AppSpinner v-if="loading" class="py-16" />
 
-    <!-- Bloqueado por el backoffice: no se muestra ni se le puede pedir presupuesto -->
     <AppEmptyState
       v-else-if="profile?.is_blocked"
       icon="lock"
@@ -215,8 +199,7 @@ function contactDirect() {
     />
 
     <template v-else-if="profile">
-      <div class="flex-1 min-h-0 overflow-y-auto px-4 py-6 flex flex-col gap-6">
-        <!-- Encabezado: foto, nombre (verificado, PRO) y título; a la derecha, la calificación -->
+      <div class="relative flex-1 min-h-0 overflow-y-auto px-4 py-6 flex flex-col gap-6">
         <div class="flex items-center gap-3">
           <div class="w-16 h-16 rounded-full bg-terracota/20 text-terracota flex items-center justify-center text-2xl font-bold overflow-hidden shrink-0">
             <img v-if="profile.avatar_url" :src="profile.avatar_url" class="w-full h-full object-cover" alt="" />
@@ -225,7 +208,7 @@ function contactDirect() {
           <div class="flex-1 min-w-0">
             <div class="flex items-center gap-1.5 min-w-0">
               <h1 class="text-xl font-bold text-dark leading-tight line-clamp-2 break-words">{{ profile.full_name }}</h1>
-              <VerifiedIcon v-if="showVerified" class="w-4 h-4 shrink-0 text-azul-acero" aria-label="Profesional verificado" />
+              <AppIcon v-if="showVerified" name="verified" :size="16" class="text-azul-acero" label="Profesional verificado" />
             </div>
             <p class="text-sm text-azul-medio leading-snug line-clamp-2 break-words">{{ headerSubtitle }}</p>
             <PremiumBadge v-if="profile.is_premium" label="PRO" sr-text="Profesional Premium" class="mt-1" />
@@ -243,7 +226,13 @@ function contactDirect() {
           </div>
         </div>
 
-        <!-- Sobre …: descripción y rubros -->
+        <FavoriteButton
+          v-if="auth.isClient"
+          :professional-id="profile.id"
+          :name="firstName || 'este profesional'"
+          class="self-start -mt-2"
+        />
+
         <AppSection v-if="profile.description || categories.length" :title="`Sobre ${firstName || 'el profesional'}`">
           <AppCard class="flex flex-col gap-3">
             <p v-if="profile.description" class="text-sm text-azul-medio-dark leading-relaxed whitespace-pre-line">
@@ -287,17 +276,17 @@ function contactDirect() {
               <li v-for="item in portfolioItems" :key="item.id">
                 <button
                   type="button"
-                  class="w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-crema/50 transition-colors"
+                  class="w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-azul-acero/5 transition-colors"
                   @click="goToDetail(item)"
                 >
-                  <div class="w-14 h-14 overflow-hidden shrink-0 bg-crema text-azul-medio/40 flex items-center justify-center">
+                  <span class="w-14 h-14 overflow-hidden shrink-0 bg-crema text-azul-medio/40 flex items-center justify-center">
                     <img v-if="portfolioThumb(item)" :src="portfolioThumb(item)!" class="w-full h-full object-cover" :alt="portfolioTitle(item)" />
                     <AppIcon v-else name="camera" :size="20" />
-                  </div>
-                  <div class="flex-1 min-w-0">
-                    <p class="text-sm font-semibold text-dark leading-tight truncate">{{ portfolioTitle(item) }}</p>
-                    <p class="text-xs text-azul-medio mt-0.5">{{ portfolioMeta(item) }}</p>
-                  </div>
+                  </span>
+                  <span class="block flex-1 min-w-0">
+                    <span class="block text-sm font-semibold text-dark leading-tight truncate">{{ portfolioTitle(item) }}</span>
+                    <span class="block text-xs text-azul-medio mt-0.5">{{ portfolioMeta(item) }}</span>
+                  </span>
                   <AppIcon name="chevron-right" :size="18" class="text-azul-medio/50 shrink-0" />
                 </button>
               </li>
@@ -309,7 +298,6 @@ function contactDirect() {
           <AppCard :padding="false" class="overflow-hidden">
             <AppEmptyState v-if="!reviews.length" icon="star" title="Todavía no tiene reseñas" compact />
             <template v-else>
-              <!-- Resumen -->
               <div class="flex items-center gap-3 px-4 py-3.5 border-b border-azul-gris/10">
                 <p class="text-3xl font-bold text-dark leading-none">{{ Number(profile.rating_avg ?? 0).toFixed(1) }}</p>
                 <div>
@@ -339,7 +327,6 @@ function contactDirect() {
         </AppSection>
       </div>
 
-      <!-- Abajo (cliente): seguir con el presupuesto elegido o pedir uno -->
       <div v-if="isClientView && quoteId" class="shrink-0 px-4 py-3 bg-crema border-t border-azul-medio/10 flex items-center gap-3">
         <div class="flex-1 min-w-0">
           <p class="text-xs text-azul-medio truncate">Presupuesto de {{ profile.full_name }}</p>

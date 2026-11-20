@@ -4,9 +4,6 @@ import type { IconName } from '@/shared/utils/icons'
 import type { JobPersonInfo } from '@/modules/jobs/utils/jobProgress'
 import AppIcon from '@/shared/components/AppIcon.vue'
 
-// Con quién es el trabajo (el profesional para el cliente, el cliente para el
-// profesional) y, a la derecha, el monto con una nota ("En garantía", etc.).
-
 defineProps<{
   person: JobPersonInfo
   amount?: number | null
@@ -30,7 +27,6 @@ defineProps<{
         {{ person.role }}
       </p>
     </div>
-    <!-- Acción junto a la persona (ej. botón de chat) -->
     <slot name="action" />
     <div v-if="amount != null" class="text-right shrink-0">
       <p class="text-sm font-bold text-dark">{{ formatCurrency(amount) }}</p>

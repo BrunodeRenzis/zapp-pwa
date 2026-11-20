@@ -3,18 +3,10 @@ import { invokeFunction, functionErrorMessage } from '@/lib/functions'
 import { appOrigin } from '@/lib/platform'
 import type { JobPayment } from '@/types/database'
 
-// =============================================================================
-// Pagos de trabajos (MercadoPago, modelo garantía)
-// El cobro y el inicio del trabajo los hace el servidor: `create-job-preference`
-// crea la preferencia y `mp-webhook` confirma el pago y arranca el trabajo.
-// =============================================================================
-
-/** Crea la preferencia del trabajo (server-side) y devuelve el init_point de MP. */
 export async function startJobCheckout(jobId: string, quoteId: string): Promise<string> {
   const { data, error } = await invokeFunction<{ init_point: string }>('create-job-preference', {
     job_id: jobId,
     quote_id: quoteId,
-    // MercadoPago vuelve a esta misma dirección, donde está la sesión
     return_origin: appOrigin() || undefined
   })
 
@@ -26,7 +18,6 @@ export async function startJobCheckout(jobId: string, quoteId: string): Promise<
   return data.init_point as string
 }
 
-/** Último pago registrado de un trabajo (el que confirma el webhook). */
 export async function getLatestJobPayment(jobId: string): Promise<JobPayment | null> {
   const { data, error } = await supabase
     .from('job_payments')
@@ -40,7 +31,20 @@ export async function getLatestJobPayment(jobId: string): Promise<JobPayment | n
   return (data as JobPayment | null) ?? null
 }
 
-/** Reembolsa por MP el pago de un trabajo cancelado. Devuelve si hubo reembolso. */
+export async function getReceiptPayment(jobId: string): Promise<JobPayment | null> {
+  const { data, error } = await supabase
+    .from('job_payments')
+    .select('*')
+    .eq('job_id', jobId)
+    .in('status', ['approved', 'released', 'refunded'])
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .maybeSingle()
+
+  if (error) throw error
+  return (data as JobPayment | null) ?? null
+}
+
 export async function refundJobPayment(jobId: string): Promise<boolean> {
   const { data, error } = await invokeFunction<{ refunded: boolean }>('refund-job-payment', { job_id: jobId })
 

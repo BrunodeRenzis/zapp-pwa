@@ -7,9 +7,10 @@ import { useAuthStore } from '@/modules/auth/store/auth.store'
 import { useToast } from '@/shared/composables/useToast'
 import { supabase } from '@/lib/supabase'
 import { formatCurrency, timeAgoShort } from '@/shared/utils/formatters'
+import { rankingScore, relevanceScore } from '@/shared/utils/rating'
 import { clientJobProgress, type JobPersonInfo } from '@/modules/jobs/utils/jobProgress'
 import { autoConfirmLabel } from '@/modules/jobs/utils/autoConfirm'
-import { fetchJobReports, type JobReport } from '@/modules/jobs/services/jobReports'
+import { fetchJobReports, fetchMyReports, type JobReport, type MyReport } from '@/modules/jobs/services/jobReports'
 import AppSpinner from '@/shared/components/AppSpinner.vue'
 import AppButton from '@/shared/components/AppButton.vue'
 import AppCard from '@/shared/components/AppCard.vue'
@@ -24,6 +25,7 @@ import SortQuotesModal from '@/modules/jobs/components/SortQuotesModal.vue'
 import CancelJobModal from '@/modules/jobs/components/CancelJobModal.vue'
 import type { QuoteSort } from '@/modules/jobs/components/SortQuotesModal.vue'
 import ReportJobModal from '@/modules/jobs/components/ReportJobModal.vue'
+import ReportStatusCard from '@/modules/jobs/components/ReportStatusCard.vue'
 import AppIcon from '@/shared/components/AppIcon.vue'
 import { useLiveRefresh } from '@/shared/composables/useLiveRefresh'
 import JobOptionsSheet from '@/modules/jobs/components/JobOptionsSheet.vue'
@@ -47,10 +49,9 @@ async function onCancelled() {
 const showReportModal = ref(false)
 function onReported() {
   showReportModal.value = false
-  router.replace('/client/report-sent')
+  router.replace({ path: '/client/report-sent', query: { trabajo: props.id } })
 }
 
-// El cliente CONFIRMA la finalización (el profesional es quien finaliza con fotos)
 const confirming = ref(false)
 async function confirmarFinalizacion() {
   if (!job.value || !proFinalized.value) return
@@ -67,9 +68,6 @@ async function confirmarFinalizacion() {
   }
 }
 
-// Cancelar en proceso: requiere haber denunciado antes (causa). Si el profesional
-// ya finalizó, no se cancela: el problema se denuncia y la plata queda en garantía
-// hasta que lo revise el equipo (la base también lo impide, ver supabase/sql/14).
 async function requestCancel() {
   const j = job.value
   if (!j || !auth.user?.id) return
@@ -93,14 +91,18 @@ const sortBy = ref<QuoteSort>('relevancia')
 const showSortModal = ref(false)
 
 const isDirect = computed(() => job.value?.is_direct === true)
-// El profesional ya finalizó (subió las fotos del "después"): recién ahí el cliente puede confirmar
 const proFinalized = computed(() => (job.value?.completion_photos?.length ?? 0) > 0)
 const autoConfirmDay = computed(() => autoConfirmLabel(job.value?.finished_at))
-// Denuncia del cliente sobre este trabajo ya finalizado: frena la confirmación automática
 const reports = ref<JobReport[]>([])
 const reportedAfterFinish = computed(() => proFinalized.value && reports.value.some(r => r.mine))
+const myReport = ref<MyReport | null>(null)
 async function loadReports() {
-  reports.value = await fetchJobReports(props.id)
+  const [all, mine] = await Promise.all([
+    fetchJobReports(props.id),
+    auth.user?.id ? fetchMyReports(auth.user.id, props.id).catch(() => []) : []
+  ])
+  reports.value = all
+  myReport.value = mine[0] ?? null
 }
 
 function haversineKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
@@ -122,7 +124,6 @@ function verPerfil(quote: any) {
 
 onMounted(async () => {
   const loaded = await jobsStore.fetchJob(props.id)
-  // Solo el cliente dueño del trabajo puede ver este detalle
   if (!loaded || loaded.client_id !== auth.user?.id) {
     toast.error('No tenés acceso a este trabajo.')
     router.replace('/client/jobs')
@@ -131,7 +132,6 @@ onMounted(async () => {
   await Promise.all([checkExistingReview(), loadReports()])
 })
 
-// Presupuestos que llegan, el profesional que finaliza, el pago que se acredita…
 useLiveRefresh(
   [
     { table: 'jobs', filter: `id=eq.${props.id}` },
@@ -155,32 +155,28 @@ const pendingQuotes = computed(() => {
     return list.sort((a, b) => (distanceOf(a) ?? Infinity) - (distanceOf(b) ?? Infinity))
   }
   if (sortBy.value === 'rating') {
-    return list.sort((a, b) => ((b.professional as any)?.rating_avg ?? 0) - ((a.professional as any)?.rating_avg ?? 0))
+    return list.sort((a, b) => scoreOf(b) - scoreOf(a))
   }
-  // relevancia: boosted primero, luego rating
-  return list.sort((a, b) => {
-    const aBoost = isBoosted(a) ? 1 : 0
-    const bBoost = isBoosted(b) ? 1 : 0
-    if (bBoost !== aBoost) return bBoost - aBoost
-    return ((b.professional as any)?.rating_avg ?? 0) - ((a.professional as any)?.rating_avg ?? 0)
-  })
+  return list.sort((a, b) => relevanceOf(b) - relevanceOf(a))
 })
 
 const acceptedQuote = computed(() =>
   job.value?.quotes?.find(q => q.id === job.value?.accepted_quote_id)
 )
 
-// Quién hace el trabajo (desde que se eligió un presupuesto)
 const proPerson = computed<JobPersonInfo | null>(() => {
   const pro = (acceptedQuote.value as any)?.professional
   if (!pro) return null
   return { name: pro.full_name ?? 'Profesional', avatarUrl: pro.avatar_url, rating: pro.rating_avg, ratingCount: pro.rating_count, role: 'Profesional' }
 })
 
+const hasPayment = computed(() =>
+  !!job.value?.accepted_quote_id && ['in_progress', 'completed', 'cancelled'].includes(job.value.status)
+)
+
 const AMOUNT_NOTES: Record<string, string> = { accepted: 'A pagar', in_progress: 'En garantía', completed: 'Pagado' }
 const amountNote = computed(() => AMOUNT_NOTES[job.value?.status ?? ''])
 
-// Etiqueta, avance y próximo paso (los mismos que muestra la tarjeta de la lista)
 const progress = computed(() => {
   const amounts = pendingQuotes.value.map(q => q.amount).filter((a): a is number => a != null)
   return clientJobProgress(job.value!, {
@@ -191,8 +187,6 @@ const progress = computed(() => {
   })
 })
 
-// "Más opciones": cancelar (y denunciar si el trabajo está en proceso). Con el
-// trabajo finalizado por el profesional solo queda denunciar, una vez.
 const showOptions = ref(false)
 const moreOptions = computed(() => {
   const status = job.value?.status
@@ -206,15 +200,18 @@ const moreOptions = computed(() => {
   ]
 })
 
-// Atajo: elegir un presupuesto lleva directo a confirmar y pagar, sin pasar
-// obligatoriamente por el perfil del profesional
 function elegirPresupuesto(quoteId: string) {
   router.push(`/client/jobs/${props.id}/confirm/${quoteId}`)
 }
 
 function isBoosted(quote: any): boolean {
-  const until = quote.professional?.boosted_until
-  return !!until && new Date(until) > new Date()
+  return quote.professional?.is_premium === true
+}
+function scoreOf(quote: any): number {
+  return rankingScore(quote.professional?.rating_avg, quote.professional?.rating_count)
+}
+function relevanceOf(quote: any): number {
+  return relevanceScore(quote.professional?.rating_avg, quote.professional?.rating_count, quote.professional?.is_premium)
 }
 function isRecommended(quote: any): boolean {
   return (quote.professional?.rating_avg ?? 0) >= 4.5 && (quote.professional?.rating_count ?? 0) >= 3
@@ -235,8 +232,6 @@ async function acceptQuote(quoteId: string, professionalId: string) {
   if (!job.value) return
   accepting.value = quoteId
   try {
-    // Solicitud directa: aceptar deja el trabajo "aceptado" a la espera del pago,
-    // todavía SIN habilitar el chat.
     if (isDirect.value) {
       const { error } = await supabase
         .from('jobs')
@@ -249,8 +244,6 @@ async function acceptQuote(quoteId: string, professionalId: string) {
       return
     }
 
-    // Trabajo público: el trabajo arranca recién cuando se confirma el pago
-    // (lo hace mp-webhook). Vamos al resumen del presupuesto → pago.
     router.push(`/client/jobs/${job.value.id}/confirm/${quoteId}`)
   } catch (err: unknown) {
     toast.error(err instanceof Error ? err.message : 'Error al aceptar')
@@ -259,8 +252,6 @@ async function acceptQuote(quoteId: string, professionalId: string) {
   }
 }
 
-// Solicitud directa ya aceptada: el pago se hace en MercadoPago y el trabajo
-// arranca cuando mp-webhook lo confirma (ya no se inicia desde el frontend).
 function payAndStart() {
   if (!job.value?.accepted_quote_id) return
   router.push(`/client/jobs/${job.value.id}/pay/${job.value.accepted_quote_id}`)
@@ -291,14 +282,13 @@ async function submitReview(payload: { rating: number; comment: string }) {
 
 <template>
   <div class="h-full flex flex-col">
-    <AppSubHeader title="Detalle del trabajo" fallback="/client/jobs" />
+    <AppSubHeader title-tag="p" title="Detalle del trabajo" fallback="/client/jobs" />
 
-    <div class="flex-1 min-h-0 overflow-y-auto px-4 py-5">
+    <div class="relative flex-1 min-h-0 overflow-y-auto px-4 py-5">
 
     <AppSpinner v-if="jobsStore.loading && !job" class="py-16" />
 
     <template v-else-if="job">
-      <!-- Card del trabajo -->
       <div class="bg-white rounded-xl shadow-sm border border-azul-gris/10 p-4 mb-5">
         <JobCardHeader
           :title="job.title"
@@ -311,7 +301,6 @@ async function submitReview(payload: { rating: number; comment: string }) {
           heading-tag="h1"
         />
 
-        <!-- Quién hace el trabajo y cuánto se paga -->
         <JobPerson
           v-if="proPerson"
           :person="proPerson"
@@ -321,25 +310,34 @@ async function submitReview(payload: { rating: number; comment: string }) {
           class="mt-4 pt-4 border-t border-azul-gris/10"
         >
           <template #action>
-            <RouterLink
-              v-if="job.status === 'in_progress' || job.status === 'completed'"
-              :to="`/client/chat?job=${job.id}`"
-              class="w-9 h-9 rounded-button bg-azul-acero/10 text-azul-acero hover:bg-azul-acero/15 flex items-center justify-center shrink-0 transition-colors"
-              :aria-label="`Chat con ${proPerson?.name.split(' ')[0]}`"
-              :title="`Chat con ${proPerson?.name.split(' ')[0]}`"
-            >
-              <AppIcon name="message" :size="18" />
-            </RouterLink>
+            <div class="flex gap-2">
+              <RouterLink
+                v-if="hasPayment"
+                :to="`/client/jobs/${job.id}/receipt`"
+                class="w-9 h-9 rounded-button bg-azul-acero/10 text-azul-acero hover:bg-azul-acero/15 flex items-center justify-center shrink-0 transition-colors"
+                aria-label="Ver comprobante de pago"
+                title="Ver comprobante de pago"
+              >
+                <AppIcon name="clipboard-list" :size="18" />
+              </RouterLink>
+              <RouterLink
+                v-if="job.status === 'in_progress' || job.status === 'completed'"
+                :to="`/client/chat?job=${job.id}`"
+                class="w-9 h-9 rounded-button bg-azul-acero/10 text-azul-acero hover:bg-azul-acero/15 flex items-center justify-center shrink-0 transition-colors"
+                :aria-label="`Chat con ${proPerson?.name.split(' ')[0]}`"
+                :title="`Chat con ${proPerson?.name.split(' ')[0]}`"
+              >
+                <AppIcon name="message" :size="18" />
+              </RouterLink>
+            </div>
           </template>
         </JobPerson>
 
         <JobProgressBar v-if="progress.step != null" :step="progress.step" :label="progress.stepLabel" class="mt-4" />
 
-        <!-- Detalles -->
         <h2 class="text-sm font-semibold text-azul-acero mt-4 mb-1">Detalles del trabajo</h2>
         <p class="text-sm text-dark leading-relaxed">{{ job.description }}</p>
 
-        <!-- Fotos -->
         <template v-if="job.photos?.length">
           <h2 class="text-sm font-semibold text-azul-acero mt-4 mb-2">Fotos del trabajo</h2>
           <div class="flex gap-2 overflow-x-auto scrollbar-hide">
@@ -356,19 +354,16 @@ async function submitReview(payload: { rating: number; comment: string }) {
         </template>
       </div>
 
-      <!-- En progreso -->
+      <ReportStatusCard v-if="myReport" :report="myReport" role="client" class="mb-5" />
+
       <template v-if="job.status === 'in_progress'">
-        <!-- El profesional ya terminó: el cliente revisa y confirma -->
         <button
           v-if="proFinalized"
           class="w-full bg-amarillo hover:bg-amarillo-dark disabled:opacity-60 text-dark font-semibold py-3.5 rounded-button transition-colors active:scale-[0.99] flex items-center justify-center gap-2"
           :disabled="confirming"
           @click="confirmarFinalizacion"
         >
-          <svg v-if="confirming" class="animate-spin h-4 w-4" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
-            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-          </svg>
+          <AppIcon v-if="confirming" name="spinner" :size="16" class="animate-spin" />
           <AppIcon v-else name="check-circle" :size="18" />
           Confirmar finalización del trabajo
         </button>
@@ -378,12 +373,10 @@ async function submitReview(payload: { rating: number; comment: string }) {
         <p v-else-if="proFinalized && autoConfirmDay" class="text-xs text-azul-medio leading-snug text-center mt-2 px-2">
           Si no lo confirmás ni denunciás un problema, se confirma solo {{ autoConfirmDay }} y se le libera el pago al profesional.
         </p>
-        <!-- Todavía trabajando: se avisa, en vez de un botón deshabilitado -->
         <JobNextStep v-else-if="progress.next" :next="progress.next" />
 
       </template>
 
-      <!-- Completado -->
       <template v-if="job.status === 'completed'">
         <AppCard class="mb-4">
           <p class="font-semibold text-green-700 mb-2 inline-flex items-center gap-2">
@@ -401,7 +394,6 @@ async function submitReview(payload: { rating: number; comment: string }) {
             <AppIcon name="star" :size="16" />
             Calificar al profesional
           </AppButton>
-          <!-- Momento natural para guardarlo: acaba de terminar un trabajo con él -->
           <FavoriteButton
             v-if="job.selected_professional_id"
             :professional-id="job.selected_professional_id"
@@ -411,7 +403,6 @@ async function submitReview(payload: { rating: number; comment: string }) {
         </AppCard>
       </template>
 
-      <!-- Aceptado (solicitud directa): pendiente de pago -->
       <template v-if="job.status === 'accepted'">
         <AppCard class="mb-4">
           <p class="font-semibold text-dark mb-1">Presupuesto aceptado</p>
@@ -434,7 +425,6 @@ async function submitReview(payload: { rating: number; comment: string }) {
         </AppCard>
       </template>
 
-      <!-- Presupuestos -->
       <template v-if="job.status === 'open' || job.status === 'quoted'">
         <div class="flex items-center justify-between mb-3">
           <h2 class="text-base font-bold text-dark">
@@ -446,7 +436,7 @@ async function submitReview(payload: { rating: number; comment: string }) {
             @click="showSortModal = true"
           >
             Ordenar por
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v16M7 4l-3 3M7 4l3 3M17 20V4M17 20l-3-3M17 20l3-3" /></svg>
+            <AppIcon name="arrows-up-down" :size="13" />
           </button>
         </div>
 
@@ -472,7 +462,6 @@ async function submitReview(payload: { rating: number; comment: string }) {
         </div>
       </template>
 
-      <!-- Acciones secundarias (denunciar, cancelar): en un menú, no en primer plano -->
       <button
         v-if="moreOptions.length"
         type="button"
@@ -485,7 +474,6 @@ async function submitReview(payload: { rating: number; comment: string }) {
       <JobOptionsSheet v-model:open="showOptions" :title="job.title" :options="moreOptions" />
     </template>
 
-    <!-- Modal de review -->
     <ReviewModal
       v-if="showReviewModal && job?.selected_professional_id"
       :professional-name="acceptedQuote?.professional?.full_name ?? 'el profesional'"
@@ -494,7 +482,6 @@ async function submitReview(payload: { rating: number; comment: string }) {
       @skip="showReviewModal = false"
     />
 
-    <!-- Modal de cancelar -->
     <CancelJobModal
       v-if="showCancelModal && job"
       :job="job"
@@ -503,7 +490,6 @@ async function submitReview(payload: { rating: number; comment: string }) {
       @cancelled="onCancelled"
     />
 
-    <!-- Modal de reportar -->
     <ReportJobModal
       v-if="showReportModal && job"
       :job="job"
@@ -511,7 +497,6 @@ async function submitReview(payload: { rating: number; comment: string }) {
       @sent="onReported"
     />
 
-    <!-- Modal ordenar por -->
     <SortQuotesModal
       v-if="showSortModal"
       :initial="sortBy"

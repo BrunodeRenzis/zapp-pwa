@@ -1,12 +1,6 @@
-// Supabase (auth, base de datos, storage) y el navegador devuelven los errores
-// en inglés ("Invalid login credentials", "Failed to fetch", ...). Este módulo
-// los pasa a español antes de mostrarlos. Los mensajes que ya están en español
-// (los nuestros) pasan sin cambios.
-
 type Rule = [RegExp, string | ((m: RegExpMatchArray) => string)]
 
 const RULES: Rule[] = [
-  // Inicio de sesión y registro
   [/invalid login credentials/i, 'Email o contraseña incorrectos.'],
   [/email not confirmed/i, 'Tenés que confirmar tu email antes de ingresar. Revisá tu bandeja de entrada.'],
   [/user already registered|already been registered|email address .*already/i, 'Ya existe una cuenta con ese email.'],
@@ -21,11 +15,9 @@ const RULES: Rule[] = [
   [/token has expired or is invalid|otp.?expired|link is invalid or has expired/i, 'El link es inválido o expiró. Pedí uno nuevo.'],
   [/jwt expired|invalid jwt|auth session missing|not authenticated|refresh token/i, 'Tu sesión venció. Volvé a iniciar sesión.'],
 
-  // Conexión
   [/failed to fetch|networkerror|network request failed|load failed|fetch failed/i, 'No hay conexión. Revisá tu internet y probá de nuevo.'],
   [/timeout|timed out/i, 'El servidor tardó demasiado en responder. Probá de nuevo.'],
 
-  // Base de datos
   [/row-level security|permission denied/i, 'No tenés permiso para hacer esta acción.'],
   [/duplicate key .*dni/i, 'Ya existe una cuenta con ese DNI.'],
   [/duplicate key .*email/i, 'Ya existe una cuenta con ese email.'],
@@ -34,13 +26,11 @@ const RULES: Rule[] = [
   [/violates not-null/i, 'Falta completar un dato obligatorio.'],
   [/violates check constraint|invalid input (syntax|value)/i, 'Algún dato no es válido. Revisalo y probá de nuevo.'],
 
-  // Archivos (storage)
   [/payload too large|exceeded the maximum allowed size|file size/i, 'El archivo es demasiado grande.'],
   [/mime type .*not supported|invalid mime/i, 'Ese tipo de archivo no está permitido.'],
   [/the resource already exists/i, 'Ese archivo ya existe.']
 ]
 
-// Palabras que delatan un mensaje en inglés que no está en la lista de arriba
 const ENGLISH = /\b(the|is|are|was|not|invalid|failed|unable|cannot|could not|already|missing|required|expired|must|should|does|has been|with|this|from|exceeded|denied|unexpected|violates|unknown)\b/i
 
 export function toSpanishError(message: string): string {
@@ -49,7 +39,7 @@ export function toSpanishError(message: string): string {
     if (m) return typeof text === 'string' ? text : text(m)
   }
   if (ENGLISH.test(message)) {
-    console.error('[error sin traducir]', message)
+    console.error('Mensaje de error sin traducción (al usuario se le muestra uno genérico):', message)
     return 'Ocurrió un error inesperado. Probá de nuevo en unos minutos.'
   }
   return message

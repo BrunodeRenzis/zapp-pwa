@@ -1,21 +1,21 @@
 <script setup lang="ts">
 import AppIcon from '@/shared/components/AppIcon.vue'
-import { ref, computed } from 'vue'
+import { ref, computed, useId } from 'vue'
 import { supabase } from '@/lib/supabase'
 import { useAuthStore } from '@/modules/auth/store/auth.store'
 import { useToast } from '@/shared/composables/useToast'
 import type { Job } from '@/types/database'
 import PhotoPicker from '@/shared/components/PhotoPicker.vue'
+import AppTextarea from '@/shared/components/AppTextarea.vue'
+import { useFormErrors } from '@/shared/composables/useFormErrors'
+import { LIMITS, textError } from '@/shared/utils/validation'
+import { RESPUESTA_PROFESIONAL } from '@/modules/jobs/services/jobReports'
 
 const props = withDefaults(defineProps<{
   job: Job
-  /** A quién se denuncia: al profesional (cliente denuncia) o al cliente (profesional denuncia) */
   target?: 'professional' | 'client'
-  /** El profesional responde a la denuncia del cliente: sin motivo para elegir */
   response?: boolean
 }>(), { target: 'professional', response: false })
-
-const RESPUESTA = 'Respuesta a la denuncia del cliente'
 
 const emit = defineEmits<{ close: []; sent: [] }>()
 
@@ -45,7 +45,11 @@ const reportedId = computed(() =>
 
 const motivo = ref(motivos[0].label)
 const descripcion = ref('')
+const { errors, touch, validate } = useFormErrors({
+  descripcion: () => textError(descripcion.value, { required: 'Contanos qué pasó.', min: 10, max: LIMITS.reportDescription })
+})
 const submitting = ref(false)
+const titleId = useId()
 
 const photoFiles = ref<File[]>([])
 
@@ -57,7 +61,7 @@ async function uploadEvidence(): Promise<string[]> {
     const ext = file.name.split('.').pop() ?? 'jpg'
     const path = `${auth.user.id}/${Date.now()}-${i}.${ext}`
     const { error } = await supabase.storage.from('reports').upload(path, file, { upsert: true })
-    if (error) { console.error('Evidence upload error:', error); continue }
+    if (error) { console.error('No se pudo subir una foto de la denuncia (se envía sin ella):', error); continue }
     urls.push(supabase.storage.from('reports').getPublicUrl(path).data.publicUrl)
   }
   return urls
@@ -68,10 +72,7 @@ async function submit() {
     toast.error('No se puede denunciar este trabajo.')
     return
   }
-  if (!descripcion.value.trim()) {
-    toast.error('Contanos qué pasó en la descripción.')
-    return
-  }
+  if (!(await validate())) return
   submitting.value = true
   try {
     const evidence = await uploadEvidence()
@@ -80,11 +81,10 @@ async function submit() {
       reporter_id: auth.user.id,
       reported_id: reportedId.value,
       type: props.response ? 'other' : selected?.type ?? 'other',
-      reason: props.response ? RESPUESTA : motivo.value,
+      reason: props.response ? RESPUESTA_PROFESIONAL : motivo.value,
       description: descripcion.value.trim(),
       evidence_urls: evidence
     }
-    // job_id llega con supabase/sql/14; si la base todavía no lo tiene, se guarda sin él
     let { error } = await supabase.from('reports').insert({ ...report, job_id: props.job.id })
     if (error?.code === 'PGRST204') ({ error } = await supabase.from('reports').insert(report))
     if (error) throw new Error(error.message)
@@ -100,12 +100,12 @@ async function submit() {
 <template>
   <Teleport to="body">
     <div class="fixed inset-0 z-50 flex items-end justify-center bg-black/40 backdrop-blur-sm" @click.self="emit('close')">
-      <div class="w-full max-w-md bg-white rounded-t-2xl max-h-[92vh] overflow-y-auto px-5 pt-5 pb-8">
+      <div role="dialog" aria-modal="true" :aria-labelledby="titleId" class="w-full max-w-md bg-white rounded-t-2xl max-h-[92vh] overflow-y-auto px-5 pt-5 pb-8">
         <div class="w-10 h-1 bg-azul-medio/25 rounded-full mx-auto mb-4" aria-hidden="true" />
         <div class="flex items-center justify-between mb-3">
-          <h2 class="text-lg font-bold text-dark">{{ response ? 'Contar tu versión' : 'Denunciar trabajo' }}</h2>
+          <h2 :id="titleId" class="text-lg font-bold text-dark">{{ response ? 'Contar tu versión' : 'Denunciar trabajo' }}</h2>
           <button type="button" class="text-terracota" aria-label="Cerrar" @click="emit('close')">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12" /></svg>
+            <AppIcon name="x" :size="22" />
           </button>
         </div>
 
@@ -117,13 +117,14 @@ async function submit() {
           </p>
         </div>
 
-        <!-- Motivo -->
-        <p v-if="!response" class="text-sm font-medium text-azul-gris mb-2">Motivo de la denuncia</p>
-        <div v-if="!response" class="flex flex-col gap-2 mb-5">
+        <p v-if="!response" :id="`${titleId}-motivo`" class="text-sm font-medium text-azul-gris mb-2">Motivo de la denuncia</p>
+        <div v-if="!response" class="flex flex-col gap-2 mb-5" role="radiogroup" :aria-labelledby="`${titleId}-motivo`">
           <button
             v-for="m in motivos"
             :key="m.label"
             type="button"
+            role="radio"
+            :aria-checked="motivo === m.label"
             class="flex items-center justify-between px-3.5 py-2.5 rounded-xl border text-sm text-left transition-colors"
             :class="motivo === m.label ? 'border-terracota bg-terracota/5 text-dark font-medium' : 'border-azul-medio/20 text-azul-medio'"
             @click="motivo = m.label"
@@ -135,16 +136,17 @@ async function submit() {
           </button>
         </div>
 
-        <!-- Descripción -->
-        <p class="text-sm font-medium text-azul-gris mb-2">Descripción</p>
-        <textarea
+        <label :for="`${titleId}-descripcion`" class="block text-sm font-medium text-azul-gris mb-2">Descripción</label>
+        <AppTextarea
+          :id="`${titleId}-descripcion`"
           v-model="descripcion"
-          rows="3"
           :placeholder="response ? 'Contá cómo hiciste el trabajo y qué pasó con el cliente...' : 'Contanos qué pasó...'"
-          class="w-full rounded-md border border-azul-gris/25 bg-white px-3 py-2.5 text-sm text-dark placeholder:text-azul-gris/40 transition focus:outline-none focus:ring-2 focus:ring-azul-acero hover:border-azul-gris/40 resize-none mb-5"
+          :maxlength="LIMITS.reportDescription"
+          :error="errors.descripcion"
+          class="mb-5"
+          @blur="touch('descripcion')"
         />
 
-        <!-- Pruebas -->
         <p class="text-sm font-medium text-azul-gris mb-2">
           Adjuntar pruebas <span class="normal-case font-normal text-azul-medio/60">(opcional · {{ photoFiles.length }} de {{ MAX_PHOTOS }})</span>
         </p>
@@ -155,10 +157,7 @@ async function submit() {
           :disabled="submitting"
           @click="submit"
         >
-          <svg v-if="submitting" class="animate-spin h-4 w-4" viewBox="0 0 24 24" fill="none">
-            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
-            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-          </svg>
+          <AppIcon v-if="submitting" name="spinner" :size="16" class="animate-spin" />
           <AppIcon v-if="!submitting" name="flag" :size="16" />
           {{ response ? 'Enviar mi versión' : 'Enviar denuncia' }}
         </button>

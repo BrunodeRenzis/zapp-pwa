@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, reactive, computed, watch, nextTick } from 'vue'
+import { ref, reactive, computed, watch, nextTick, useId } from 'vue'
 import * as yup from 'yup'
 import { supabase } from '@/lib/supabase'
 import { useAuthStore } from '@/modules/auth/store/auth.store'
@@ -7,6 +7,7 @@ import type { ServiceCategory, Certifications } from '@/types/database'
 import AppInput from '@/shared/components/AppInput.vue'
 import AppButton from '@/shared/components/AppButton.vue'
 import AppIcon from '@/shared/components/AppIcon.vue'
+import { certificationFields, licenseFileError } from '@/modules/profiles/utils/certificationRules'
 
 const props = defineProps<{
   modelValue: boolean
@@ -24,6 +25,7 @@ const auth = useAuthStore()
 const saving = ref(false)
 const errorMsg = ref('')
 const isReplacing = computed(() => !!props.replacing)
+const titleId = useId()
 
 const form = ref({
   category_id: '',
@@ -51,31 +53,9 @@ const fieldVisibility = reactive({
   verification_link: false,
 })
 
-// ! REVISAR EL INGRESO DE LINKS QUE REDIRECCIONEN HACIA OTROS SITIOS Y EVALUAR SI ES REALMENTE BUENA IDEA IMPLEMENTARLO.
-// LE ESTAMOS DANDO AL PROFESIONAL LA LIBERTAD DE PODER INGRESAR LINKS QUE REDIRECCIONEN A SITIOS MALICIOSOS.
-
-// Validaciones con Yup
 const certificationSchema = yup.object({
   category_id: yup.string().required('Por favor, seleccione un rubro.'),
-  accreditation_type: yup.string().trim().required('Por favor, seleccione el tipo de acreditación.'),
-  accreditation_type_other: yup.string().optional().matches(/^[a-zA-Z0-9 áéíóúÁÉÍÓÚñÑ]*$/, "El tipo de acreditación no puede contener caracteres especiales."),
-  issuing_institution: yup.string().trim().required('Por favor, seleccione el organismo emisor.'),
-  issuing_institution_other: yup.string().optional().matches(/^[a-zA-Z0-9 áéíóúÁÉÍÓÚñÑ]*$/, "La institución emisora no puede contener caracteres especiales."),
-  professional_title: yup.string().required('Por favor, ingrese el título de la acreditación.').matches(/^[a-zA-Z0-9 áéíóúÁÉÍÓÚñÑ]*$/, "El título de la acreditación no puede contener caracteres especiales."),
-  registration_number: yup.string().trim().optional().matches(/^[^a-zA-ZáéíóúÁÉÍÓÚÑñ]*$/, "El número de la acreditación no puede contener letras."),
-  professional_category_number: yup.string().optional().matches(/^[a-zA-Z0-9 áéíóúÁÉÍÓÚñÑ]*$/, "La categoría profesional no puede contener caracteres especiales."),
-  issuing_date: yup.date()
-    .transform((value, originalValue) => originalValue === '' || originalValue === null ? null : value)
-    .typeError('Por favor, ingrese una fecha válida.')
-    .nullable()
-    .optional(),
-  expiration_date: yup.date()
-    .transform((value, originalValue) => originalValue === '' || originalValue === null ? null : value)
-    .typeError('Por favor, ingrese una fecha válida.')
-    .nullable()
-    .optional(),
-  verification_link: yup.string().optional(),
-  description: yup.string().optional().max(800, 'La descripción no puede superar los 800 caracteres.').matches(/^[a-zA-Z0-9áéíóúüÁÉÍÓÚÜñÑ\s.,;:¿?¡!()"'°%+/-]*$/, "La descripción no puede contener caracteres especiales."),
+  ...certificationFields,
 })
 
 const showErrors = ref(false)
@@ -115,7 +95,6 @@ function selectClass(field: string) {
 const isAccreditationTypeOther = computed(() => form.value.accreditation_type === 'Otro')
 const isIssuingInstitutionOther = computed(() => form.value.issuing_institution === 'Otro')
 
-// Limpiar campos condicionales cuando se selecciona "No".
 watch(() => fieldVisibility.expiration_date, (visible) => {
   if (!visible) {
     form.value.issuing_date = ''
@@ -135,7 +114,6 @@ watch(() => fieldVisibility.verification_link, (visible) => {
   if (!visible) form.value.verification_link = ''
 })
 
-// Precargar acreditación rechazada.
 watch(() => props.modelValue, (open) => {
   if (open && props.replacing) prefillFromCertification(props.replacing)
 })
@@ -204,6 +182,13 @@ function pickLicense() {
 
 function onLicense(e: Event) {
   const file = (e.target as HTMLInputElement).files?.[0] ?? null
+  const fileError = file ? licenseFileError(file) : undefined
+  if (fileError) {
+    errorMsg.value = fileError
+    ;(e.target as HTMLInputElement).value = ''
+    return
+  }
+  errorMsg.value = ''
 
   if (licensePreview.value) URL.revokeObjectURL(licensePreview.value)
 
@@ -244,13 +229,11 @@ async function submit() {
   errorMsg.value = ''
   showErrors.value = true
 
-  // professional_id se obtiene del usuario autenticado.
   if (!auth.user?.id) {
     errorMsg.value = 'Necesitás iniciar sesión para guardar una acreditación.'
     return
   }
 
-  // Validar formulario.
   try {
     await certificationSchema.validate(form.value, { abortEarly: false })
   } catch (err) {
@@ -313,7 +296,6 @@ async function submit() {
       return
     }
 
-    // Asociar rubro al profesional evitando duplicados.
     const { data: existingService } = await supabase
       .from('professional_services')
       .select('category_id')
@@ -349,11 +331,11 @@ async function submit() {
       class="fixed inset-0 z-50 flex items-end sm:items-end justify-center bg-black/40 backdrop-blur-sm"
       @click.self="close"
     >
-      <div class="bg-white w-full max-w-md rounded-t-2xl max-h-[90vh] overflow-y-auto px-5 pt-5 pb-8">
+      <div role="dialog" aria-modal="true" :aria-labelledby="titleId" class="bg-white w-full max-w-md rounded-t-2xl max-h-[90vh] overflow-y-auto px-5 pt-5 pb-8">
         <div class="w-10 h-1 bg-azul-medio/25 rounded-full mx-auto mb-4" aria-hidden="true" />
 
         <div class="flex items-center justify-between mb-4">
-          <h3 class="text-lg font-bold text-dark">{{ isReplacing ? 'Volver a subir acreditación' : 'Agregar acreditación' }}</h3>
+          <h2 :id="titleId" class="text-lg font-bold text-dark">{{ isReplacing ? 'Volver a subir acreditación' : 'Agregar acreditación' }}</h2>
           <button type="button" class="w-8 h-8 -mr-1.5 rounded-button flex items-center justify-center text-terracota hover:bg-terracota/10" aria-label="Cerrar" @click="close">
             <AppIcon name="x" :size="20" />
           </button>
@@ -388,7 +370,7 @@ async function submit() {
               <option value="Otro">Otro</option>
             </select>
             <p v-if="errors.accreditation_type" data-cert-error class="text-xs text-red-500 mt-1">{{ errors.accreditation_type }}</p>
-            <AppInput v-if="isAccreditationTypeOther" v-model="form.accreditation_type_other" label="¿Qué tipo de acreditación es?" name="accreditation_type_other" class="mt-2" />
+            <AppInput v-if="isAccreditationTypeOther" v-model="form.accreditation_type_other" label="¿Qué tipo de acreditación es?" name="accreditation_type_other" class="mt-2" :error="errors.accreditation_type_other" :data-cert-error="errors.accreditation_type_other ? '' : undefined" />
           </div>
 
           <div data-field>
@@ -423,7 +405,7 @@ async function submit() {
               <option value="Otro">Otro</option>
             </select>
             <p v-if="errors.issuing_institution" data-cert-error class="text-xs text-red-500 mt-1">{{ errors.issuing_institution }}</p>
-            <AppInput v-if="isIssuingInstitutionOther" v-model="form.issuing_institution_other" label="Nombre del organismo emisor" name="issuing_institution_other" class="mt-2" />
+            <AppInput v-if="isIssuingInstitutionOther" v-model="form.issuing_institution_other" label="Nombre del organismo emisor" name="issuing_institution_other" class="mt-2" :error="errors.issuing_institution_other" :data-cert-error="errors.issuing_institution_other ? '' : undefined" />
           </div>
 
           <div data-field>
@@ -453,7 +435,7 @@ async function submit() {
                 No
               </button>
             </div>
-            <AppInput v-if="fieldVisibility.professional_category_number" v-model="form.professional_category_number" label="Categoría profesional (opcional)" placeholder="Ej.: Categoría 2" name="professional_category" class="mt-2" />
+            <AppInput v-if="fieldVisibility.professional_category_number" v-model="form.professional_category_number" label="Categoría profesional (opcional)" placeholder="Ej.: Categoría 2" name="professional_category" class="mt-2" :error="errors.professional_category_number" :data-cert-error="errors.professional_category_number ? '' : undefined" />
           </div>
 
           <div data-field>
@@ -466,7 +448,7 @@ async function submit() {
                 No
               </button>
             </div>
-            <AppInput v-if="fieldVisibility.verification_link" v-model="form.verification_link" label="Link del listado oficial (opcional)" placeholder="https://www.metrogas.com.ar/…" name="verification_link" class="mt-2" />
+            <AppInput v-if="fieldVisibility.verification_link" v-model="form.verification_link" label="Link del listado oficial (opcional)" placeholder="https://www.metrogas.com.ar/…" name="verification_link" class="mt-2" :error="errors.verification_link" :data-cert-error="errors.verification_link ? '' : undefined" />
           </div>
 
           <div>
@@ -475,9 +457,7 @@ async function submit() {
             </p>
             <input ref="licenseInput" type="file" accept="application/pdf,image/*" class="hidden" @change="onLicense" />
             <button v-if="!licensePreview" type="button" class="w-full text-left border-2 border-dashed border-azul-medio/30 rounded-xl p-4 flex items-center gap-3 active:scale-[0.99] transition-transform" @click="pickLicense">
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="text-azul-medio shrink-0" aria-hidden="true">
-                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><path d="M17 8l-5-5-5 5" /><path d="M12 3v12" />
-              </svg>
+              <AppIcon name="upload-fino" :size="24" class="text-azul-medio" />
               <span>
                 <span class="block text-sm font-medium text-dark">Subí tu matrícula</span>
                 <span class="block text-xs text-azul-medio">

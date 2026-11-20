@@ -1,10 +1,5 @@
 import type { UserRole } from '@/types/database'
 
-export interface LoginForm {
-  email: string
-  password: string
-}
-
 export interface RegisterBaseForm {
   role: UserRole
   full_name: string
@@ -45,6 +40,3 @@ export interface RegisterWizardState {
   location: RegisterLocationForm
   professional: RegisterProfessionalForm
 }
-
-
-// null value in column "professional_title" of relation "certifications" violates not-null constraint

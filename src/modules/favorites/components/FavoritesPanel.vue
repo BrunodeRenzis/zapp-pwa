@@ -13,8 +13,6 @@ import {
 import ProfessionalListCard from '@/modules/profiles/components/ProfessionalListCard.vue'
 import AppSpinner from '@/shared/components/AppSpinner.vue'
 
-// Pestaña "Favoritos" de Buscar: los guardados y, abajo, profesionales con los
-// que el cliente ya trabajó y todavía no guardó.
 const auth = useAuthStore()
 const favorites = useFavoritesStore()
 const toast = useToast()
@@ -23,14 +21,11 @@ const loading = ref(true)
 const saved = ref<ProfessionalSummary[]>([])
 const workedWith = ref<ProfessionalSummary[]>([])
 
-// Los que se quitan con el ♥ siguen en la lista hasta salir de la pantalla,
-// así se puede deshacer tocándolo de nuevo.
 const isShown = (id: string) => saved.value.some(p => p.id === id)
 const suggestions = computed(() =>
   workedWith.value.filter(p => !favorites.isFavorite(p.id) && !isShown(p.id))
 )
 
-// Si se guarda uno de "Trabajaste con", pasa arriba a la lista de favoritos
 watch(() => favorites.ids, (ids) => {
   const moved = workedWith.value.filter(p => ids.has(p.id) && !isShown(p.id))
   if (moved.length) saved.value = [...moved, ...saved.value]

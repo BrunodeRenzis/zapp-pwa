@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import AppIcon from '@/shared/components/AppIcon.vue'
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, useId } from 'vue'
 import { useRouter } from 'vue-router'
 import { supabase } from '@/lib/supabase'
 import { useJobsStore } from '@/modules/jobs/store/jobs.store'
@@ -13,6 +13,8 @@ import JobPerson from '@/modules/jobs/components/JobPerson.vue'
 import AppSpinner from '@/shared/components/AppSpinner.vue'
 import AppSubHeader from '@/shared/components/AppSubHeader.vue'
 import PhotoPicker from '@/shared/components/PhotoPicker.vue'
+import AppTextarea from '@/shared/components/AppTextarea.vue'
+import { LIMITS } from '@/shared/utils/validation'
 
 const props = defineProps<{ id: string }>()
 const router = useRouter()
@@ -24,6 +26,7 @@ const MAX_PHOTOS = 3
 const loading = ref(true)
 const submitting = ref(false)
 const message = ref('')
+const messageTitleId = useId()
 const photoFiles = ref<File[]>([])
 
 onMounted(async () => {
@@ -34,7 +37,6 @@ onMounted(async () => {
 const job = computed(() => jobsStore.currentJob)
 const myAmount = computed(() => job.value?.quotes?.find(q => q.id === job.value?.accepted_quote_id)?.amount ?? 0)
 
-// Cabecera igual a la de las tarjetas: estado y cliente con lo que cobro
 const progress = computed(() => proJobProgress(job.value!, { meId: auth.user?.id, myQuoteStatus: 'accepted' }))
 const clientPerson = computed<JobPersonInfo | null>(() => {
   const c = job.value?.client as any
@@ -50,7 +52,7 @@ async function uploadPhotos(): Promise<string[]> {
     const ext = file.name.split('.').pop() ?? 'jpg'
     const path = `${auth.user.id}/${props.id}/done-${Date.now()}-${i}.${ext}`
     const { error } = await supabase.storage.from('job-photos').upload(path, file, { upsert: true })
-    if (error) { console.error(error); continue }
+    if (error) { console.error('No se pudo subir una foto del trabajo terminado:', error); continue }
     urls.push(supabase.storage.from('job-photos').getPublicUrl(path).data.publicUrl)
   }
   return urls
@@ -58,7 +60,6 @@ async function uploadPhotos(): Promise<string[]> {
 
 async function markDone() {
   if (!job.value || !auth.user?.id) return
-  // Obligatorio: fotos del trabajo terminado (el "después" de la galería)
   if (photoFiles.value.length === 0) {
     toast.error('Subí al menos una foto del trabajo terminado para publicarlo en tu galería.')
     return
@@ -68,8 +69,6 @@ async function markDone() {
     const photos = await uploadPhotos()
     if (!photos.length) throw new Error('No se pudieron subir las fotos. Reintentá.')
 
-    // Publicar en la galería ANTES de marcar completado (idempotente:
-    // si ya existe la publicación de este trabajo, no la duplica).
     const { data: existing } = await supabase
       .from('portfolio_items')
       .select('id')
@@ -86,8 +85,6 @@ async function markDone() {
       if (portErr) throw new Error('No se pudo publicar el trabajo en tu galería. Reintentá.')
     }
 
-    // El profesional finaliza (fotos + galería) pero el trabajo queda EN PROCESO
-    // hasta que el CLIENTE confirme la finalización.
     const { error } = await supabase.from('jobs').update({
       completion_photos: photos,
       completion_message: message.value.trim() || null
@@ -111,7 +108,7 @@ async function markDone() {
 
     <AppSpinner v-if="loading" class="py-16" />
 
-    <div v-else-if="job" class="flex-1 min-h-0 overflow-y-auto px-4 py-5">
+    <div v-else-if="job" class="relative flex-1 min-h-0 overflow-y-auto px-4 py-5">
       <div class="bg-white rounded-xl shadow-sm border border-azul-gris/10 p-4">
         <JobCardHeader
           :title="job.title"
@@ -130,18 +127,18 @@ async function markDone() {
           class="mt-4 pt-4 border-t border-azul-gris/10"
         />
 
-        <!-- Evidencia -->
         <h3 class="text-sm font-semibold text-azul-acero mt-5 mb-1">Fotos del trabajo terminado <span class="text-terracota">*</span> <span class="font-normal text-azul-medio/60">({{ photoFiles.length }} de {{ MAX_PHOTOS }})</span></h3>
         <p class="text-xs text-azul-medio mb-2">Obligatorio: se publican en tu galería junto con las fotos iniciales (antes y después).</p>
         <PhotoPicker v-model="photoFiles" :max="MAX_PHOTOS" class="mb-5" />
 
-        <!-- Mensaje -->
-        <h3 class="text-sm font-semibold text-azul-acero mb-2">Mensaje</h3>
-        <textarea
+        <h3 :id="messageTitleId" class="text-sm font-semibold text-azul-acero mb-2">Mensaje</h3>
+        <AppTextarea
+          :labelledby="messageTitleId"
           v-model="message"
-          rows="4"
+          :rows="4"
           placeholder="Contale al cliente cómo y cuándo lo resolviste"
-          class="w-full rounded-md border border-azul-gris/25 bg-white px-3 py-2.5 text-sm text-dark placeholder:text-azul-gris/40 transition focus:outline-none focus:ring-2 focus:ring-azul-acero hover:border-azul-gris/40 resize-none mb-5"
+          :maxlength="LIMITS.finishMessage"
+          class="mb-5"
         />
 
         <button
@@ -149,10 +146,7 @@ async function markDone() {
           :disabled="submitting"
           @click="markDone"
         >
-          <svg v-if="submitting" class="animate-spin h-4 w-4" viewBox="0 0 24 24" fill="none">
-            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
-            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-          </svg>
+          <AppIcon v-if="submitting" name="spinner" :size="16" class="animate-spin" />
           <AppIcon v-if="!submitting" name="check" :size="18" class="stroke-[2.5]" />
           Marcar como terminado
         </button>

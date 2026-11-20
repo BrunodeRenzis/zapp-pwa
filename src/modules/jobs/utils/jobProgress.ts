@@ -4,11 +4,6 @@ import type { Tone } from '@/shared/utils/tones'
 import type { IconName } from '@/shared/utils/icons'
 import { formatCurrency } from '@/shared/utils/formatters'
 
-// Qué muestra cada tarjeta de trabajo según su estado: la etiqueta, el avance
-// (4 pasos) y el PRÓXIMO PASO (qué tiene que hacer ahora quien la mira).
-// Vive en un solo lugar para que cliente y profesional vean siempre lo mismo
-// para cada estado, en las listas y en los detalles.
-
 export const STEPS = ['Publicado', 'Presupuestos', 'En proceso', 'Finalizado'] as const
 
 export interface NextStep {
@@ -21,12 +16,11 @@ export interface NextStep {
 export interface JobProgress {
   statusLabel: string
   statusTone: Tone
-  step: number | null // 0 a 3 (índice de STEPS); null = sin barra de avance
+  step: number | null
   stepLabel: string
   next: NextStep | null
 }
 
-// Con quién es el trabajo, para la fila de persona de la tarjeta
 export interface JobPersonInfo {
   name: string
   avatarUrl?: string | null
@@ -37,7 +31,6 @@ export interface JobPersonInfo {
 
 type ProgressJob = Pick<Job, 'id' | 'status'> & Partial<Pick<Job, 'accepted_quote_id' | 'completion_photos'>>
 
-// El profesional ya subió las fotos y solo falta que el cliente confirme
 export function isFinalizedByPro(job: ProgressJob): boolean {
   return job.status === 'in_progress' && (job.completion_photos?.length ?? 0) > 0
 }
@@ -46,7 +39,6 @@ function firstName(name: string | null | undefined, fallback: string): string {
   return name?.trim().split(/\s+/)[0] || fallback
 }
 
-// ── Cliente ─────────────────────────────────────────────────────────────────
 export function clientJobProgress(
   job: ProgressJob,
   ctx: { pendingQuotes?: number; minQuote?: number | null; proName?: string | null; rated?: boolean } = {}
@@ -93,7 +85,7 @@ export function clientJobProgress(
         }
       }
 
-    default: { // open / quoted
+    default: {
       const n = ctx.pendingQuotes ?? 0
       if (n > 0) {
         const price = ctx.minQuote != null ? formatCurrency(ctx.minQuote) : null
@@ -116,7 +108,6 @@ export function clientJobProgress(
   }
 }
 
-// ── Profesional ─────────────────────────────────────────────────────────────
 export function proJobProgress(
   job: ProgressJob & Partial<Pick<Job, 'selected_professional_id'>>,
   ctx: { meId?: string | null; myQuoteStatus?: string | null; clientName?: string | null; rated?: boolean } = {}
@@ -127,7 +118,6 @@ export function proJobProgress(
   if (job.status === 'cancelled') {
     return { statusLabel: 'Cancelado', statusTone: 'rojo', step: null, stepLabel: '', next: null }
   }
-  // Mi presupuesto no fue el elegido (lo rechazaron o el trabajo es de otro)
   if (ctx.myQuoteStatus === 'rejected' || (job.selected_professional_id && !assignedToMe)) {
     return {
       statusLabel: 'No elegido', statusTone: 'neutral', step: null, stepLabel: '',
@@ -165,7 +155,7 @@ export function proJobProgress(
         next: { text: `Esperando que ${client} pague para empezar`, tone: 'neutral', icon: 'clock' }
       }
 
-    default: // open / quoted, con mi presupuesto enviado
+    default:
       return {
         statusLabel: 'Enviado', statusTone: 'neutral', step: 1, stepLabel: 'Presupuesto enviado',
         next: { text: 'Esperando la respuesta del cliente', tone: 'neutral', icon: 'clock' }
@@ -173,22 +163,26 @@ export function proJobProgress(
   }
 }
 
-// Trabajo del feed (todavía sin presupuesto mío)
-export function feedJobProgress(job: Pick<Job, 'id'>, quotesCount: number): JobProgress {
+export function feedJobProgress(job: Pick<Job, 'id'>, quotesCount: number, canQuote = true): JobProgress {
   return {
     statusLabel: quotesCount ? `${quotesCount} presupuesto${quotesCount === 1 ? '' : 's'}` : 'Nuevo',
     statusTone: quotesCount ? 'neutral' : 'azul',
     step: null,
     stepLabel: '',
-    next: {
-      text: quotesCount ? 'Mandá tu presupuesto y diferenciate' : 'Sé el primero en presupuestar',
-      tone: 'azul', icon: 'send',
-      action: { label: 'Presupuestar', to: `/professional/jobs/${job.id}` }
-    }
+    next: canQuote
+      ? {
+          text: quotesCount ? 'Mandá tu presupuesto y diferenciate' : 'Sé el primero en presupuestar',
+          tone: 'azul', icon: 'send',
+          action: { label: 'Presupuestar', to: `/professional/jobs/${job.id}` }
+        }
+      : {
+          text: 'Vas a poder presupuestar cuando aprobemos tu perfil',
+          tone: 'azul', icon: 'clock',
+          action: { label: 'Ver trabajo', to: `/professional/jobs/${job.id}` }
+        }
   }
 }
 
-// Solicitud directa que me hicieron (todavía sin responder)
 export function directRequestProgress(job: Pick<Job, 'id'>, clientName?: string | null): JobProgress {
   return {
     statusLabel: 'Directa',

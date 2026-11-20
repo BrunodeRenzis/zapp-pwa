@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import AppEmptyState from '@/shared/components/AppEmptyState.vue'
 import AppIcon from '@/shared/components/AppIcon.vue'
+import { LIMITS } from '@/shared/utils/validation'
 import { ref, computed, onMounted, watch } from 'vue'
 import { onClickOutside } from '@vueuse/core'
 import { useRouter, useRoute } from 'vue-router'
@@ -13,6 +14,7 @@ import FavoritesPanel from '@/modules/favorites/components/FavoritesPanel.vue'
 import CategoryIcon from '@/shared/components/CategoryIcon.vue'
 import AppToggleChip from '@/shared/components/AppToggleChip.vue'
 import { usableServices } from '@/modules/profiles/utils/planCategories'
+import { relevanceScore } from '@/shared/utils/rating'
 
 interface ProRow extends Profile {
   services?: { created_at?: string | null; category?: { id: string; name: string } }[]
@@ -23,8 +25,6 @@ const router = useRouter()
 const route = useRoute()
 const auth = useAuthStore()
 
-// Pestañas Buscar / Favoritos, sincronizadas con ?tab=favoritos para poder
-// abrir Favoritos directo (desde el perfil) y que "atrás" vuelva a la pestaña.
 type Tab = 'buscar' | 'favoritos'
 const tabFromRoute = (): Tab => route.query.tab === 'favoritos' ? 'favoritos' : 'buscar'
 const tab = ref<Tab>(tabFromRoute())
@@ -49,7 +49,6 @@ onClickOutside(rubrosRef, () => {
   showRubros.value = false
 })
 
-// "Más cercanos" se prende y apaga como los demás filtros (cambia el orden)
 const sortByDistance = computed({
   get: () => sortBy.value === 'cercania',
   set: (on: boolean) => { sortBy.value = on ? 'cercania' : 'relevancia' }
@@ -127,7 +126,6 @@ onMounted(async () => {
 
     pros.value = ((prosRes.data ?? []) as ProRow[]).map(p => ({
       ...p,
-      // Sin Premium aparece solo en su rubro principal
       services: usableServices(p.services, p.is_premium),
       _distance:
         cLat != null &&
@@ -145,7 +143,7 @@ onMounted(async () => {
 
     categories.value = (catsRes.data as ServiceCategory[]) ?? []
   } catch (error) {
-    console.error('Error al cargar profesionales:', error)
+    console.error('No se pudieron cargar los profesionales:', error)
     pros.value = []
     categories.value = []
   } finally {
@@ -194,15 +192,7 @@ const filtered = computed(() => {
       }
     }
 
-    // Relevancia: premium primero y luego valoración.
-    const pa = a.is_premium ? 1 : 0
-    const pb = b.is_premium ? 1 : 0
-
-    if (pb !== pa) {
-      return pb - pa
-    }
-
-    return (b.rating_avg ?? 0) - (a.rating_avg ?? 0)
+    return relevanceScore(b.rating_avg, b.rating_count, b.is_premium) - relevanceScore(a.rating_avg, a.rating_count, a.is_premium)
   })
 
   return list
@@ -211,7 +201,7 @@ const filtered = computed(() => {
 
 <template>
   <div class="px-4 py-4">
-    <!-- Pestañas -->
+    <h1 class="sr-only">Buscar profesionales</h1>
     <div role="tablist" aria-label="Profesionales" class="grid grid-cols-2 gap-1 bg-white border border-azul-medio/15 rounded-full p-1 mb-4">
       <button
         id="tab-buscar"
@@ -244,34 +234,19 @@ const filtered = computed(() => {
     <FavoritesPanel v-if="tab === 'favoritos'" />
 
     <template v-else>
-    <!-- Buscador -->
     <div class="relative mb-3">
-      <svg
-        class="absolute left-3 top-1/2 -translate-y-1/2 text-azul-medio/50"
-        width="18"
-        height="18"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-      >
-        <circle cx="11" cy="11" r="8" />
-        <path d="M21 21l-4.35-4.35" />
-      </svg>
+      <AppIcon name="search" :size="18" class="absolute left-3 top-1/2 -translate-y-1/2 text-azul-medio/50" />
 
       <input
         v-model="search"
         type="text"
         placeholder="Buscar oficio o profesional..."
+        aria-label="Buscar oficio o profesional"
+        :maxlength="LIMITS.search"
         class="w-full rounded-full border border-azul-medio/20 bg-white pl-10 pr-4 py-2.5 text-sm text-dark placeholder:text-azul-medio/40 focus:outline-none focus:ring-2 focus:ring-azul-acero"
       />
     </div>
 
-    <!-- Filtros -->
-    <!-- Una sola fila; el botón de rubro tiene ancho fijo para que, al elegir
-         uno, los demás botones no se muevan -->
     <div class="flex items-center gap-2 mb-5">
       <div ref="rubrosRef" class="relative shrink-0">
         <button
@@ -283,20 +258,7 @@ const filtered = computed(() => {
         >
           <CategoryIcon :name="rubroFilter ? rubroLabel : 'todos'" :size="15" />
           <span class="flex-1 min-w-0 truncate text-left">{{ rubroLabel }}</span>
-          <svg
-            width="15"
-            height="15"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            class="transition-transform"
-            :class="showRubros ? 'rotate-180' : ''"
-          >
-            <path d="M6 9l6 6 6-6" />
-          </svg>
+          <AppIcon name="chevron-down" :size="15" class="transition-transform" :class="showRubros ? 'rotate-180' : ''" />
         </button>
 
         <div
@@ -306,7 +268,7 @@ const filtered = computed(() => {
           <button
             type="button"
             class="w-full flex items-center gap-2 text-left px-3 py-2 text-sm rounded-lg transition-colors"
-            :class="!rubroFilter ? 'bg-terracota/10 text-terracota font-semibold' : 'text-dark hover:bg-crema'"
+            :class="!rubroFilter ? 'bg-terracota/10 text-terracota font-semibold' : 'text-dark hover:bg-azul-acero/5'"
             @click="selectRubro('')"
           >
             <CategoryIcon name="todos" :size="16" />
@@ -318,7 +280,7 @@ const filtered = computed(() => {
             :key="cat.id"
             type="button"
             class="w-full flex items-center gap-2 text-left px-3 py-2 text-sm rounded-lg transition-colors"
-            :class="rubroFilter === cat.id ? 'bg-terracota/10 text-terracota font-semibold' : 'text-dark hover:bg-crema'"
+            :class="rubroFilter === cat.id ? 'bg-terracota/10 text-terracota font-semibold' : 'text-dark hover:bg-azul-acero/5'"
             @click="selectRubro(cat.id)"
           >
             <CategoryIcon :name="cat.name" :size="16" />
@@ -334,16 +296,14 @@ const filtered = computed(() => {
       <AppToggleChip v-if="hasLocation" v-model="sortByDistance" label="Más cercanos" />
     </div>
 
-    <!-- Cargando -->
     <AppSpinner v-if="loading" class="py-16" />
 
-    <!-- Sin resultados -->
     <AppEmptyState v-else-if="!filtered.length" icon="search" title="No encontramos profesionales con esos filtros" />
 
-    <!-- Lista de profesionales verificados (misma tarjeta que Favoritos) -->
     <div v-else class="flex flex-col gap-3">
       <ProfessionalListCard
         v-for="p in filtered"
+        heading-tag="h2"
         :key="p.id"
         :professional="p"
         :distance-km="p._distance"

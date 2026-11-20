@@ -3,14 +3,10 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import AppIcon from './AppIcon.vue'
 import CategoryIcon from './CategoryIcon.vue'
 
-// Selector de rubro desplegable, cada opción con su ícono (el <select> nativo
-// no puede mostrar íconos). Con 12 rubros una grilla ocupaba media pantalla.
-// v-model = id del rubro elegido.
 const props = withDefaults(defineProps<{
   modelValue: string
   categories: { id: string; name: string }[]
   placeholder?: string
-  // Nombre para lectores de pantalla
   label?: string
   invalid?: boolean
 }>(), {
@@ -25,9 +21,7 @@ const uid = `rubros-${Math.random().toString(36).slice(2, 8)}`
 const root = ref<HTMLElement>()
 const list = ref<HTMLElement>()
 const open = ref(false)
-// Abre hacia arriba si abajo no hay lugar (por ejemplo, cerca de la barra de navegación)
 const upward = ref(false)
-// Opción resaltada al moverse con el teclado
 const active = ref(-1)
 
 const selected = computed(() => props.categories.find(c => c.id === props.modelValue))
@@ -102,21 +96,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onPointerdown)
         <span class="flex-1 min-w-0 truncate text-dark">{{ selected.name }}</span>
       </template>
       <span v-else class="flex-1 min-w-0 truncate text-azul-gris/40">{{ placeholder }}</span>
-      <svg
-        aria-hidden="true"
-        width="16"
-        height="16"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-        class="shrink-0 text-azul-gris/60 transition-transform"
-        :class="open ? 'rotate-180' : ''"
-      >
-        <path d="M6 9l6 6 6-6" />
-      </svg>
+      <AppIcon name="chevron-down" :size="16" class="text-azul-gris/60 transition-transform" :class="open ? 'rotate-180' : ''" />
     </button>
 
     <ul

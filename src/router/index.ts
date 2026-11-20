@@ -1,5 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import type { RouteLocationNormalized } from 'vue-router'
+import { useAuthStore } from '@/modules/auth/store/auth.store'
+import { safeRedirect } from '@/shared/utils/navigation'
 import authRoutes from '@/modules/auth/routes'
 import jobRoutes from '@/modules/jobs/routes'
 import chatRoutes from '@/modules/chat/routes'
@@ -8,6 +10,7 @@ import quoteRoutes from '@/modules/quotes/routes'
 import planRoutes from '@/modules/plans/routes'
 import earningsRoutes from '@/modules/earnings/routes'
 import referralRoutes from '@/modules/referrals/routes'
+import metricsRoutes from '@/modules/metrics/routes'
 
 declare module 'vue-router' {
   interface RouteMeta {
@@ -32,6 +35,7 @@ const router = createRouter({
     ...planRoutes,
     ...earningsRoutes,
     ...referralRoutes,
+    ...metricsRoutes,
     {
       path: '/:pathMatch(.*)*',
       redirect: '/'
@@ -43,7 +47,6 @@ const router = createRouter({
 })
 
 router.beforeEach(async (to: RouteLocationNormalized) => {
-  const { useAuthStore } = await import('@/modules/auth/store/auth.store')
   const auth = useAuthStore()
 
   if (!auth.initialized) {
@@ -51,7 +54,7 @@ router.beforeEach(async (to: RouteLocationNormalized) => {
   }
 
   if (to.meta.guestOnly && auth.isAuthenticated) {
-    return auth.dashboardRoute
+    return safeRedirect(to.query.redirect) ?? auth.dashboardRoute
   }
 
   if (to.meta.requiresAuth && !auth.isAuthenticated) {

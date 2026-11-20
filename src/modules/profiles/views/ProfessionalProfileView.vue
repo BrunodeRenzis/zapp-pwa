@@ -11,6 +11,9 @@ import type { ServiceCategory, PortfolioItem, Certifications } from '@/types/dat
 import { usePremiumGate } from '@/shared/composables/usePremiumGate'
 import { useLiveRefresh } from '@/shared/composables/useLiveRefresh'
 import AppInput from '@/shared/components/AppInput.vue'
+import AppTextarea from '@/shared/components/AppTextarea.vue'
+import { useFormErrors } from '@/shared/composables/useFormErrors'
+import { LIMITS, onlyLetters, onlyPhone, fullNameError, phoneError, placeError, addressError, textError } from '@/shared/utils/validation'
 import AppButton from '@/shared/components/AppButton.vue'
 import AppCard from '@/shared/components/AppCard.vue'
 import AppSpinner from '@/shared/components/AppSpinner.vue'
@@ -22,7 +25,6 @@ import { useToast } from '@/shared/composables/useToast'
 import CategoryIcon from '@/shared/components/CategoryIcon.vue'
 import CategoryPicker from '@/shared/components/CategoryPicker.vue'
 import ProfileAvatar from '@/modules/profiles/components/ProfileAvatar.vue'
-import VerifiedIcon from '@/assets/icons/VerifiedIcon.vue'
 import CreateCertificationModal from '../components/CreateCertificationModal.vue'
 import CertificationsCarousel from '../components/CertificationsCarousel.vue'
 import { approvalsExpired } from '../utils/certifications'
@@ -33,13 +35,10 @@ const { logout } = useAuth()
 const { gate } = usePremiumGate()
 const router = useRouter()
 const route = useRoute()
-// Se llegó desde el aviso "Completá tu perfil" de Inicio
 const completar = computed(() => route.query.completar === '1')
 const toast = useToast()
 
 const loading = ref(false)
-// El formulario de datos arranca plegado para no ocupar toda la pantalla
-// (salvo que se venga a completar el título o la descripción que faltan)
 const editOpen = ref(
   route.query.completar === '1' &&
   (!auth.profile?.professional_title?.trim() || !auth.profile?.description?.trim())
@@ -53,7 +52,6 @@ const portfolioItems = ref<PortfolioItem[]>([])
 const professionalCertifications = ref<Certifications[]>([])
 const professionalActiveCategories = ref<ServiceCategory[]>([])
 const showCertificationModal = ref(false)
-// Acreditación rechazada que se está reemplazando (null = alta normal)
 const replacingCertification = ref<Certifications | null>(null)
 watch(showCertificationModal, open => {
   if (!open) replacingCertification.value = null
@@ -81,18 +79,10 @@ const visibleMyCategories = computed(() => {
   return myCategories.value.slice(0, auth.planLimits.max_professional_categories)
 })
 
-// Rubros que cargó siendo Premium y que, con el plan gratuito, quedan pausados:
-// no aparece en ellos (Buscar, su perfil, su Inicio) hasta que vuelva a Premium
 const pausedCategories = computed(() =>
   myCategories.value.filter(id => !visibleMyCategories.value.includes(id))
 )
 
-// Estado de verificación del perfil del profesional, según is_verified:
-// null / undefined (todavía no revisado por el backoffice) → "En proceso de verificación"
-// true → perfil verificado (se muestra el ícono)
-// false → "Perfil rechazado"
-// Además, si se le vencieron todas las acreditaciones aprobadas y no subió la
-// renovada → "Acreditación vencida" (en la base deja de estar verificado)
 const verificationState = computed<'pending' | 'verified' | 'rejected' | 'expired'>(() => {
   const isVerified = auth.profile?.is_verified
   if (isVerified === false) return 'rejected'
@@ -116,15 +106,24 @@ function profileToForm() {
 
 const form = ref(profileToForm())
 
-// El perfil se recarga solo (tiempo real / al volver a la app): mientras el
-// usuario está editando no se le pisa lo que escribió
+const { errors, touch, validate, reset: resetErrors } = useFormErrors({
+  full_name: () => fullNameError(form.value.full_name),
+  phone: () => phoneError(form.value.phone),
+  city: () => placeError(form.value.city, 'ciudad'),
+  province: () => placeError(form.value.province, 'provincia'),
+  address: () => addressError(form.value.address),
+  professional_title: () => textError(form.value.professional_title, { max: LIMITS.professionalTitle }),
+  description: () => textError(form.value.description, { max: LIMITS.profileDescription })
+})
+const tidy = (v: string) => v.trim().replace(/\s+/g, ' ')
+
 watch(() => auth.profile, (p) => {
   if (p && !editOpen.value) form.value = profileToForm()
 })
 
-// Descarta lo que se editó y vuelve a plegar
 function cancelEdit() {
   form.value = profileToForm()
+  resetErrors()
   editOpen.value = false
 }
 
@@ -134,7 +133,7 @@ onMounted(async () => {
     supabase.from('professional_services')
       .select('category_id')
       .eq('professional_id', auth.user!.id)
-      .order('created_at', { ascending: true }), // orden cronológico: el primero = rubro principal
+      .order('created_at', { ascending: true }),
     supabase
       .from('portfolio_items')
       .select(`
@@ -164,30 +163,25 @@ onMounted(async () => {
     .map(s => s.category)
     .filter(Boolean) as ServiceCategory[]
 
-  // Desde el aviso de Inicio ("Verificá tu perfil") se baja directo a Acreditaciones
   if (route.query.seccion === 'acreditaciones') {
     await nextTick()
     document.getElementById('acreditaciones')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
 })
 
-// Debajo del nombre: su título profesional o, si no cargó uno, sus rubros
 const headerSubtitle = computed(() =>
   auth.profile?.professional_title ||
   allCategories.value.filter(c => visibleMyCategories.value.includes(c.id)).map(c => c.name).join(' · ') ||
   'Profesional'
 )
 
-// Llegó al máximo de rubros de su plan (en el gratuito, 1)
 const catLimitReached = computed(() =>
   myCategories.value.length >= auth.planLimits.max_professional_categories
 )
 
-// Los que todavía puede sumar (el desplegable "Agregar otro rubro")
 const availableCategories = computed(() =>
   allCategories.value.filter(c => !myCategories.value.includes(c.id))
 )
-// Rubros que ofrece, en el orden en que los cargó (los pausados también)
 const myCategoryList = computed(() =>
   myCategories.value
     .map(id => allCategories.value.find(c => c.id === id))
@@ -220,7 +214,6 @@ async function refetchProfessionalCategories() {
 
 async function toggleCategory(catId: string) {
   if (!auth.user?.id) return
-  // Pausado: se conserva para cuando vuelva a Premium (tocarlo no lo borra)
   if (pausedCategories.value.includes(catId)) {
     const name = allCategories.value.find(c => c.id === catId)?.name ?? 'Este rubro'
     gate(`${name} está pausado porque se venció tu Premium. Con el plan gratuito ofrecés solo tu rubro principal; volvé a Premium para reactivarlo.`)
@@ -256,16 +249,17 @@ async function toggleCategory(catId: string) {
 }
 
 async function save() {
+  if (!(await validate())) return
   loading.value = true
   try {
     await updateProfile({
-      full_name: form.value.full_name,
-      phone: form.value.phone || null,
-      city: form.value.city || null,
-      province: form.value.province || null,
-      address: form.value.address || null,
-      professional_title: form.value.professional_title || null,
-      description: form.value.description || null
+      full_name: tidy(form.value.full_name),
+      phone: tidy(form.value.phone) || null,
+      city: tidy(form.value.city) || null,
+      province: tidy(form.value.province) || null,
+      address: tidy(form.value.address) || null,
+      professional_title: tidy(form.value.professional_title) || null,
+      description: form.value.description.trim() || null
     })
     editOpen.value = false
   } catch (e) {
@@ -289,6 +283,12 @@ function portfolioThumb(item: PortfolioItem): string | null {
 
 function goToDetail(item: PortfolioItem) {
   router.push(`/professional/professionals/${auth.user!.id}/portfolio/${item.id}`)
+}
+
+function openMetrics() {
+  if (!auth.isPremium) {
+    gate('Mirá cuántos presupuestos te aceptan, cuánto tardás en responder y cuánto cobraste. Las métricas son una función Premium.')
+  }
 }
 
 async function toggleVisibility(item: PortfolioItem) {
@@ -331,7 +331,6 @@ function handleAddCertificationClick() {
   showCertificationModal.value = true
 }
 
-// Volver a subir una acreditación rechazada: el modal se abre con sus datos
 function openReplaceModal(certification: Certifications) {
   replacingCertification.value = certification
   showCertificationModal.value = true
@@ -339,11 +338,7 @@ function openReplaceModal(certification: Certifications) {
 </script>
 
 <template>
-  <!-- Orden: quién sos → Mi actividad → Mi perfil profesional (lo que ven los
-       clientes) → Mi cuenta → salir. La separación entre bloques la da este
-       contenedor (gap-6), no cada bloque. -->
   <div class="px-4 py-6 flex flex-col gap-6">
-    <!-- Encabezado: foto, nombre (y verificación) y rubro; a la derecha, la calificación -->
     <div class="flex items-center gap-3">
       <ProfileAvatar
         :name="auth.profile?.full_name"
@@ -353,7 +348,7 @@ function openReplaceModal(certification: Certifications) {
       <div class="flex-1 min-w-0">
         <div class="flex items-center gap-1.5 min-w-0">
           <h1 class="text-xl font-bold text-dark leading-tight line-clamp-2 break-words">{{ auth.profile?.full_name }}</h1>
-          <VerifiedIcon v-if="verificationState === 'verified'" class="w-4 h-4 shrink-0 text-azul-acero" />
+          <AppIcon v-if="verificationState === 'verified'" name="verified" :size="16" class="text-azul-acero" />
         </div>
         <p class="text-sm text-azul-medio truncate">{{ headerSubtitle }}</p>
         <span
@@ -397,7 +392,21 @@ function openReplaceModal(certification: Certifications) {
           subtitle="Saldo, pagos en garantía y retiros"
         >
           <template #icon>
-            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1" /><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4" /></svg>
+            <AppIcon name="wallet" :size="18" />
+          </template>
+        </AppMenuRow>
+        <AppMenuRow
+          :to="auth.isPremium ? '/professional/metrics' : undefined"
+          tone="azul"
+          title="Mis métricas"
+          subtitle="Presupuestos, trabajos y cobros"
+          @click="openMetrics"
+        >
+          <template #icon>
+            <AppIcon name="chart" :size="18" />
+          </template>
+          <template #badge>
+            <PremiumBadge v-if="!auth.isPremium" />
           </template>
         </AppMenuRow>
         <AppMenuRow
@@ -407,7 +416,7 @@ function openReplaceModal(certification: Certifications) {
           :subtitle="auth.isPremium ? 'Premium activo · Ver mi suscripción' : 'Gratuito · Pasate a Premium'"
         >
           <template #icon>
-            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z" /></svg>
+            <AppIcon name="bolt" :size="18" />
           </template>
         </AppMenuRow>
         <AppMenuRow
@@ -417,7 +426,17 @@ function openReplaceModal(certification: Certifications) {
           subtitle="Un trabajo sin comisión por cada invitado que complete un trabajo"
         >
           <template #icon>
-            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="4" rx="1" /><path d="M12 8v13" /><path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7" /><path d="M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5" /></svg>
+            <AppIcon name="gift" :size="18" />
+          </template>
+        </AppMenuRow>
+        <AppMenuRow
+          to="/professional/reports"
+          tone="neutral"
+          title="Mis denuncias"
+          subtitle="El estado de lo que reportaste"
+        >
+          <template #icon>
+            <AppIcon name="flag" :size="18" />
           </template>
         </AppMenuRow>
       </AppCard>
@@ -425,7 +444,6 @@ function openReplaceModal(certification: Certifications) {
 
     <AppSection title="Mi perfil profesional">
       <div class="flex flex-col gap-3">
-        <!-- Rubros -->
         <AppCard>
           <div class="flex items-center justify-between gap-2 mb-3">
             <h3 class="text-sm font-semibold text-dark">Mis rubros</h3>
@@ -440,7 +458,6 @@ function openReplaceModal(certification: Certifications) {
           </div>
           <AppSpinner v-if="loadingCats" size="sm" />
           <div v-else class="flex flex-col gap-3">
-            <!-- Los que ofrece: se quitan con la X. Los pausados (se venció el Premium) no se borran -->
             <div v-if="myCategoryList.length" class="flex flex-wrap gap-2">
               <button
                 v-for="cat in myCategoryList"
@@ -461,7 +478,6 @@ function openReplaceModal(certification: Certifications) {
                 <AppIcon v-else name="x" :size="13" />
               </button>
             </div>
-            <!-- Para sumar otro: elegirlo lo agrega (con el plan gratis, al llegar al límite avisa de Premium) -->
             <CategoryPicker
               v-if="availableCategories.length"
               model-value=""
@@ -477,22 +493,20 @@ function openReplaceModal(certification: Certifications) {
           </p>
         </AppCard>
 
-        <!-- Acreditaciones (matrícula / certificaciones por rubro; las revisa el
-             backoffice y, aprobadas, verifican el perfil) -->
         <AppCard id="acreditaciones" class="scroll-mt-4">
           <div class="flex items-center justify-between gap-2 mb-3">
             <h3 class="text-sm font-semibold text-dark">Acreditaciones</h3>
             <span
               v-if="verificationState === 'verified'"
-              class="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-green-500/10 text-green-700"
+              class="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-azul-acero/10 text-azul-acero"
             >
-              <VerifiedIcon class="w-4 h-4 shrink-0 text-azul-acero" /> Perfil verificado
+              <AppIcon name="verified" :size="16" class="text-azul-acero" /> Perfil verificado
             </span>
           </div>
           <AppSpinner v-if="loadingCats" size="sm" />
           <template v-else>
             <p v-if="!professionalCertifications.length" class="text-xs text-azul-medio-dark leading-snug">
-              Subí tu matrícula o certificado: hasta que lo revisemos y aprobemos, tu perfil no aparece en las búsquedas de los clientes.
+              Subí tu matrícula o certificado: hasta que lo revisemos y aprobemos, no podés presupuestar y tu perfil no aparece en las búsquedas de los clientes.
             </p>
             <CertificationsCarousel
               v-else
@@ -508,7 +522,6 @@ function openReplaceModal(certification: Certifications) {
           </template>
         </AppCard>
 
-        <!-- Galería de trabajos -->
         <AppCard :padding="false" class="overflow-hidden">
           <div class="flex items-center justify-between gap-2 px-4 pt-4 pb-3">
             <h3 class="text-sm font-semibold text-dark">Mis trabajos realizados</h3>
@@ -534,44 +547,40 @@ function openReplaceModal(certification: Certifications) {
               :key="item.id"
               :class="['flex items-center gap-3 px-4 py-3 transition-opacity', item.is_visible ? '' : 'opacity-60']"
             >
-              <!-- Zona clickeable → detalle -->
               <button
                 type="button"
                 class="flex items-center gap-3 flex-1 min-w-0 text-left active:scale-[0.98] transition-transform"
                 @click="goToDetail(item)"
               >
-                <!-- Miniatura -->
-                <div class="w-14 h-14 overflow-hidden shrink-0 bg-crema">
+                <span class="block w-14 h-14 overflow-hidden shrink-0 bg-crema">
                   <img
                     v-if="portfolioThumb(item)"
                     :src="portfolioThumb(item)!"
                     class="w-full h-full object-cover"
                     :alt="portfolioTitle(item)"
                   />
-                  <div v-else class="w-full h-full flex items-center justify-center text-azul-medio/40 text-xl">
+                  <span v-else class="w-full h-full flex items-center justify-center text-azul-medio/40 text-xl">
                     <AppIcon name="image" :size="22" />
-                  </div>
-                </div>
+                  </span>
+                </span>
 
-                <!-- Info -->
-                <div class="flex-1 min-w-0">
-                  <p :class="['font-semibold text-sm leading-tight truncate', item.is_visible ? 'text-dark' : 'text-azul-medio/60 line-through']">
+                <span class="block flex-1 min-w-0">
+                  <span class="block" :class="['font-semibold text-sm leading-tight truncate', item.is_visible ? 'text-dark' : 'text-azul-medio/60 line-through']">
                     {{ portfolioTitle(item) }}
-                  </p>
-                  <p class="text-xs text-azul-medio mt-0.5">
+                  </span>
+                  <span class="block text-xs text-azul-medio mt-0.5">
                     {{ item.before_photos.length + item.after_photos.length }}
                     foto{{ item.before_photos.length + item.after_photos.length !== 1 ? 's' : '' }}
-                  </p>
+                  </span>
                   <span
                     v-if="!item.is_visible"
                     class="inline-block text-[10px] font-semibold text-azul-medio/70 bg-azul-medio/10 px-2 py-0.5 rounded-full mt-0.5"
                   >
                     Oculto
                   </span>
-                </div>
+                </span>
               </button>
 
-              <!-- Mostrar / ocultar (Premium) -->
               <button
                 type="button"
                 :disabled="togglingId === item.id"
@@ -585,25 +594,12 @@ function openReplaceModal(certification: Certifications) {
                 ]"
                 @click="toggleVisibility(item)"
               >
-                <svg v-if="togglingId === item.id" class="w-4 h-4 animate-spin" viewBox="0 0 24 24" fill="none">
-                  <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/>
-                  <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z"/>
-                </svg>
-                <!-- Ojo abierto -->
-                <svg v-else-if="item.is_visible" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
-                  <circle cx="12" cy="12" r="3"/>
-                </svg>
-                <!-- Ojo tachado -->
-                <svg v-else class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/>
-                  <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/>
-                  <line x1="1" y1="1" x2="23" y2="23"/>
-                </svg>
+                <AppIcon v-if="togglingId === item.id" name="spinner" :size="16" class="animate-spin" />
+                <AppIcon v-else-if="item.is_visible" name="eye" :size="16" />
+                <AppIcon v-else name="eye-off" :size="16" />
                 <PremiumBadge v-if="!auth.isPremium" label="" class="absolute -top-0.5 -right-0.5" />
               </button>
 
-              <!-- Flecha detalle -->
               <AppIcon name="chevron-right" :size="18" class="text-azul-medio/50 pointer-events-none" />
             </li>
           </ul>
@@ -618,26 +614,77 @@ function openReplaceModal(certification: Certifications) {
         subtitle="Nombre, título, teléfono, dirección y descripción"
       >
         <template #icon>
-          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="5" /><path d="M20 21a8 8 0 0 0-16 0" /></svg>
+          <AppIcon name="user" :size="18" />
         </template>
-        <form @submit.prevent="save" class="flex flex-col gap-4">
-          <AppInput v-model="form.full_name" label="Nombre completo" required />
-          <AppInput v-model="form.professional_title" label="Título profesional" />
-          <AppInput v-model="form.phone" label="Teléfono" type="tel" />
+        <form novalidate @submit.prevent="save" class="flex flex-col gap-4">
+          <AppInput
+            :model-value="form.full_name"
+            label="Nombre completo"
+            :error="errors.full_name"
+            :maxlength="LIMITS.fullName"
+            autocomplete="name"
+            required
+            @update:model-value="form.full_name = onlyLetters($event)"
+            @blur="touch('full_name')"
+          />
+          <AppInput
+            v-model="form.professional_title"
+            label="Título profesional"
+            placeholder="Ej.: Electricista matriculado"
+            :error="errors.professional_title"
+            :maxlength="LIMITS.professionalTitle"
+            @blur="touch('professional_title')"
+          />
+          <AppInput
+            :model-value="form.phone"
+            label="Teléfono"
+            type="tel"
+            hint="Con código de área"
+            :error="errors.phone"
+            :maxlength="20"
+            autocomplete="tel"
+            @update:model-value="form.phone = onlyPhone($event)"
+            @blur="touch('phone')"
+          />
           <div class="grid grid-cols-2 gap-3">
-            <AppInput v-model="form.city" label="Ciudad" />
-            <AppInput v-model="form.province" label="Provincia" />
-          </div>
-          <AppInput v-model="form.address" label="Dirección" />
-          <div>
-            <label class="text-sm font-medium text-azul-medio block mb-1">Descripción</label>
-            <textarea
-              v-model="form.description"
-              rows="3"
-              placeholder="Contá tu experiencia..."
-              class="w-full rounded-md border border-azul-medio/25 bg-white px-3 py-2.5 text-sm text-dark placeholder:text-azul-medio/40 focus:outline-none focus:ring-2 focus:ring-azul-acero resize-none"
+            <AppInput
+              :model-value="form.city"
+              label="Ciudad"
+              :error="errors.city"
+              :maxlength="LIMITS.place"
+              autocomplete="address-level2"
+              required
+              @update:model-value="form.city = onlyLetters($event)"
+              @blur="touch('city')"
+            />
+            <AppInput
+              :model-value="form.province"
+              label="Provincia"
+              :error="errors.province"
+              :maxlength="LIMITS.place"
+              autocomplete="address-level1"
+              required
+              @update:model-value="form.province = onlyLetters($event)"
+              @blur="touch('province')"
             />
           </div>
+          <AppInput
+            v-model="form.address"
+            label="Dirección"
+            :error="errors.address"
+            :maxlength="LIMITS.address"
+            autocomplete="street-address"
+            required
+            @blur="touch('address')"
+          />
+          <AppTextarea
+            v-model="form.description"
+            label="Descripción"
+            placeholder="Contá tu experiencia..."
+            :maxlength="LIMITS.profileDescription"
+            :error="errors.description"
+            @blur="touch('description')"
+          />
           <div class="flex gap-3">
             <AppButton variant="ghost" class="shrink-0" @click="cancelEdit">Cancelar</AppButton>
             <AppButton type="submit" :loading="loading" class="flex-1">Guardar cambios</AppButton>

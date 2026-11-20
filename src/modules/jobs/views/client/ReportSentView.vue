@@ -1,8 +1,12 @@
 <script setup lang="ts">
-import { useRouter } from 'vue-router'
+import { computed } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import BrandDots from '@/shared/components/BrandDots.vue'
+import AppIcon from '@/shared/components/AppIcon.vue'
 
+const route = useRoute()
 const router = useRouter()
+const jobId = computed(() => (typeof route.query.trabajo === 'string' ? route.query.trabajo : null))
 </script>
 
 <template>
@@ -10,15 +14,24 @@ const router = useRouter()
     <BrandDots position="bottom" />
 
     <div class="w-24 h-24 rounded-full bg-azul-acero flex items-center justify-center mb-6 shadow-[0_6px_20px_rgba(55,91,139,0.3)]">
-      <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M20 6L9 17l-5-5" />
-      </svg>
+      <AppIcon name="check-grueso" :size="44" class="text-white" />
     </div>
 
-    <h1 class="text-xl font-bold text-dark mb-6">Denuncia enviada exitosamente</h1>
+    <h1 class="text-xl font-bold text-dark mb-2">Denuncia enviada exitosamente</h1>
+    <p class="text-sm text-azul-medio leading-relaxed max-w-xs mb-6">
+      El equipo de Zapp la va a revisar y, mientras tanto, el pago queda retenido. Te avisamos cuando la resolvamos. Podés seguir el estado en el detalle del trabajo o en Perfil → Mis denuncias.
+    </p>
 
     <button
+      v-if="jobId"
       class="w-full max-w-xs bg-azul-acero hover:bg-azul-acero-dark text-white font-semibold py-3.5 rounded-button transition-colors active:scale-[0.99]"
+      @click="router.replace(`/client/jobs/${jobId}`)"
+    >
+      Ver el trabajo
+    </button>
+    <button
+      class="w-full max-w-xs font-semibold py-3.5 rounded-button transition-colors active:scale-[0.99]"
+      :class="jobId ? 'mt-3 bg-white border border-azul-medio/25 text-dark hover:bg-azul-acero/5' : 'bg-azul-acero hover:bg-azul-acero-dark text-white'"
       @click="router.replace('/client/in-progress')"
     >
       Volver a inicio

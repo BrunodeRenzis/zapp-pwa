@@ -1,9 +1,7 @@
 <script setup lang="ts">
 import { useId } from 'vue'
+import AppIcon from './AppIcon.vue'
 
-// Tarjeta plegable: muestra solo el título y, al tocarla, despliega el contenido.
-// v-model:open permite abrirla o cerrarla desde afuera (ej. cerrar al guardar).
-// Slot opcional `icon`: ícono a la izquierda, con el mismo formato que AppMenuRow.
 defineProps<{
   title: string
   subtitle?: string
@@ -25,23 +23,13 @@ const contentId = useId()
       <span v-if="$slots.icon" class="w-9 h-9 rounded-lg flex items-center justify-center shrink-0 bg-azul-acero/10 text-azul-acero">
         <slot name="icon" />
       </span>
-      <div class="flex-1 min-w-0">
-        <p class="text-sm font-semibold text-dark">{{ title }}</p>
-        <p v-if="subtitle" class="text-xs text-azul-medio mt-0.5">{{ subtitle }}</p>
-      </div>
-      <svg
-        aria-hidden="true"
-        width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-        stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
-        class="shrink-0 text-azul-medio transition-transform duration-200"
-        :class="open ? 'rotate-180' : ''"
-      >
-        <path d="M6 9l6 6 6-6" />
-      </svg>
+      <span class="block flex-1 min-w-0">
+        <span class="block text-sm font-semibold text-dark">{{ title }}</span>
+        <span v-if="subtitle" class="block text-xs text-azul-medio mt-0.5">{{ subtitle }}</span>
+      </span>
+      <AppIcon name="chevron-down" :size="18" class="text-azul-medio transition-transform duration-200" :class="open ? 'rotate-180' : ''" />
     </button>
 
-    <!-- grid-rows 0fr → 1fr: se despliega con animación sin calcular alturas.
-         inert: plegado, su contenido no se puede enfocar con el teclado. -->
     <div
       :id="contentId"
       class="grid transition-[grid-template-rows] duration-200 ease-out"

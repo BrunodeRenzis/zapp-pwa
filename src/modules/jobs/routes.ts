@@ -1,10 +1,5 @@
 import type { RouteRecordRaw } from 'vue-router'
 
-// Todas las pantallas van dentro del layout de su rol (cabecera + barra de
-// abajo), también las de una tarea (publicar, pagar, finalizar…) y las de
-// resultado: así el usuario siempre puede ir a otra sección y nunca queda en
-// un callejón sin salida. Las direcciones no cambian (MercadoPago vuelve a
-// /client/jobs/:id/paid|payment-pending|payment-failed/:quoteId).
 const jobRoutes: RouteRecordRaw[] = [
   {
     path: '/client',
@@ -49,6 +44,11 @@ const jobRoutes: RouteRecordRaw[] = [
         component: () => import('@/modules/jobs/views/client/ReportSentView.vue')
       },
       {
+        path: 'reports',
+        name: 'client-my-reports',
+        component: () => import('@/modules/jobs/views/MyReportsView.vue')
+      },
+      {
         path: 'professionals/:id/request',
         name: 'client-direct-request',
         component: () => import('@/modules/jobs/views/client/DirectRequestView.vue'),
@@ -66,11 +66,16 @@ const jobRoutes: RouteRecordRaw[] = [
         component: () => import('@/modules/jobs/views/client/PaymentMethodView.vue'),
         props: true
       },
-      // Retorno de MercadoPago (back_urls del pago de un trabajo)
       {
         path: 'jobs/:id/paid/:quoteId',
         name: 'client-payment-approved',
         component: () => import('@/modules/jobs/views/client/PaymentApprovedView.vue'),
+        props: true
+      },
+      {
+        path: 'jobs/:id/receipt',
+        name: 'client-job-receipt',
+        component: () => import('@/modules/jobs/views/ReceiptView.vue'),
         props: true
       },
       {
@@ -110,6 +115,12 @@ const jobRoutes: RouteRecordRaw[] = [
         props: true
       },
       {
+        path: 'jobs/:id/receipt',
+        name: 'professional-job-receipt',
+        component: () => import('@/modules/jobs/views/ReceiptView.vue'),
+        props: true
+      },
+      {
         path: 'jobs/:id/rate-client',
         name: 'professional-rate-client',
         component: () => import('@/modules/jobs/views/professional/RateClientView.vue'),
@@ -129,6 +140,11 @@ const jobRoutes: RouteRecordRaw[] = [
         path: 'report-sent',
         name: 'professional-report-sent',
         component: () => import('@/modules/jobs/views/professional/ProReportSentView.vue')
+      },
+      {
+        path: 'reports',
+        name: 'professional-my-reports',
+        component: () => import('@/modules/jobs/views/MyReportsView.vue')
       }
     ]
   }

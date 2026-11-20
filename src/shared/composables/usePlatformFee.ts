@@ -2,9 +2,6 @@ import { ref, computed } from 'vue'
 import { supabase } from '@/lib/supabase'
 import { useAuthStore } from '@/modules/auth/store/auth.store'
 
-// Comisión de la plataforma (platform_settings). Los profesionales Premium pagan
-// premium_fee_percent; el resto, platform_fee_percent. Lo que se cobra de verdad
-// lo calcula create-job-preference con la misma fórmula.
 interface FeeRates {
   base: number
   premium: number
@@ -17,7 +14,6 @@ export function usePlatformFee() {
   const rates = ref<FeeRates>(cachedRates ?? { base: 10, premium: 5 })
   const loading = ref(false)
 
-  // % que paga el usuario logueado
   const feePercent = computed(() => auth.isPremium ? rates.value.premium : rates.value.base)
 
   async function loadFee() {

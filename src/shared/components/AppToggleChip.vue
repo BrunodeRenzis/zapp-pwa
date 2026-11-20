@@ -1,7 +1,4 @@
 <script setup lang="ts">
-// Acceso rápido a un filtro que se prende y apaga ("Urgentes", "Cerca de mí").
-// Prendido: azul pleno con texto blanco (sin tilde, para que la fila de
-// filtros entre entera en el celular). v-model = prendido / apagado.
 defineProps<{ label: string }>()
 
 const on = defineModel<boolean>({ required: true })

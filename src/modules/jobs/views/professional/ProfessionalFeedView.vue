@@ -20,23 +20,18 @@ const jobsStore = useJobsStore()
 const auth = useAuthStore()
 const categoryIds = ref<string[]>([])
 const directRequests = ref<Job[]>([])
-// Presupuestos pendientes por trabajo, de todos los profesionales (los cuenta el servidor)
 const quoteCounts = ref<Record<string, number>>({})
 
-// Solicitudes directas que todavía no respondí: las ya presupuestadas pasan a "Presupuestos"
 const pendingDirectRequests = computed(() =>
   directRequests.value.filter(r => !(r.quotes ?? []).some(q => q.professional_id === auth.user?.id))
 )
 
 const showFilters = ref(false)
-const filters = ref<JobFilters>({ estado: 'todos', urgencias: [], rubros: [], maxDistance: null })
-// Cantidad de filtros activos (se muestra en el botón en vez de un puntito)
+const filters = ref<JobFilters>({ urgencias: [], rubros: [], maxDistance: null })
 const activeFilterCount = computed(() =>
   filters.value.urgencias.length + filters.value.rubros.length + (filters.value.maxDistance != null ? 1 : 0)
 )
 
-// Filtro por rubro: todos mis rubros (los que permite mi plan), haya o no
-// trabajos de cada uno en este momento
 const myRubros = ref<Rubro[]>([])
 const rubroOptions = computed(() =>
   rubroFilterOptions(
@@ -52,8 +47,6 @@ function applyFilters(f: JobFilters) {
 
 async function load(silent = false) {
   if (!auth.user?.id) return
-  // Mis rubros según el plan (sin Premium, solo el principal): definen qué
-  // trabajos veo y las opciones del filtro
   myRubros.value = await fetchMyRubros(auth.user.id, auth.isPremium)
   categoryIds.value = myRubros.value.map(r => r.id)
   const [, direct] = await Promise.all([
@@ -66,8 +59,6 @@ async function load(silent = false) {
 
 onMounted(() => load())
 
-// Trabajos nuevos, los que ya tomó otro profesional y las solicitudes directas
-// aparecen o desaparecen sin recargar
 useLiveRefresh(
   () => [
     { table: 'jobs' },
@@ -99,14 +90,12 @@ function distanceLabel(job: Job): string | null {
   return d == null ? null : `a ${d < 1 ? '<1' : d.toFixed(1).replace('.', ',')} km`
 }
 
-// El cliente que publicó (para la fila de persona de la tarjeta)
 function clientPerson(job: Job): JobPersonInfo | null {
   const c = job.client as any
   if (!c?.full_name) return null
   return { name: c.full_name, avatarUrl: c.avatar_url, rating: c.rating_avg, ratingCount: c.rating_count, role: 'Cliente' }
 }
 
-// Trabajos que todavía no presupuesté y que pasan los filtros `f`
 function feedMatching(f: JobFilters): Job[] {
   return jobsStore.jobs.filter(j => {
     if ((j.quotes ?? []).some(q => (q as any).professional_id === auth.user?.id)) return false
@@ -120,10 +109,8 @@ function feedMatching(f: JobFilters): Job[] {
   })
 }
 const visibleJobs = computed(() => feedMatching(filters.value))
-// Para el botón "Ver N trabajos" del panel de filtros
 const countFor = (f: JobFilters) => feedMatching(f).length
 
-// Accesos rápidos (los filtros más usados), a un toque
 const CERCA_KM = 10
 const hasLocation = computed(() => auth.profile?.latitude != null && auth.profile?.longitude != null)
 const soloUrgentes = computed({
@@ -142,10 +129,9 @@ const cercaDeMi = computed({
 
 <template>
   <div class="px-4 py-4">
-    <!-- Perfil incompleto: qué falta y acceso a completarlo -->
+    <h1 class="sr-only">Trabajos disponibles</h1>
     <ProfileCompletionCard />
 
-    <!-- Solicitudes directas -->
     <div v-if="pendingDirectRequests.length" class="mb-5">
       <h2 class="text-base font-bold text-terracota mb-2 px-1">
         Solicitudes directas para vos · {{ pendingDirectRequests.length }}
@@ -165,7 +151,6 @@ const cercaDeMi = computed({
       </div>
     </div>
 
-    <!-- Filtros: los más usados a un toque y el resto en el panel -->
     <div v-if="categoryIds.length && jobsStore.jobs.length" class="mb-4 flex items-center gap-2">
       <AppToggleChip v-model="soloUrgentes" label="Urgentes" />
       <AppToggleChip v-if="hasLocation" v-model="cercaDeMi" label="Cerca de mí" />
@@ -183,8 +168,8 @@ const cercaDeMi = computed({
       text="Cuando los clientes publiquen en tus rubros, aparecerán acá."
     />
 
-    <!-- Cards -->
     <div v-else class="flex flex-col gap-3">
+      <h2 class="sr-only">Trabajos de tus rubros</h2>
       <JobCard
         v-for="job in visibleJobs"
         :key="job.id"
@@ -193,7 +178,7 @@ const cercaDeMi = computed({
         :category-name="job.category?.name"
         :meta="[job.category?.name, job.city, distanceLabel(job), timeAgoShort(job.created_at)]"
         :urgency="job.urgency"
-        :progress="feedJobProgress(job, pendingCount(job))"
+        :progress="feedJobProgress(job, pendingCount(job), auth.profile?.is_verified === true)"
         :person="clientPerson(job)"
       />
 

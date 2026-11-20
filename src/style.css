@@ -9,12 +9,8 @@
   --color-terracota: #D87D4A;
   --color-terracota-dark: #C06A37;
   --color-azul-gris: #000000;
-  --color-azul-gris-dark: #435A65;
   --color-azul-acero: #375B8B;
   --color-azul-acero-dark: #2B4870;
-  /* Texto secundario, etiquetas y bordes. Lo definía la paleta del equipo
-     (PALETA.md) y se usa en toda la app (text-/border-/bg-azul-medio), pero
-     faltaba acá: sin esto esas clases no generaban ningún color. */
   --color-azul-medio: #518394;
   --color-azul-medio-dark: #3F6B7B;
   --color-dark: #1E2A35;
@@ -27,9 +23,6 @@
   --radius-lg: 1rem;
   --radius-xl: 1.5rem;
 
-  /* Radio único de TODOS los botones (clase `rounded-button`): píldora.
-     Los botones de solo ícono (cuadrados) quedan como círculo.
-     Para cambiar la forma de los botones de toda la app, se cambia acá. */
   --radius-button: 9999px;
 }
 
@@ -37,9 +30,14 @@
   -webkit-tap-highlight-color: transparent;
 }
 
-/* Títulos en Arvo (slab serif), cuerpo en Inter */
-h1, h2, h3, .font-display {
-  font-family: var(--font-display);
+@layer base {
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display);
+  }
+
+  select:not([multiple]) {
+    background-image: url("./assets/flecha-select.svg");
+  }
 }
 
 html, body {
@@ -56,11 +54,9 @@ html, body {
   align-items: center;
 }
 
-/* Safe area for notch/home-bar on mobile */
 .pb-safe {
   padding-bottom: env(safe-area-inset-bottom, 0.5rem);
 }
 
-/* Leaflet z-index fix */
 .leaflet-pane { z-index: 1 !important; }
 .leaflet-control { z-index: 2 !important; }

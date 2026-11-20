@@ -1,28 +1,36 @@
 <script setup lang="ts">
 import AppIcon from '@/shared/components/AppIcon.vue'
-import { ICONS } from '@/shared/utils/icons'
 import { ref, onUnmounted, watch } from 'vue'
 import type { CreateJobForm } from '@/modules/jobs/types'
 import { useGeolocation } from '@/shared/composables/useGeolocation'
 import AppButton from '@/shared/components/AppButton.vue'
 import AppInput from '@/shared/components/AppInput.vue'
+import { LIMITS, onlyLetters } from '@/shared/utils/validation'
 
-const props = defineProps<{ modelValue: CreateJobForm }>()
-const emit = defineEmits<{ 'update:modelValue': [v: CreateJobForm] }>()
+const props = defineProps<{
+  modelValue: CreateJobForm
+  errors?: { city?: string; province?: string; address?: string }
+}>()
+const emit = defineEmits<{
+  'update:modelValue': [v: CreateJobForm]
+  blur: [field: 'city' | 'province' | 'address']
+}>()
 
 const { getCurrentPosition, reverseGeocode, loading: geoLoading } = useGeolocation()
 const mapContainer = ref<HTMLDivElement | null>(null)
 const mapError = ref('')
-// Los campos de dirección aparecen recién al tocar "Usar mi ubicación actual"
 const revealed = ref(false)
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 let leafletMap: any = null
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 let marker: any = null
 
 function update(field: keyof CreateJobForm, value: string | number | null) {
   emit('update:modelValue', { ...props.modelValue, [field]: value })
 }
+
+watch(
+  () => !!(props.errors?.city || props.errors?.province || props.errors?.address),
+  (hasError) => { if (hasError) revealed.value = true }
+)
 
 async function initMap(lat: number, lng: number) {
   if (!mapContainer.value) return
@@ -37,7 +45,7 @@ async function initMap(lat: number, lng: number) {
   }).addTo(leafletMap)
 
   const icon = L.divIcon({
-    html: '<div class="w-8 h-8 bg-amarillo rounded-full border-2 border-dark flex items-center justify-center shadow-lg text-dark"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICONS['map-pin'] + '</svg></div>',
+    html: '<div class="w-8 h-8 bg-amarillo rounded-full border-2 border-dark flex items-center justify-center shadow-lg text-dark"><span class="icono icono-map-pin size-[16px]" aria-hidden="true"></span></div>',
     className: '',
     iconSize: [32, 32],
     iconAnchor: [16, 32]
@@ -99,10 +107,36 @@ onUnmounted(() => { if (leafletMap) { leafletMap.remove(); leafletMap = null } }
 
     <template v-if="revealed">
       <div class="grid grid-cols-2 gap-3">
-        <AppInput :model-value="modelValue.city" label="Ciudad" placeholder="Buenos Aires" required @update:model-value="update('city', $event)" />
-        <AppInput :model-value="modelValue.province" label="Provincia" placeholder="Buenos Aires" required @update:model-value="update('province', $event)" />
+        <AppInput
+          :model-value="modelValue.city"
+          label="Ciudad"
+          placeholder="Buenos Aires"
+          :error="errors?.city"
+          :maxlength="LIMITS.place"
+          required
+          @update:model-value="update('city', onlyLetters($event))"
+          @blur="emit('blur', 'city')"
+        />
+        <AppInput
+          :model-value="modelValue.province"
+          label="Provincia"
+          placeholder="Buenos Aires"
+          :error="errors?.province"
+          :maxlength="LIMITS.place"
+          required
+          @update:model-value="update('province', onlyLetters($event))"
+          @blur="emit('blur', 'province')"
+        />
       </div>
-      <AppInput :model-value="modelValue.address" label="Dirección" placeholder="Av. Corrientes 1234" @update:model-value="update('address', $event)" />
+      <AppInput
+        :model-value="modelValue.address"
+        label="Dirección"
+        placeholder="Av. Corrientes 1234"
+        :error="errors?.address"
+        :maxlength="LIMITS.address"
+        @update:model-value="update('address', $event)"
+        @blur="emit('blur', 'address')"
+      />
     </template>
   </div>
 </template>

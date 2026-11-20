@@ -5,6 +5,8 @@ import { useAuthStore } from '@/modules/auth/store/auth.store'
 import { useProfiles } from '@/modules/profiles/composables/useProfiles'
 import { useAuth } from '@/modules/auth/composables/useAuth'
 import AppInput from '@/shared/components/AppInput.vue'
+import { useFormErrors } from '@/shared/composables/useFormErrors'
+import { LIMITS, onlyLetters, onlyPhone, fullNameError, phoneError, placeError, addressError } from '@/shared/utils/validation'
 import AppButton from '@/shared/components/AppButton.vue'
 import AppCard from '@/shared/components/AppCard.vue'
 import AppCollapsible from '@/shared/components/AppCollapsible.vue'
@@ -34,24 +36,35 @@ function profileToForm() {
 
 const form = ref(profileToForm())
 
+const { errors, touch, validate, reset: resetErrors } = useFormErrors({
+  full_name: () => fullNameError(form.value.full_name),
+  phone: () => phoneError(form.value.phone),
+  city: () => placeError(form.value.city, 'ciudad'),
+  province: () => placeError(form.value.province, 'provincia'),
+  address: () => addressError(form.value.address)
+})
+const tidy = (v: string) => v.trim().replace(/\s+/g, ' ')
+
 watch(() => auth.profile, (p) => {
   if (p && !editOpen.value) form.value = profileToForm()
 })
 
 function cancelEdit() {
   form.value = profileToForm()
+  resetErrors()
   editOpen.value = false
 }
 
 async function save() {
+  if (!(await validate())) return
   loading.value = true
   try {
     await updateProfile({
-      full_name: form.value.full_name,
-      phone: form.value.phone || null,
-      city: form.value.city || null,
-      province: form.value.province || null,
-      address: form.value.address || null
+      full_name: tidy(form.value.full_name),
+      phone: tidy(form.value.phone) || null,
+      city: tidy(form.value.city) || null,
+      province: tidy(form.value.province) || null,
+      address: tidy(form.value.address) || null
     })
     editOpen.value = false
   } catch (e) {
@@ -93,7 +106,7 @@ async function save() {
           :subtitle="auth.isPremium ? 'Premium activo · Ver mi suscripción' : 'Gratuito · Pasate a Premium'"
         >
           <template #icon>
-            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z" /></svg>
+            <AppIcon name="bolt" :size="18" />
           </template>
         </AppMenuRow>
         <AppMenuRow
@@ -103,7 +116,7 @@ async function save() {
           subtitle="Los profesionales que guardaste"
         >
           <template #icon>
-            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" /></svg>
+            <AppIcon name="heart" :size="18" />
           </template>
         </AppMenuRow>
         <AppMenuRow
@@ -113,7 +126,17 @@ async function save() {
           subtitle="10% de descuento por cada invitado que complete un trabajo"
         >
           <template #icon>
-            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="4" rx="1" /><path d="M12 8v13" /><path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7" /><path d="M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5" /></svg>
+            <AppIcon name="gift" :size="18" />
+          </template>
+        </AppMenuRow>
+        <AppMenuRow
+          to="/client/reports"
+          tone="neutral"
+          title="Mis denuncias"
+          subtitle="El estado de lo que reportaste"
+        >
+          <template #icon>
+            <AppIcon name="flag" :size="18" />
           </template>
         </AppMenuRow>
       </AppCard>
@@ -122,16 +145,61 @@ async function save() {
     <AppSection title="Mi cuenta">
       <AppCollapsible v-model:open="editOpen" title="Mis datos" subtitle="Nombre, teléfono y dirección">
         <template #icon>
-          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="5" /><path d="M20 21a8 8 0 0 0-16 0" /></svg>
+          <AppIcon name="user" :size="18" />
         </template>
-        <form @submit.prevent="save" class="flex flex-col gap-4">
-          <AppInput v-model="form.full_name" label="Nombre completo" required />
-          <AppInput v-model="form.phone" label="Teléfono" type="tel" />
+        <form novalidate @submit.prevent="save" class="flex flex-col gap-4">
+          <AppInput
+            :model-value="form.full_name"
+            label="Nombre completo"
+            :error="errors.full_name"
+            :maxlength="LIMITS.fullName"
+            autocomplete="name"
+            required
+            @update:model-value="form.full_name = onlyLetters($event)"
+            @blur="touch('full_name')"
+          />
+          <AppInput
+            :model-value="form.phone"
+            label="Teléfono"
+            type="tel"
+            hint="Con código de área"
+            :error="errors.phone"
+            :maxlength="20"
+            autocomplete="tel"
+            @update:model-value="form.phone = onlyPhone($event)"
+            @blur="touch('phone')"
+          />
           <div class="grid grid-cols-2 gap-3">
-            <AppInput v-model="form.city" label="Ciudad" />
-            <AppInput v-model="form.province" label="Provincia" />
+            <AppInput
+              :model-value="form.city"
+              label="Ciudad"
+              :error="errors.city"
+              :maxlength="LIMITS.place"
+              autocomplete="address-level2"
+              required
+              @update:model-value="form.city = onlyLetters($event)"
+              @blur="touch('city')"
+            />
+            <AppInput
+              :model-value="form.province"
+              label="Provincia"
+              :error="errors.province"
+              :maxlength="LIMITS.place"
+              autocomplete="address-level1"
+              required
+              @update:model-value="form.province = onlyLetters($event)"
+              @blur="touch('province')"
+            />
           </div>
-          <AppInput v-model="form.address" label="Dirección" />
+          <AppInput
+            v-model="form.address"
+            label="Dirección"
+            :error="errors.address"
+            :maxlength="LIMITS.address"
+            autocomplete="street-address"
+            required
+            @blur="touch('address')"
+          />
           <div class="flex gap-3">
             <AppButton variant="ghost" class="shrink-0" @click="cancelEdit">Cancelar</AppButton>
             <AppButton type="submit" :loading="loading" class="flex-1">Guardar cambios</AppButton>

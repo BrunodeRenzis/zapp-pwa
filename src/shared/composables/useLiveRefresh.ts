@@ -15,24 +15,11 @@ export type LiveTable =
 
 export interface LiveSource {
   table: LiveTable
-  // Filtro de Realtime, ej. `client_id=eq.${id}`. Sin filtro llegan todos los
-  // cambios que el usuario puede leer (Realtime respeta RLS).
   filter?: string
 }
 
 let channelSeq = 0
 
-/**
- * Mantiene una pantalla al día sin que el usuario tenga que recargar: vuelve a
- * ejecutar `refresh` cuando
- *   - cambia algo en las tablas indicadas (Supabase Realtime),
- *   - el usuario vuelve a la app (otra pestaña, o la PWA pasa a primer plano),
- *   - se recupera la conexión.
- * Junta los avisos seguidos en una sola recarga y nunca corre dos a la vez.
- * `refresh` debería recargar en silencio (sin spinner) para que no parpadee.
- *
- * `sources` puede ser una función: se evalúa al montar, cuando ya hay usuario.
- */
 export function useLiveRefresh(
   sources: LiveSource[] | (() => LiveSource[]),
   refresh: () => unknown,
@@ -54,7 +41,7 @@ export function useLiveRefresh(
     try {
       await refresh()
     } catch (e) {
-      console.error('[live-refresh] no se pudo actualizar:', e)
+      console.error('No se pudo actualizar la pantalla con los cambios en tiempo real:', e)
     } finally {
       running = false
       if (pending) { pending = false; schedule() }

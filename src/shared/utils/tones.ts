@@ -1,8 +1,5 @@
-// Tonos de color compartidos (filas de menú, estados y próximos pasos de las
-// tarjetas). Así un mismo significado se ve igual en toda la app.
 export type Tone = 'neutral' | 'azul' | 'amarillo' | 'verde' | 'rojo' | 'terracota'
 
-// Fondo suave + texto: etiquetas de estado, recuadros, íconos
 export const TONE_SOFT: Record<Tone, string> = {
   neutral: 'bg-azul-medio/10 text-azul-medio',
   azul: 'bg-azul-acero/10 text-azul-acero',
@@ -12,7 +9,6 @@ export const TONE_SOFT: Record<Tone, string> = {
   terracota: 'bg-terracota/10 text-terracota'
 }
 
-// Relleno fuerte: el botón de acción de un recuadro de ese tono
 export const TONE_SOLID: Record<Tone, string> = {
   neutral: 'bg-azul-medio hover:bg-azul-medio/90 text-white',
   azul: 'bg-azul-acero hover:bg-azul-acero-dark text-white',
