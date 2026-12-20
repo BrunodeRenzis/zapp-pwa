@@ -9,6 +9,7 @@ import { useToast } from '@/shared/composables/useToast'
 import { usePlatformFee } from '@/shared/composables/usePlatformFee'
 import { formatCurrency, formatDate } from '@/shared/utils/formatters'
 import { getPremiumPlan, startPremiumCheckout, cancelSubscription } from '@/modules/plans/services/premium'
+import { isPaymentSimulationEnabled, simulatePayment } from '@/lib/paymentSimulation'
 import type { Plan } from '@/types/database'
 
 const auth = useAuthStore()
@@ -71,6 +72,26 @@ async function onSubscribe() {
   } catch (e) {
     toast.error(e instanceof Error ? e.message : 'No pudimos iniciar el pago.')
     loading.value = false
+  }
+}
+
+const simulationEnabled = ref(false)
+const simulating = ref(false)
+isPaymentSimulationEnabled().then((enabled) => { simulationEnabled.value = enabled }).catch(() => {})
+
+async function onSimulate() {
+  if (loading.value) return
+  loading.value = true
+  simulating.value = true
+  try {
+    if (!premiumPlan.value) premiumPlan.value = await getPremiumPlan(isPro.value)
+    if (!premiumPlan.value) throw new Error('No encontramos el plan Premium.')
+    const paymentId = await simulatePayment('create-preference', { plan_id: premiumPlan.value.id })
+    router.push({ path: `${isPro.value ? '/professional' : '/client'}/plans/checkout/success`, query: { payment_id: paymentId } })
+  } catch (e) {
+    toast.error(e instanceof Error ? e.message : 'No se pudo simular el pago.')
+    loading.value = false
+    simulating.value = false
   }
 }
 
@@ -214,8 +235,16 @@ const rows = computed<Row[]>(() => isPro.value
         class="mt-6 w-full bg-amarillo hover:bg-amarillo-dark text-dark font-bold py-3.5 rounded-button transition-colors active:scale-[0.99] flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed"
         @click="onSubscribe"
       >
-        <template v-if="loading">Redirigiendo a MercadoPago…</template>
+        <template v-if="loading && !simulating">Redirigiendo a MercadoPago…</template>
         <template v-else><AppIcon name="bolt" :size="18" />Suscribirme a Premium</template>
+      </button>
+      <button
+        v-if="simulationEnabled && !activeSubscription && !auth.isPremium"
+        :disabled="loading"
+        class="mt-2 w-full text-sm font-semibold text-azul-medio py-2 hover:underline disabled:opacity-50"
+        @click="onSimulate"
+      >
+        {{ simulating ? 'Simulando el pago…' : 'Simular pago aprobado (demo)' }}
       </button>
 
       <p class="text-center text-xs text-azul-medio mt-4">
