@@ -9,6 +9,7 @@ import { usePlatformFee } from '@/shared/composables/usePlatformFee'
 import { useRouter } from 'vue-router'
 import { openCheckout } from '@/lib/platform'
 import { startJobCheckout, getLatestJobPayment } from '@/modules/jobs/services/jobPayments'
+import { isPaymentSimulationEnabled, simulatePayment } from '@/lib/paymentSimulation'
 import { getActiveBenefit, clientDiscountFor } from '@/modules/referrals/services/referrals'
 import type { UserBenefit } from '@/types/database'
 import AppSpinner from '@/shared/components/AppSpinner.vue'
@@ -24,8 +25,11 @@ const { rates, loadFee } = usePlatformFee()
 const loading = ref(true)
 const paying = ref(false)
 const benefit = ref<UserBenefit | null>(null)
+const simulationEnabled = ref(false)
+const simulating = ref(false)
 
 onMounted(async () => {
+  isPaymentSimulationEnabled().then((enabled) => { simulationEnabled.value = enabled }).catch(() => {})
   const loadBenefit = auth.user?.id
     ? getActiveBenefit(auth.user.id, 'client_discount').catch(() => null)
     : Promise.resolve(null)
@@ -58,6 +62,20 @@ async function pay() {
   } catch (err: unknown) {
     toast.error(err instanceof Error ? err.message : 'Error al iniciar el pago')
     paying.value = false
+  }
+}
+
+async function simulate() {
+  if (!job.value || !quote.value || paying.value) return
+  paying.value = true
+  simulating.value = true
+  try {
+    await simulatePayment('create-job-preference', { job_id: job.value.id, quote_id: quote.value.id })
+    router.push({ name: 'client-payment-approved', params: { id: props.id, quoteId: props.quoteId } })
+  } catch (err: unknown) {
+    toast.error(err instanceof Error ? err.message : 'No se pudo simular el pago.')
+    paying.value = false
+    simulating.value = false
   }
 }
 
@@ -127,8 +145,17 @@ async function onCheckoutClosed() {
         :disabled="paying"
         @click="pay"
       >
-        <AppIcon v-if="paying" name="spinner" :size="16" class="animate-spin" />
-        {{ paying ? 'Redirigiendo a MercadoPago…' : 'Continuar con MercadoPago' }}
+        <AppIcon v-if="paying && !simulating" name="spinner" :size="16" class="animate-spin" />
+        {{ paying && !simulating ? 'Redirigiendo a MercadoPago…' : 'Continuar con MercadoPago' }}
+      </button>
+      <button
+        v-if="simulationEnabled"
+        class="mt-2 w-full text-sm font-semibold text-azul-medio py-2 hover:underline disabled:opacity-50 flex items-center justify-center gap-2"
+        :disabled="paying"
+        @click="simulate"
+      >
+        <AppIcon v-if="simulating" name="spinner" :size="14" class="animate-spin" />
+        {{ simulating ? 'Simulando el pago…' : 'Simular pago aprobado (demo)' }}
       </button>
     </div>
   </div>

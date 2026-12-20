@@ -3,7 +3,8 @@ const PAYMENT_TYPES: Record<string, string> = {
   credit_card: 'Tarjeta de crédito',
   debit_card: 'Tarjeta de débito',
   prepaid_card: 'Tarjeta prepaga',
-  ticket: 'Efectivo'
+  ticket: 'Efectivo',
+  simulado: 'Pago simulado'
 }
 
 export function paymentMethodLabel(type: string | null | undefined): string {
