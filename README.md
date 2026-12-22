@@ -259,7 +259,12 @@ En la app nativa, el pago con MercadoPago se abre en una pestaña de Chrome y, a
 ```bash
 npm run build      # chequea los tipos y arma la web en dist/
 npm run preview    # sirve lo armado en dist/
+npm run a11y:contraste   # revisa el contraste de los colores de la marca
 ```
+
+**Contraste de colores.** `npm run a11y:contraste` toma los colores de `src/style.css` y revisa las combinaciones de texto y fondo de `scripts/contraste.pares.json`. Frena (código 1) si una combinación nueva no llega a WCAG 2 AA (4,5:1 para texto normal, 3:1 para texto grande). Como segunda opinión muestra el valor de [Bridge-PCA](https://www.myndex.com/BPCA/) (Lc 75 para texto normal, Lc 60 para texto grande), que necesita Node 22 o más. Las combinaciones marcadas con `"pendiente": true` son deuda conocida: se informan pero no frenan. Al corregir un color, sacar esa marca. Para sumar una combinación, agregarla al JSON con un color de `src/style.css`, `blanco` o un `#RRGGBB`.
+
+Bridge-PCA se publica solo para uso no comercial y sin modificar su código, por eso está como dependencia de desarrollo y no se copia al proyecto.
 
 | Variable | Para qué |
 |---|---|

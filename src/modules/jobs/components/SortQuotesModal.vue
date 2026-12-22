@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, useId } from 'vue'
+import { useDialogA11y } from '@/shared/composables/useDialogA11y'
 import AppIcon from '@/shared/components/AppIcon.vue'
 
 export type QuoteSort = 'relevancia' | 'precio' | 'distancia' | 'rating'
@@ -7,6 +8,8 @@ export type QuoteSort = 'relevancia' | 'precio' | 'distancia' | 'rating'
 const props = defineProps<{ initial: QuoteSort }>()
 const emit = defineEmits<{ close: []; apply: [sort: QuoteSort] }>()
 const titleId = useId()
+const dialog = ref<HTMLElement>()
+useDialogA11y(dialog, () => emit('close'))
 
 const sort = ref<QuoteSort>(props.initial)
 
@@ -21,7 +24,7 @@ const opts: { value: QuoteSort; label: string; hint: string }[] = [
 <template>
   <Teleport to="body">
     <div class="fixed inset-0 z-50 flex items-end justify-center bg-black/40 backdrop-blur-sm" @click.self="emit('close')">
-      <div role="dialog" aria-modal="true" :aria-labelledby="titleId" class="w-full max-w-md bg-white rounded-t-2xl px-5 pt-5 pb-8">
+      <div ref="dialog" role="dialog" aria-modal="true" :aria-labelledby="titleId" class="w-full max-w-md bg-white rounded-t-2xl px-5 pt-5 pb-8">
         <div class="w-10 h-1 bg-azul-medio/25 rounded-full mx-auto mb-4" aria-hidden="true" />
         <div class="flex items-center justify-between mb-4">
           <h2 :id="titleId" class="text-lg font-bold text-dark">Ordenar por</h2>

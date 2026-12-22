@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, reactive, computed, watch, nextTick, useId } from 'vue'
+import { useDialogA11y } from '@/shared/composables/useDialogA11y'
 import * as yup from 'yup'
 import { supabase } from '@/lib/supabase'
 import { useAuthStore } from '@/modules/auth/store/auth.store'
@@ -26,6 +27,8 @@ const saving = ref(false)
 const errorMsg = ref('')
 const isReplacing = computed(() => !!props.replacing)
 const titleId = useId()
+const dialog = ref<HTMLElement>()
+useDialogA11y(dialog, close, computed(() => props.modelValue))
 
 const form = ref({
   category_id: '',
@@ -331,7 +334,7 @@ async function submit() {
       class="fixed inset-0 z-50 flex items-end sm:items-end justify-center bg-black/40 backdrop-blur-sm"
       @click.self="close"
     >
-      <div role="dialog" aria-modal="true" :aria-labelledby="titleId" class="bg-white w-full max-w-md rounded-t-2xl max-h-[90vh] overflow-y-auto px-5 pt-5 pb-8">
+      <div ref="dialog" role="dialog" aria-modal="true" :aria-labelledby="titleId" class="bg-white w-full max-w-md rounded-t-2xl max-h-[90vh] overflow-y-auto px-5 pt-5 pb-8">
         <div class="w-10 h-1 bg-azul-medio/25 rounded-full mx-auto mb-4" aria-hidden="true" />
 
         <div class="flex items-center justify-between mb-4">

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import AppIcon from '@/shared/components/AppIcon.vue'
 import { ref, useId } from 'vue'
+import { useDialogA11y } from '@/shared/composables/useDialogA11y'
 import StarRating from './StarRating.vue'
 import AppButton from './AppButton.vue'
 import { LIMITS } from '@/shared/utils/validation'
@@ -17,6 +18,8 @@ const emit = defineEmits<{
 
 const rating = ref(0)
 const titleId = useId()
+const dialog = ref<HTMLElement>()
+useDialogA11y(dialog, () => emit('skip'))
 const comment = ref('')
 
 function handleSubmit() {
@@ -27,7 +30,7 @@ function handleSubmit() {
 
 <template>
   <div class="fixed inset-0 z-50 flex items-end justify-center bg-black/40 backdrop-blur-sm">
-    <div role="dialog" aria-modal="true" :aria-labelledby="titleId" class="relative w-full max-w-md bg-white rounded-t-2xl px-5 pt-5 pb-10 animate-slide-up">
+    <div ref="dialog" role="dialog" aria-modal="true" :aria-labelledby="titleId" class="relative w-full max-w-md bg-white rounded-t-2xl px-5 pt-5 pb-10 animate-slide-up">
       <button type="button" class="absolute top-4 right-4 text-terracota" aria-label="Cerrar" @click="emit('skip')">
         <AppIcon name="x" :size="22" />
       </button>

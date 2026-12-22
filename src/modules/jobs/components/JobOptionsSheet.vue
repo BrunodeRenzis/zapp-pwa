@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { useId } from 'vue'
+import { ref, useId } from 'vue'
+import { useDialogA11y } from '@/shared/composables/useDialogA11y'
 import type { IconName } from '@/shared/utils/icons'
 import AppIcon from '@/shared/components/AppIcon.vue'
 
@@ -14,6 +15,8 @@ defineProps<{ title: string; options: JobOption[] }>()
 
 const open = defineModel<boolean>('open', { default: false })
 const titleId = useId()
+const dialog = ref<HTMLElement>()
+useDialogA11y(dialog, () => { open.value = false }, open)
 
 const TONES = {
   terracota: 'text-terracota hover:bg-terracota/5',
@@ -33,7 +36,7 @@ function choose(option: JobOption) {
       class="fixed inset-0 z-50 flex items-end justify-center bg-black/40 backdrop-blur-sm"
       @click.self="open = false"
     >
-      <div class="w-full max-w-md bg-white rounded-t-2xl px-5 pt-5 pb-8" role="dialog" aria-modal="true" :aria-labelledby="titleId">
+      <div ref="dialog" class="w-full max-w-md bg-white rounded-t-2xl px-5 pt-5 pb-8" role="dialog" aria-modal="true" :aria-labelledby="titleId">
         <div class="w-10 h-1 bg-azul-medio/25 rounded-full mx-auto mb-4" />
         <h2 :id="titleId" class="text-base font-bold text-dark truncate">{{ title }}</h2>
         <p class="text-xs text-azul-medio mt-0.5 mb-4">¿Qué querés hacer con este trabajo?</p>

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import AppIcon from '@/shared/components/AppIcon.vue'
-import { useId } from 'vue'
+import { ref, useId } from 'vue'
+import { useDialogA11y } from '@/shared/composables/useDialogA11y'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/modules/auth/store/auth.store'
 import { usePremiumGate } from '@/shared/composables/usePremiumGate'
@@ -10,6 +11,8 @@ const { visible, message, close } = usePremiumGate()
 const router = useRouter()
 const auth = useAuthStore()
 const titleId = useId()
+const dialog = ref<HTMLElement>()
+useDialogA11y(dialog, close, visible)
 
 function goToPlans() {
   close()
@@ -23,7 +26,7 @@ function goToPlans() {
     <Transition name="fade">
       <div v-if="visible" class="fixed inset-0 z-50 flex items-end justify-center bg-black/40 backdrop-blur-sm" @click.self="close">
         <Transition name="slide-up">
-          <div role="dialog" aria-modal="true" :aria-labelledby="titleId" v-if="visible" class="w-full max-w-md bg-white rounded-t-2xl px-5 pt-5 pb-10">
+          <div ref="dialog" role="dialog" aria-modal="true" :aria-labelledby="titleId" v-if="visible" class="w-full max-w-md bg-white rounded-t-2xl px-5 pt-5 pb-10">
             <div class="w-10 h-1 bg-azul-medio/25 rounded-full mx-auto mb-5" />
 
             <div class="flex flex-col items-center text-center mb-4">

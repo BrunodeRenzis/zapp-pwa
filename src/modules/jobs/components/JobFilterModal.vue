@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, computed, useId } from 'vue'
+import { useDialogA11y } from '@/shared/composables/useDialogA11y'
 import CategoryIcon from '@/shared/components/CategoryIcon.vue'
 import AppIcon from '@/shared/components/AppIcon.vue'
 
@@ -18,6 +19,8 @@ const props = defineProps<{
 
 const emit = defineEmits<{ close: []; apply: [filters: JobFilters] }>()
 const titleId = useId()
+const dialog = ref<HTMLElement>()
+useDialogA11y(dialog, () => emit('close'))
 
 const urgencias = ref<string[]>([...props.initial.urgencias])
 const rubros = ref<string[]>([...props.initial.rubros])
@@ -74,7 +77,7 @@ function sel(active: boolean) {
 <template>
   <Teleport to="body">
     <div class="fixed inset-0 z-50 flex items-end justify-center bg-black/40 backdrop-blur-sm" @click.self="emit('close')">
-      <div role="dialog" aria-modal="true" :aria-labelledby="titleId" class="w-full max-w-md bg-white rounded-t-2xl max-h-[88vh] overflow-y-auto px-5 pt-5 pb-8">
+      <div ref="dialog" role="dialog" aria-modal="true" :aria-labelledby="titleId" class="w-full max-w-md bg-white rounded-t-2xl max-h-[88vh] overflow-y-auto px-5 pt-5 pb-8">
         <div class="w-10 h-1 bg-azul-medio/25 rounded-full mx-auto mb-4" aria-hidden="true" />
         <div class="flex items-center justify-between mb-5">
           <h2 :id="titleId" class="text-lg font-bold text-dark">Filtros</h2>

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import AppIcon from '@/shared/components/AppIcon.vue'
 import { ref, computed, useId } from 'vue'
+import { useDialogA11y } from '@/shared/composables/useDialogA11y'
 import { supabase } from '@/lib/supabase'
 import { useAuthStore } from '@/modules/auth/store/auth.store'
 import { useToast } from '@/shared/composables/useToast'
@@ -50,6 +51,8 @@ const { errors, touch, validate } = useFormErrors({
 })
 const submitting = ref(false)
 const titleId = useId()
+const dialog = ref<HTMLElement>()
+useDialogA11y(dialog, () => emit('close'))
 
 const photoFiles = ref<File[]>([])
 
@@ -100,7 +103,7 @@ async function submit() {
 <template>
   <Teleport to="body">
     <div class="fixed inset-0 z-50 flex items-end justify-center bg-black/40 backdrop-blur-sm" @click.self="emit('close')">
-      <div role="dialog" aria-modal="true" :aria-labelledby="titleId" class="w-full max-w-md bg-white rounded-t-2xl max-h-[92vh] overflow-y-auto px-5 pt-5 pb-8">
+      <div ref="dialog" role="dialog" aria-modal="true" :aria-labelledby="titleId" class="w-full max-w-md bg-white rounded-t-2xl max-h-[92vh] overflow-y-auto px-5 pt-5 pb-8">
         <div class="w-10 h-1 bg-azul-medio/25 rounded-full mx-auto mb-4" aria-hidden="true" />
         <div class="flex items-center justify-between mb-3">
           <h2 :id="titleId" class="text-lg font-bold text-dark">{{ response ? 'Contar tu versión' : 'Denunciar trabajo' }}</h2>

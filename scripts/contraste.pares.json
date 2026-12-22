@@ -1,0 +1,24 @@
+[
+  { "texto": "dark", "fondo": "crema", "uso": "Texto principal sobre el fondo crema" },
+  { "texto": "dark", "fondo": "blanco", "uso": "Texto principal sobre tarjetas blancas" },
+  { "texto": "azul-gris", "fondo": "blanco", "uso": "Etiquetas y texto de formularios" },
+  { "texto": "azul-acero", "fondo": "blanco", "uso": "Títulos de sección y enlaces azules" },
+  { "texto": "azul-acero", "fondo": "crema", "uso": "Títulos de sección sobre crema" },
+  { "texto": "blanco", "fondo": "azul-acero", "uso": "Cabecera, botón primario y barra inferior" },
+  { "texto": "blanco", "alfa": 0.8, "fondo": "azul-acero", "uso": "Ítems inactivos de la barra inferior" },
+  { "texto": "dark", "fondo": "amarillo", "uso": "Botón amarillo" },
+  { "texto": "#B91C1C", "fondo": "blanco", "uso": "Texto rojo de error (red-700)" },
+  { "texto": "#15803D", "fondo": "blanco", "uso": "Texto verde de éxito (green-700)" },
+  { "texto": "#B45309", "fondo": "blanco", "uso": "Texto ámbar de aviso (amber-700)" },
+
+  { "texto": "azul-medio", "fondo": "blanco", "uso": "Texto secundario sobre tarjetas blancas (234 usos)", "pendiente": true },
+  { "texto": "azul-medio", "fondo": "crema", "uso": "Texto secundario sobre crema", "pendiente": true },
+  { "texto": "azul-medio", "fondo": "#ECEAE6", "uso": "Texto secundario sobre el fondo de la app", "pendiente": true },
+  { "texto": "terracota", "fondo": "blanco", "uso": "Enlaces del login y textos terracota (53 usos)", "pendiente": true },
+  { "texto": "terracota", "fondo": "crema", "uso": "Texto terracota sobre crema", "pendiente": true },
+  { "texto": "blanco", "fondo": "terracota", "uso": "Texto blanco sobre botón terracota", "pendiente": true },
+  { "texto": "amarillo", "fondo": "azul-acero", "uso": "Texto amarillo sobre azul-acero", "pendiente": true },
+  { "texto": "azul-medio", "alfa": 0.6, "fondo": "blanco", "uso": "text-azul-medio/60", "pendiente": true },
+  { "texto": "azul-medio", "alfa": 0.5, "fondo": "blanco", "uso": "text-azul-medio/50", "pendiente": true },
+  { "texto": "#EF4444", "fondo": "blanco", "uso": "Texto rojo de error (red-500, 22 usos)", "pendiente": true }
+]
